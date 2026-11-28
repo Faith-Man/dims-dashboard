@@ -91,6 +91,8 @@
 !/dome-foundation/
 # TASK-0332: ring artwork page moved from / to /dome-ring/ (commit 0307b82); publish it so the Ring view switch works.
 !/dome-ring/
+# TASK-0334: DOME cockpit test build (orbiting ring + emblems).
+!/dome-cockpit/
 # DOME Home lives under prototypes/; publish only that one prototype.
 !/prototypes/
 /prototypes/*

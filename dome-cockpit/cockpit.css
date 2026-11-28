@@ -1,0 +1,88 @@
+/* DOME™ cockpit — TASK-0334 test build (RAQIA only).
+   Scene sizes use container units (cqw = 1% of the scene's width), so the whole scene scales as one picture.
+   Geometry (must match cockpit.js): scene 4:3; ring 64cqw wide, centred at (50cqw, 40cqw), tilted 50° (camera ~40° above the orbit). */
+:root{--navy:#030820;--gold:#e9c95d;--gold2:#fff1b8;--ink:#f4f1e6}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--navy);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cockpit{max-width:1440px;margin:0 auto;padding:0 0 2rem}
+
+/* ---------- Scene ---------- */
+.scene{position:relative;width:100%;aspect-ratio:4/3;container-type:inline-size;overflow:hidden;isolation:isolate;--rot:0deg}
+/* STAND-IN background until the regenerated 8B master arrives */
+.space{position:absolute;inset:0;background:
+  radial-gradient(55cqw 30cqw at 80% 8%,rgba(255,190,90,.22),transparent 70%),
+  radial-gradient(80cqw 50cqw at 18% 0%,rgba(80,60,180,.25),transparent 70%),
+  linear-gradient(#01030f,#040b2e 55%,#06123f)}
+.stars{position:absolute;left:0;top:0;width:1px;height:1px;border-radius:50%}
+.earth{position:absolute;width:170cqw;height:170cqw;left:-35cqw;top:55cqw;border-radius:50%;
+  background:radial-gradient(circle at 50% 18%,#2b7fe0 0%,#1450b0 30%,#0a2a70 60%,#041038 80%);
+  box-shadow:0 -1.2cqw 4cqw rgba(110,180,255,.55),inset 0 2cqw 3cqw rgba(170,215,255,.35)}
+
+.wordmark{position:absolute;top:1.4cqw;left:0;right:0;text-align:center;z-index:50;pointer-events:none}
+.wm-dome{display:block;font:700 5cqw/1 "Cinzel",Georgia,"Times New Roman",serif;letter-spacing:.18em;padding-left:.18em;
+  background:linear-gradient(180deg,#fff6cf,#f0c75a 45%,#a8761d);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 .25cqw .5cqw rgba(0,0,0,.6))}
+.wm-dome sup{font-size:.35em;vertical-align:top;letter-spacing:0}
+.wm-tag{display:block;margin-top:.5cqw;font:600 max(9px,1.15cqw)/1.2 "Cinzel",Georgia,serif;letter-spacing:.22em;color:var(--gold2);text-transform:uppercase;text-shadow:0 0 .6cqw rgba(0,0,0,.9)}
+
+/* ---------- Ring: drawn twice, clipped at the centre line, so the city can sit between the halves ---------- */
+.ring-half{position:absolute;inset:0;pointer-events:none}
+.ring-back{z-index:10;clip-path:inset(0 0 calc(100% - 40cqw) 0)}
+.ring-front{z-index:25;clip-path:inset(40cqw 0 0 0)}
+.ring-plane{position:absolute;width:64cqw;height:64cqw;left:18cqw;top:8cqw;transform:rotateX(50deg) rotateZ(var(--rot))}
+.ring-plane img{display:block;width:100%;height:100%}
+
+/* City — stationary, inside the ring's hollow. STAND-IN until the city cutout arrives. */
+.city{position:absolute;z-index:20;width:27cqw;height:15cqw;left:36.5cqw;top:28cqw;text-decoration:none;
+  border-radius:50% 50% 10% 10% / 100% 100% 12% 12%;
+  background:radial-gradient(60% 70% at 50% 100%,rgba(255,226,140,.95),rgba(240,180,60,.55) 45%,rgba(120,170,255,.2) 75%,rgba(160,200,255,.1));
+  border:.18cqw solid rgba(220,235,255,.55);box-shadow:0 0 3cqw rgba(255,210,110,.5),inset 0 0 2cqw rgba(255,255,255,.35)}
+.city-note{position:absolute;left:50%;bottom:1.4cqw;transform:translateX(-50%);font:600 max(9px,.85cqw)/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#3a2600;background:rgba(255,240,200,.8);padding:.35cqw .8cqw;border-radius:1cqw;white-space:nowrap}
+
+/* ---------- Modules (positioned each frame by cockpit.js; anchor = bottom-centre on the pad) ---------- */
+.mod{position:absolute;left:0;top:0;width:calc(9cqw * var(--s,1));display:flex;flex-direction:column;align-items:center;
+  transform-origin:50% 100%;text-decoration:none;color:inherit;will-change:transform}
+.mod img{display:block;width:100%;height:auto;max-height:calc(9cqw * var(--s,1));object-fit:contain;object-position:50% 100%;
+  filter:drop-shadow(0 0 .8cqw var(--c)) drop-shadow(0 0 .2cqw var(--c));transition:filter .3s,transform .3s}
+.lbl{margin-bottom:.3cqw;white-space:nowrap;text-align:center;padding:.15cqw .7cqw .25cqw;border-radius:.6cqw;
+  background:rgba(3,8,32,.66);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.lbl b{display:block;font:700 max(9px,1.05cqw)/1.15 "Cinzel",Georgia,serif;letter-spacing:.06em;color:#fff;text-shadow:0 0 .5cqw var(--c)}
+.lbl i{display:block;font:500 max(8px,.7cqw)/1.2 system-ui,sans-serif;font-style:normal;color:#dfe6ff;opacity:.9}
+.mod:hover img,.mod:focus-visible img{transform:scale(1.1);filter:drop-shadow(0 0 1.5cqw var(--c)) drop-shadow(0 0 .4cqw #fff)}
+
+/* ---------- Satellites (positioned each frame by cockpit.js). STAND-IN orbs. ---------- */
+.sat{position:absolute;left:0;top:0;width:7cqw;height:7cqw;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;color:#fff;text-decoration:none;border:.22cqw solid var(--gold);will-change:transform;
+  box-shadow:0 0 1.6cqw var(--g),inset 0 0 1.4cqw rgba(255,255,255,.35)}
+.sat b{font:700 max(8px,.85cqw)/1.1 "Cinzel",Georgia,serif}
+.sat i{font:500 max(7px,.55cqw)/1.15 system-ui,sans-serif;font-style:normal;opacity:.9;padding:0 .6cqw}
+.kub{--g:#f6c445;background:radial-gradient(circle at 35% 30%,#ffe9a0,#c8901f 55%,#5a3a05)}
+.sha{--g:#3d6dff;background:radial-gradient(circle at 35% 30%,#7fa6ff,#1d3fb8 55%,#081a5c)}
+.di2{--g:#a06bff;background:radial-gradient(circle at 35% 30%,#c9a8ff,#5b2fd6 55%,#1d0c5c)}
+.sat:hover,.sat:focus-visible{box-shadow:0 0 2.6cqw var(--g),0 0 .6cqw #fff,inset 0 0 1.4cqw rgba(255,255,255,.45)}
+
+/* ---------- Foundation (stationary). STAND-IN styling, live text. ---------- */
+.foundation{position:absolute;left:50%;bottom:1.8cqw;transform:translateX(-50%);z-index:60;padding:.9cqw 3.2cqw 1cqw;text-align:center;white-space:nowrap;
+  border-radius:.8cqw;background:radial-gradient(120% 140% at 50% 0%,#ff3046,#c40d24 45%,#6d0010);
+  border:.32cqw solid var(--gold);box-shadow:0 0 0 .18cqw #7a5410,0 .6cqw 2cqw rgba(0,0,0,.6),0 0 3cqw rgba(255,40,60,.45),inset 0 .3cqw .6cqw rgba(255,255,255,.35),inset 0 -.4cqw .8cqw rgba(0,0,0,.35)}
+.f-title{display:block;font:700 1.9cqw/1.15 "Cinzel",Georgia,serif;letter-spacing:.06em;color:#fff;text-shadow:0 .12cqw 0 #8a0012,0 .25cqw .4cqw rgba(0,0,0,.45),0 -.06cqw 0 rgba(255,255,255,.6)}
+.f-ref{display:block;margin-top:.3cqw;font:700 1.05cqw/1 "Cinzel",Georgia,serif;letter-spacing:.2em;color:#fff6dc;text-shadow:0 .1cqw 0 #8a0012}
+
+/* Small screens: names stay, captions move to the list below the scene. */
+@container (max-width:640px){.lbl i,.sat i,.city-note{display:none}.lbl{padding:.25cqw 1cqw}}
+/* Phones: the scene is too small for labels; names are in the list below and every emblem is still tappable. */
+@container (max-width:520px){.lbl,.sat b{display:none}.f-title{font-size:max(9px,1.9cqw)}.f-ref{font-size:max(7px,1.05cqw)}}
+
+/* ---------- Page chrome ---------- */
+.tools{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;padding:1rem}
+.tbtn{font:600 .95rem/1 system-ui,sans-serif;color:var(--ink);background:rgba(233,201,93,.12);border:1px solid rgba(233,201,93,.55);border-radius:999px;padding:.6rem 1rem;text-decoration:none;cursor:pointer}
+.tbtn:hover,.tbtn:focus-visible{background:rgba(233,201,93,.25)}
+.mod-list{max-width:900px;margin:0 auto;padding:0 1rem}
+.mod-list h2{font:700 1.05rem/1.2 "Cinzel",Georgia,serif;color:var(--gold);letter-spacing:.08em;margin:1.2rem 0 .5rem}
+.mod-list ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.5rem}
+.mod-list a{display:block;padding:.6rem .8rem;border-radius:.6rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--ink);text-decoration:none;font-size:.92rem}
+.mod-list a:hover,.mod-list a:focus-visible{border-color:var(--gold)}
+.mod-list b{color:#fff;margin-right:.35rem}
+.foot{text-align:center;color:#c9c3ad;font-size:.85rem;padding:1.5rem 1rem 0}
+a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DOME™ — Cockpit (test build)</title>
+<meta name="description" content="DOME™ cockpit test build: eight modules orbiting the city on the rotating ring, built on Jesus Christ the Foundation.">
+<meta name="theme-color" content="#030820">
+<meta name="robots" content="noindex">
+<link rel="preload" as="image" href="/dome-cockpit/assets/ring-2048.webp" imagesrcset="/dome-cockpit/assets/ring-1024.webp 1024w, /dome-cockpit/assets/ring-2048.webp 2048w" imagesizes="64vw">
+<link rel="stylesheet" href="/dome-cockpit/cockpit.css?v=3">
+</head>
+<body>
+<!--
+  TASK-0334 — DOME cockpit, test build on RAQIA only.
+  Layers, back to front: space + Earth (STAND-IN) · back satellites · back half of ring · back modules ·
+  city (STAND-IN) · front half of ring · front modules · front satellites · Foundation plaque (STAND-IN styling, live text).
+  Final art: DIMS-v3 › Design › "DOME Ring View Assets — Recraft (Nikao) — 2026-11-28" (ring + eight emblems).
+  Stand-ins are replaced by ChatGPT's 8B master, city cutout, satellites and plaque when those files arrive.
+-->
+<main class="cockpit">
+  <h1 class="sr-only">DOME™ — Dominion Over My Everything. Eight modules orbit the city, built on Jesus Christ the Foundation.</h1>
+
+  <div class="scene" id="scene" aria-hidden="true">
+    <div class="space"></div>
+    <div class="stars" id="stars"></div>
+    <div class="earth"></div>
+
+    <header class="wordmark">
+      <span class="wm-dome">DOME<sup>™</sup></span>
+      <span class="wm-tag">Dominion Over My Everything</span>
+    </header>
+
+    <!-- The ring is drawn twice: the back half sits behind the city, the front half in front of it. -->
+    <div class="ring-half ring-back"><div class="ring-plane"><img src="/dome-cockpit/assets/ring-2048.webp" srcset="/dome-cockpit/assets/ring-1024.webp 1024w, /dome-cockpit/assets/ring-2048.webp 2048w" sizes="64vw" width="2048" height="2048" alt=""></div></div>
+    <a class="city" tabindex="-1" href="/prototypes/dome-eight-module-home/"><span class="city-glow"></span><span class="city-note">City — stand-in</span></a>
+    <div class="ring-half ring-front"><div class="ring-plane"><img src="/dome-cockpit/assets/ring-2048.webp" srcset="/dome-cockpit/assets/ring-1024.webp 1024w, /dome-cockpit/assets/ring-2048.webp 2048w" sizes="64vw" width="2048" height="2048" alt=""></div></div>
+
+    <!-- Modules: 01 at 12:00, clockwise, 45° apart (H's hierarchy, adopted Nov 28, 2026). Names only, no numbers. -->
+    <a class="mod" tabindex="-1" href="/gegraptai/"  data-a="0"   style="--c:#f6c445;--s:1.18"><span class="lbl"><b>GEGRAPTAI™</b><i>Scripture &amp; the Divine Daily Bread Briefing</i></span><img src="/dome-cockpit/assets/gegraptai.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/neshamah/"   data-a="45"  style="--c:#3f9bff;--s:1"><span class="lbl"><b>NESHAMAH™</b><i>Inspiration &amp; Prophetic Word</i></span><img src="/dome-cockpit/assets/neshamah.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/orel/"       data-a="90"  style="--c:#8fe8ff;--s:1.12"><span class="lbl"><b>OrEl™</b><i>Creation &amp; Innovation Works</i></span><img src="/dome-cockpit/assets/orel.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/yaratheke/"  data-a="135" style="--c:#2fd48a;--s:1"><span class="lbl"><b>YARATHĒKĒ™</b><i>Knowledge Library &amp; Reader</i></span><img src="/dome-cockpit/assets/yaratheke.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/oikonomos/"  data-a="180" style="--c:#ffb347;--s:1"><span class="lbl"><b>OIKONOMOS™</b><i>Resources &amp; Administration</i></span><img src="/dome-cockpit/assets/oikonomos.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/ekklesia/"   data-a="225" style="--c:#a66bff;--s:1"><span class="lbl"><b>EKKLĒSIA™</b><i>People, Assembly &amp; Discipleship</i></span><img src="/dome-cockpit/assets/ekklesia.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/gregoreo/"   data-a="270" style="--c:#4d7dff;--s:1"><span class="lbl"><b>GRĒGOREŌ™</b><i>Watch, Peace &amp; Safety Intelligence</i></span><img src="/dome-cockpit/assets/gregoreo.webp" alt=""></a>
+    <a class="mod" tabindex="-1" href="/tetelestai/" data-a="315" style="--c:#ff3b3b;--s:.92"><span class="lbl"><b>TETELESTAI™</b><i>Completion &amp; Mission Execution</i></span><img src="/dome-cockpit/assets/tetelestai.webp" alt=""></a>
+
+    <!-- Satellites: their own wider orbit at independent speeds. STAND-IN orbs until the approved satellite files arrive. -->
+    <a class="sat kub" tabindex="-1" href="/dashboard-v3-current.html" data-period="95"  data-phase="200"><b>KUBERNĒSIS™</b><i>Governance &amp; Steering</i></a>
+    <a class="sat sha" tabindex="-1" href="/system-health.html"        data-period="120" data-phase="80"><b>SHAMAR™</b><i>The Protective Function</i></a>
+    <a class="sat di2" tabindex="-1" href="#" data-di2                 data-period="150" data-phase="320"><b>DI²</b><i>Dominion1st Intelligence</i></a>
+
+    <!-- Foundation: stationary. STAND-IN styling with live text until the approved red plaque file arrives. -->
+    <div class="foundation">
+      <span class="f-title">JESUS CHRIST — THE FOUNDATION</span>
+      <span class="f-ref">1 CORINTHIANS 3:11</span>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button type="button" class="tbtn" id="pause" aria-pressed="false">⏸ Pause orbit</button>
+    <a class="tbtn" href="/dome-foundation/">▤ Foundation view</a>
+    <a class="tbtn" href="/dome-ring/">◎ Ring view (current art)</a>
+    <a class="tbtn" href="/prototypes/dome-eight-module-home/">Explore DOME</a>
+  </div>
+
+  <nav class="mod-list" aria-label="DOME modules">
+    <h2>Modules</h2>
+    <ul>
+      <li><a href="/gegraptai/"><b>GEGRAPTAI™</b> Scripture &amp; the Divine Daily Bread Briefing</a></li>
+      <li><a href="/neshamah/"><b>NESHAMAH™</b> Inspiration &amp; Prophetic Word</a></li>
+      <li><a href="/orel/"><b>OrEl™</b> Creation &amp; Innovation Works</a></li>
+      <li><a href="/yaratheke/"><b>YARATHĒKĒ™</b> Knowledge Library &amp; Reader</a></li>
+      <li><a href="/oikonomos/"><b>OIKONOMOS™</b> Resources &amp; Administration</a></li>
+      <li><a href="/ekklesia/"><b>EKKLĒSIA™</b> People, Assembly &amp; Discipleship</a></li>
+      <li><a href="/gregoreo/"><b>GRĒGOREŌ™</b> Watch, Peace &amp; Safety Intelligence</a></li>
+      <li><a href="/tetelestai/"><b>TETELESTAI™</b> Completion &amp; Mission Execution</a></li>
+    </ul>
+    <h2>Layers</h2>
+    <ul>
+      <li><a href="/dashboard-v3-current.html"><b>KUBERNĒSIS™</b> Governance &amp; Steering Layer</a></li>
+      <li><a href="/system-health.html"><b>SHAMAR™</b> The Protective Function</a></li>
+      <li><a href="#" data-di2><b>DI²</b> Dominion1st Intelligence — the Orchestration Layer</a></li>
+    </ul>
+  </nav>
+  <p class="foot">“For other foundation can no man lay than that is laid, which is Jesus Christ.” — 1 Corinthians 3:11 (KJV) · Test build on RAQIA — not production.</p>
+</main>
+<script src="/dome-cockpit/cockpit.js?v=2" defer></script>
+<script src="/dome-global-nav.js" defer></script>
+</body>
+</html>

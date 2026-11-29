@@ -280,6 +280,7 @@ function renderGovernedLibrary(){
 }
 
 function closeReader(){
+  window.dispatchEvent(new CustomEvent('yaratheke:closed')); // read-along hook (Kings read-along test, 2026-11-29)
   stopSpeech();document.getElementById('playerBar').hidden=true;
   document.getElementById('libSplit').classList.remove('reading');
 }
@@ -305,6 +306,7 @@ function openGoverned(id,opts={}){
 <article class="reader" data-title="${esc(t.title||'Teaching')}"><div class="series-mark">${esc(t.series||'Dominion1st™')}</div><h2>${esc(t.title||'Teaching')}</h2><p class="reader-meta">${esc(meta)}</p><div class="subtitle">${esc(t.summary||'')}</div><div class="scripture">${esc((t.tags||[]).join(' · '))}</div><div class="reader-content governed-content">${renderContent(t)}</div></article>`;
   document.getElementById('backGoverned').onclick=closeReader;
   bindTools(t);
+  window.dispatchEvent(new CustomEvent('yaratheke:opened',{detail:{id:t.id}})); // read-along hook (Kings read-along test, 2026-11-29)
   pane.scrollTop=0;
   if(isWide()){
     if(!opts.quiet){const top=document.getElementById('libSplit').getBoundingClientRect().top+scrollY-110;if(scrollY>top)scrollTo({top});}

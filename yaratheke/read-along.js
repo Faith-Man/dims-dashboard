@@ -103,6 +103,7 @@
   function stop() {
     if (!state) return;
     state.audio.pause(); cancelAnimationFrame(state.raf);
+    if (state.blobUrl) URL.revokeObjectURL(state.blobUrl);
     state.bar && state.bar.remove();
     document.querySelectorAll('.ra-cur,.ra-sent').forEach(e => e.classList.remove('ra-cur', 'ra-sent'));
     state.article && state.article.classList.remove('ra-on');
@@ -157,6 +158,7 @@
   addEventListener('keydown', e => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) userScrolled(); });
 
   function makeBar(entry) {
+    const old = document.getElementById('raBar'); if (old) old.remove();
     const bar = document.createElement('div');
     bar.className = 'player-bar'; bar.id = 'raBar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Read-along player');
     bar.innerHTML = `<span class="ra-title">🎧 ${entry.voice} · ${entry.section}</span>
@@ -180,9 +182,16 @@
     if (!article.isConnected) return;
     const m = article._ra || (article._ra = build(entry, data, content));
     if (!m) { alert('The read-along could not find the "' + entry.section + '" section on this page.'); return; }
-    const audio = new Audio(new URL(entry.audio, BASE)); audio.preload = 'auto';
     const bar = makeBar(entry);
-    state = { audio, bar, article, m, cur: -2, sentNo: -2, sentSpans: [], lastCur: null, follow: true, auto: 0, raf: 0, seeking: false,
+    const timeEl0 = bar.querySelector('.ra-time'); timeEl0.textContent = 'Loading…';
+    // Load the whole recording into memory first: the site's first response for the MP3 is not seekable,
+    // so clicking a word or dragging the slider would snap back to 0:00. From memory every position works.
+    let blobUrl;
+    try { blobUrl = URL.createObjectURL(await fetch(new URL(entry.audio, BASE)).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })); }
+    catch (err) { timeEl0.textContent = 'Audio unavailable'; return; }
+    if (!article.isConnected || !bar.isConnected) { URL.revokeObjectURL(blobUrl); return; }
+    const audio = new Audio(blobUrl); audio.preload = 'auto';
+    state = { audio, blobUrl, bar, article, m, cur: -2, sentNo: -2, sentSpans: [], lastCur: null, follow: true, auto: 0, raf: 0, seeking: false,
       timeEl: bar.querySelector('.ra-time'), range: bar.querySelector('input'), followBtn: bar.querySelector('.ra-follow'), playBtn: bar.querySelector('.ra-play') };
     article.classList.add('ra-on');
     const live = bar.querySelector('.ra-live');

@@ -28,7 +28,7 @@
       items: [
         ['Mission Control', 'mission-control.html'],
         ['KUBERNĒSIS™ Gateway', 'dashboard-v3-current.html'],
-        ['DSCC — System Health & Command', 'system-health.html'],
+        ['DSCC — Dominion System Command Center', 'system-health.html'],
         ['Institutional Queue', 'institutional-queue.html'],
         ['Executive Dashboard', 'executive-dashboard.html'],
         ['DIMS-v3 Blueprint', 'dims-blueprint.html']

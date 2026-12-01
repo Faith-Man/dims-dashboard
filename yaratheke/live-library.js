@@ -168,11 +168,21 @@ if(!collapseIdentity()){
 let governed=[];
 let state={query:'',filter:'all',series:''};
 
-function dateOf(t){
-  const raw=t.published_date||t.published_at||t.updated_at||t.created_at;
+// Date-only values (published_date, teaching_date) are calendar dates: read them as local
+// dates, not UTC midnight, or Eastern readers see the day before (DIMS-RUN-0008 step 2).
+function fmtDate(raw){
   if(!raw)return '';
-  const d=new Date(raw);
+  const m=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d=m?new Date(+m[1],m[2]-1,+m[3]):new Date(raw);
   return Number.isNaN(d.getTime())?'':d.toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});
+}
+function dateOf(t){
+  return fmtDate(t.published_date||t.published_at||t.updated_at||t.created_at);
+}
+// "Published" when the date is a publish date, otherwise "Updated"; plus "Originally taught".
+function dateLine(t){
+  const pub=t.published_date||t.published_at;
+  return [pub?'Published '+fmtDate(pub):dateOf(t)?'Updated '+dateOf(t):'',t.teaching_date?'Originally taught '+fmtDate(t.teaching_date):''].filter(Boolean);
 }
 
 function renderContent(t){
@@ -291,7 +301,8 @@ function openGoverned(id,opts={}){
   stopSpeech();
   currentId=t.id;
   document.querySelectorAll('.lib-entry').forEach(e=>e.classList.toggle('active',e.dataset.governedId===String(t.id)));
-  const meta=[t.content_type||'Teaching',t.series&&String(t.series).toLowerCase()!=='standalone'?t.series:'',dateOf(t)?'Updated '+dateOf(t):''].filter(Boolean).join(' · ');
+  const meta=[t.content_type||'Teaching',t.series&&String(t.series).toLowerCase()!=='standalone'?t.series:'',...dateLine(t)].filter(Boolean).join(' · ');
+  const bar=(Array.isArray(t.tags)?t.tags:[]).join(' · ');
   const pane=document.getElementById('readPane');
   pane.innerHTML=`<div class="reader-toolbar" role="toolbar" aria-label="Teaching tools">
   <button class="tb-btn back-only" id="backGoverned">← <span class="lbl">Library</span></button>
@@ -301,9 +312,9 @@ function openGoverned(id,opts={}){
   <button class="tb-btn" id="docCopy" title="Copy all">📋 <span class="lbl">Copy</span></button>
   <details class="tb-menu"><summary class="tb-btn" title="Save, print or edit">⬇️ <span class="lbl">Save</span> ▾</summary><div class="tb-menu-panel">
     <button id="docPdf">⬇️ Save as PDF</button><button id="docWord">⬇️ Download Word</button><button id="docPrint">🖨️ Print</button>
-    <a id="docOrel" href="../orel-studio.html?id=${encodeURIComponent(t.id)}">✍️ Open in OrEl™</a></div></details>
+    <a id="docOrel" href="../orel/?id=${encodeURIComponent(t.id)}">✍️ Open in OrEl™</a></div></details>
 </div>
-<article class="reader" data-title="${esc(t.title||'Teaching')}"><div class="series-mark">${esc(t.series||'Dominion1st™')}</div><h2>${esc(t.title||'Teaching')}</h2><p class="reader-meta">${esc(meta)}</p><div class="subtitle">${esc(t.summary||'')}</div><div class="scripture">${esc((t.tags||[]).join(' · '))}</div><div class="reader-content governed-content">${renderContent(t)}</div></article>`;
+<article class="reader" data-title="${esc(t.title||'Teaching')}"><div class="series-mark">${esc(t.series||'Dominion1st™')}</div><h2>${esc(t.title||'Teaching')}</h2><p class="reader-meta">${esc(meta)}</p><div class="subtitle">${esc(t.summary||'')}</div>${bar.trim()?`<div class="scripture">${esc(bar)}</div>`:''}<div class="reader-content governed-content">${renderContent(t)}</div></article>`;
   document.getElementById('backGoverned').onclick=closeReader;
   bindTools(t);
   window.dispatchEvent(new CustomEvent('yaratheke:opened',{detail:{id:t.id}})); // read-along hook (Kings read-along test, 2026-11-29)

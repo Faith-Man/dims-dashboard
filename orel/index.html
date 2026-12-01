@@ -5,11 +5,537 @@
 <title>OrEl™ — Dominion1st Writer / Creator</title>
 <link rel="stylesheet" href="../dims-shared.css">
 <style>
-body{background:#eef5ff}.orel-head{background:linear-gradient(135deg,#050b3d,#0c1475 62%,#13258f);color:#fff;border-bottom:2px solid #d5ad45;padding:22px clamp(18px,4vw,42px)}.orel-head h1{font-family:'Cinzel',serif;letter-spacing:.12em;margin:2px 0;color:#dff3ff}.orel-head p{margin:0;max-width:820px;line-height:1.55}.orel-nav{display:flex;gap:8px;flex-wrap:wrap;padding:10px clamp(18px,4vw,42px);background:#fff;border-bottom:1px solid #c8d8ff}.orel-nav a{border:1px solid #c8d8ff;border-radius:999px;padding:8px 12px;text-decoration:none;color:#0c1475;font-weight:700}.orel-nav a.active{background:#0c1475;color:#fff}.writer-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.65fr);gap:18px}.writer-card{background:#fff;border:1px solid #c8d8ff;border-radius:16px;padding:20px}.writer-card h2,.writer-card h3{color:#0c1475;font-family:'Cinzel',serif}.writer-card textarea{min-height:380px}.flow{font-weight:800;color:#0c1475;line-height:1.7}.note{color:#5b6b8d;font-size:.9rem;line-height:1.6}@media(max-width:800px){.writer-grid{grid-template-columns:1fr}}
+body{background:#eef5ff}.orel-head{background:linear-gradient(135deg,#050b3d,#0c1475 62%,#13258f);color:#fff;border-bottom:2px solid #d5ad45;padding:22px clamp(18px,4vw,42px)}.orel-head h1{font-family:'Cinzel',serif;letter-spacing:.12em;margin:2px 0;color:#dff3ff}.orel-head p{margin:0;max-width:820px;line-height:1.55}.orel-nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px clamp(18px,4vw,42px);background:#fff;border-bottom:1px solid #c8d8ff}.orel-nav a{border:1px solid #c8d8ff;border-radius:999px;padding:8px 12px;text-decoration:none;color:#0c1475;font-weight:700}.orel-nav a.active{background:#0c1475;color:#fff}.writer-card{background:#fff;border:1px solid #c8d8ff;border-radius:16px;padding:20px;margin-bottom:16px;min-width:0}.writer-card h2,.writer-card h3{color:#0c1475;font-family:'Cinzel',serif;margin-top:0}.flow{font-weight:800;color:#0c1475;line-height:1.7}.note{color:#5b6b8d;font-size:.9rem;line-height:1.6}
+/* Content Creator (merged from orel-studio.html, DIMS-RUN-0008 step 1) */
+.studio-grid{display:grid;grid-template-columns:320px minmax(0,1fr) 260px;gap:16px;align-items:start}
+@media(max-width:1100px){.studio-grid{grid-template-columns:300px minmax(0,1fr)}.studio-grid>aside{grid-column:1/-1}}
+@media(max-width:800px){.studio-grid{grid-template-columns:1fr}}
+.writer-card input,.writer-card select,.writer-card textarea{background:#fff;color:#14213d;border:1px solid #c8d8ff}
+#list{max-height:70vh;overflow:auto;margin-top:8px}
+.item{padding:12px;border-bottom:1px solid #e3ebfb;cursor:pointer}
+.item:hover{background:#f4f8ff}.item.active{background:#eef4ff;border-left:4px solid #c5a23b}
+.item-type{font-weight:700;color:#a97800;display:block;margin-bottom:4px;font-size:.85rem}
+.item-title{font-weight:700;display:block;color:#0c1475;overflow-wrap:anywhere}
+.small{color:#5b6b8d;font-size:.85rem}
+.preview{background:#fff;border:1px solid #c8d8ff;border-radius:14px;padding:18px;margin-top:14px;display:none;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.toolbar .btn,.dropdown .btn{background:#0c1475}
+.toolbar .btn[disabled]{opacity:.45;cursor:not-allowed}
+.dropdown{position:relative;display:inline-block}
+.dropdown-content{display:none;position:absolute;background:white;border:1px solid #c8d8ff;border-radius:10px;min-width:180px;z-index:10;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.dropdown-content .btn{display:block;width:100%;text-align:left;background:white;color:#14213d;border-radius:0;margin:0}
+.dropdown-content .btn:hover{background:#f4f8ff}
+.dropdown:hover .dropdown-content,.dropdown:focus-within .dropdown-content{display:block}
+#content_md{min-height:360px}
+.auth-bar{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.85rem;color:#0c1475}
+.auth-bar button{border:1px solid #0c1475;background:#fff;color:#0c1475;border-radius:999px;padding:7px 12px;font-weight:800;cursor:pointer}
+.auth-bar button.primary{background:#0c1475;color:#fff}
+.signin-panel{display:none;background:#fff;border:1px solid #c8d8ff;border-top:4px solid #d6b75d;border-radius:14px;padding:16px;margin-bottom:16px;max-width:460px}
+.signin-panel.open{display:block}
+.signin-panel input{background:#fff;color:#14213d;border:1px solid #b9c7dc}
+.locked{background:#fff8e6;border:1px solid #e8cf86;border-radius:10px;padding:10px 12px;color:#6b5200;font-size:.88rem;margin:8px 0}
+.locked[hidden]{display:none}
+@media print{.orel-head,.orel-nav,#dome-global-nav,.studio-grid>section:first-child,.studio-grid>aside,.toolbar,.signin-panel,input,select,textarea,#msg,.locked,.editor-title{display:none!important}body{background:white}.writer-card{border:0}.preview{display:block!important;border:0}}
 </style>
 </head><body>
 <header class="orel-head"><div style="font-size:.74rem;font-weight:800;letter-spacing:.12em">DOME™ · WRITER / CREATOR MODULE</div><h1>OrEl™</h1><p>Authoring, writing, research, manuscript development, editing, and publishing preparation. OrEl creates; TETELESTAI may track execution; YARATHĒKĒ preserves and presents established knowledge.</p></header>
-<nav class="orel-nav" aria-label="OrEl local controls"><a class="active" href="./">Writer</a></nav>
-<main class="wrap"><div class="writer-grid"><section class="writer-card"><h2>Writer Workspace</h2><p class="note">This controlled branch establishes OrEl as an independent first-class module. Existing authenticated authoring persistence remains in the legacy studio until its write path is reconciled; no new source of truth is created here.</p><label>Working title<input id="title" placeholder="Teaching, manuscript, article, Perspective…"></label><label>Content type<select id="type"><option>Teaching / Sermon</option><option>Dominion1st Perspective</option><option>Dominion1st Diagnosis</option><option>Dominion1st Principle</option><option>Article</option><option>Manuscript</option><option>Lexicon / Research</option></select></label><label>Draft / notes<textarea id="draft" placeholder="Develop the message, outline, Scripture research, Hebrew/Greek notes, sources, and manuscript content here…"></textarea></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" onclick="location.href='../orel-studio.html'">Open Existing Authenticated Studio</button><a class="btn-outline" href="../yaratheke/">Preview Established Knowledge</a></div></section><aside><section class="writer-card"><h3>Workflow Boundary</h3><p class="flow">OrEl creates → TETELESTAI tracks completion where appropriate → YARATHĒKĒ preserves & presents.</p></section><section class="writer-card"><h3>Source-of-truth control</h3><p class="note">Do not duplicate canonical teachings. The existing teaching store and authenticated write path remain authoritative until separately reconciled.</p></section></aside></div></main>
+<nav class="orel-nav" aria-label="OrEl local controls"><a class="active" href="./">Writer</a><a href="../yaratheke/">YARATHĒKĒ™ Library</a><a href="../books-publishing.html">Books &amp; Publishing</a>
+  <div class="auth-bar" id="authBar" aria-live="polite"><span id="authState">Checking sign-in…</span></div>
+</nav>
+<main class="wrap">
+
+<form class="signin-panel" id="signinPanel" aria-labelledby="signinTitle">
+  <h3 id="signinTitle" style="margin:0 0 6px;color:#0c1475">Sign in to edit</h3>
+  <p class="note" style="margin:0 0 10px">Reading is open. Save, Archive and Delete need the owner sign-in.</p>
+  <label for="signinEmail" class="small">Email</label>
+  <input id="signinEmail" type="email" autocomplete="username" required>
+  <label for="signinPassword" class="small">Password</label>
+  <input id="signinPassword" type="password" autocomplete="current-password">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <button class="btn" type="submit" style="background:#0c1475">Sign in</button>
+    <button class="btn-outline" type="button" id="signinLink">Email me a link</button>
+    <button class="btn-outline" type="button" id="signinCancel">Cancel</button>
+  </div>
+  <p id="signinMsg" class="small" aria-live="polite"></p>
+</form>
+
+<div class="studio-grid">
+
+<section class="writer-card">
+<h3>Content Library</h3>
+<input id="search" placeholder="Search content..." aria-label="Search content">
+<div id="list">Loading...</div>
+</section>
+
+<section class="writer-card">
+<h2 class="editor-title">Content Editor</h2>
+<p class="locked" id="lockedNote">Sign in to edit. You can read and preview while signed out.</p>
+
+<input id="title" placeholder="Title" aria-label="Title">
+<input id="slug" placeholder="slug-auto-created" aria-label="Slug">
+
+<select id="status" aria-label="Status">
+<option value="draft">Draft</option>
+<option value="published">Published</option>
+<option value="archived">Archived</option>
+</select>
+
+<select id="content_type" aria-label="Content type">
+<option value="Teaching">📖 Teaching</option>
+<option value="Diagnosis">🩺 Diagnosis</option>
+<option value="Perspective">👁️ Perspective</option>
+<option value="Principle">🏛️ Principle</option>
+<option value="Revelation">✨ Revelation</option>
+<option value="Briefing">🎙️ Briefing</option>
+</select>
+
+<select id="category" aria-label="Category">
+<option value="">Select Category</option>
+<option value="Identity">Identity</option>
+<option value="Dominion">Dominion</option>
+<option value="Kingdom">Kingdom</option>
+<option value="Grace">Grace</option>
+<option value="Faith">Faith</option>
+<option value="Leadership">Leadership</option>
+<option value="Culture">Culture</option>
+<option value="Prophecy">Prophecy</option>
+<option value="End Times">End Times</option>
+<option value="Character">Character</option>
+<option value="Other">Other</option>
+</select>
+
+<input id="series" placeholder="Series Name" aria-label="Series">
+<input id="priority" placeholder="Priority: high, medium, low" value="high" aria-label="Priority">
+<input id="tags" placeholder="tags separated by commas" aria-label="Tags">
+<textarea id="summary" placeholder="Executive Summary (optional)" aria-label="Summary"></textarea>
+<textarea id="content_md" placeholder="Write content here..." aria-label="Content"></textarea>
+
+<div class="toolbar">
+<button class="btn" type="button" onclick="newTeaching()">New</button>
+<button class="btn" type="button" data-write onclick="saveTeaching()">💾 Save</button>
+<button class="btn" type="button" data-write onclick="saveTeaching('published')">🚀 Publish</button>
+<button class="btn" type="button" onclick="previewContent()">👁 Preview</button>
+<button class="btn" type="button" onclick="printContent()">🖨 Print</button>
+
+<div class="dropdown">
+<button class="btn" type="button">📤 Export ▼</button>
+<div class="dropdown-content">
+<button class="btn" type="button" onclick="exportMarkdown()">📄 Markdown</button>
+<button class="btn" type="button" onclick="exportJSON()">📋 JSON</button>
+<button class="btn" type="button" onclick="exportHTML()">🌐 HTML</button>
+</div>
+</div>
+
+<div class="dropdown">
+<button class="btn" type="button">⋮ More ▼</button>
+<div class="dropdown-content">
+<button class="btn" type="button" data-write onclick="archiveTeaching()">📦 Archive</button>
+<button class="btn" type="button" onclick="duplicateTeaching()">📑 Duplicate</button>
+<button class="btn" type="button" data-write onclick="deleteTeaching()">🗑 Delete</button>
+</div>
+</div>
+</div>
+
+<p id="msg" class="small" aria-live="polite"></p>
+<div id="preview" class="preview"></div>
+</section>
+
+<aside><section class="writer-card"><h3>Workflow Boundary</h3><p class="flow">OrEl creates → TETELESTAI tracks completion where appropriate → YARATHĒKĒ preserves & presents.</p></section><section class="writer-card"><h3>Source-of-truth control</h3><p class="note">Do not duplicate canonical teachings. OrEl edits the existing teaching records directly; saving requires the owner sign-in and the existing database rules.</p></section></aside>
+
+</div>
+</main>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const supabase = createClient(
+  'https://sdquzhsylqpbhrmqjqgk.supabase.co',
+  'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How'
+);
+
+let teachings = [];
+let currentId = null;
+let session = null;
+
+window.newTeaching = newTeaching;
+window.saveTeaching = saveTeaching;
+window.archiveTeaching = archiveTeaching;
+window.deleteTeaching = deleteTeaching;
+window.duplicateTeaching = duplicateTeaching;
+window.previewContent = previewContent;
+window.printContent = printContent;
+window.exportMarkdown = exportMarkdown;
+window.exportJSON = exportJSON;
+window.exportHTML = exportHTML;
+
+const $ = id => document.getElementById(id);
+const msg = text => { $('msg').textContent = text; };
+
+// ---- Sign-in (DIMS-RUN-0008 step 1): writes run only with a signed-in session,
+// so they pass the existing authenticated_* rules on teachings. Reading stays open.
+function renderAuth(){
+  const bar = $('authBar');
+  if(session){
+    bar.innerHTML = `<span>Signed in as <strong></strong></span><button type="button" id="signOutBtn">Sign out</button>`;
+    bar.querySelector('strong').textContent = session.user?.email || 'owner';
+    $('signOutBtn').onclick = async () => { await supabase.auth.signOut(); };
+  }else{
+    bar.innerHTML = `<span>Signed out · read only</span><button type="button" class="primary" id="signInBtn">Sign in to edit</button>`;
+    $('signInBtn').onclick = openSignIn;
+  }
+  $('lockedNote').hidden = !!session;
+  document.querySelectorAll('[data-write]').forEach(b => {
+    b.disabled = !session;
+    b.title = session ? '' : 'Sign in to edit';
+  });
+}
+
+function openSignIn(){
+  $('signinPanel').classList.add('open');
+  $('signinMsg').textContent = '';
+  $('signinEmail').focus();
+}
+
+function requireSignIn(){
+  if(session) return true;
+  msg('Sign in to edit. Saving, archiving and deleting need the owner sign-in.');
+  openSignIn();
+  return false;
+}
+
+$('signinPanel').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('signinEmail').value.trim(), password = $('signinPassword').value;
+  if(!email || !password){ $('signinMsg').textContent = 'Enter your email and password.'; return; }
+  $('signinMsg').textContent = 'Signing in…';
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  $('signinMsg').textContent = error ? 'Error: ' + error.message : '';
+  if(!error){ $('signinPassword').value = ''; $('signinPanel').classList.remove('open'); }
+};
+$('signinLink').onclick = async () => {
+  const email = $('signinEmail').value.trim();
+  if(!email){ $('signinMsg').textContent = 'Enter your email first.'; return; }
+  $('signinMsg').textContent = 'Sending link…';
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href } });
+  $('signinMsg').textContent = error ? 'Error: ' + error.message : 'Check your email for the sign-in link.';
+};
+$('signinCancel').onclick = () => $('signinPanel').classList.remove('open');
+
+supabase.auth.onAuthStateChange((_event, s) => { session = s; renderAuth(); });
+
+function slugify(s){
+  return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+}
+
+function esc(s){
+  return String(s ?? '').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function typeIcon(type){
+  if(type === 'Diagnosis') return '🩺';
+  if(type === 'Perspective') return '👁️';
+  if(type === 'Principle') return '🏛️';
+  if(type === 'Revelation') return '✨';
+  if(type === 'Briefing') return '🎙️';
+  return '📖';
+}
+
+// A record can hold a value the menus don't list (e.g. status "institutionalized").
+// Add it as an option so loading and saving never silently change it.
+function setSelect(id, value, fallback){
+  const sel = $(id), v = value || fallback;
+  if(v && ![...sel.options].some(o => o.value === v)) sel.add(new Option(v, v));
+  sel.value = v;
+}
+
+function getEditorData(){
+  return {
+    id: currentId,
+    title: $('title').value.trim(),
+    slug: $('slug').value.trim(),
+    status: $('status').value,
+    content_type: $('content_type').value,
+    category: $('category').value,
+    series: $('series').value.trim(),
+    priority: $('priority').value.trim(),
+    tags: $('tags').value.split(',').map(x=>x.trim()).filter(Boolean),
+    summary: $('summary').value.trim(),
+    content_md: $('content_md').value
+  };
+}
+
+async function loadTeachings(){
+  const {data,error}=await supabase
+    .from('teachings')
+    .select('*')
+    .order('updated_at',{ascending:false});
+
+  if(error){
+    $('list').textContent='Error: '+error.message;
+    return;
+  }
+
+  teachings=data||[];
+  renderList();
+}
+
+function renderList(){
+  const q=$('search').value.toLowerCase().trim();
+
+  const filtered=teachings.filter(t=>{
+    const text=[
+      t.id,t.title,t.status,t.content_type,t.category,t.series,t.summary,
+      ...(t.tags||[]),t.content_md
+    ].join(' ').toLowerCase();
+
+    return !q || text.includes(q);
+  });
+
+  if(!filtered.length){
+    $('list').innerHTML='<div class="small">No content found.</div>';
+    return;
+  }
+
+  $('list').innerHTML=filtered.map(t=>`
+    <div class="item${String(t.id)===String(currentId)?' active':''}" data-id="${esc(t.id)}" tabindex="0">
+      <span class="item-type">${typeIcon(t.content_type)} ${esc(t.content_type||'Teaching')}</span>
+      <span class="item-title">${esc(t.title||'Untitled')}</span>
+      <span class="small">${esc(t.status||'draft')} · ${esc(t.category||'Uncategorized')} · ${esc(t.series||'Standalone')}</span>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('#list .item').forEach(el=>{
+    el.onclick=()=>{
+      const t=teachings.find(x=>String(x.id)===el.dataset.id);
+      loadIntoEditor(t);
+      renderList();
+    };
+    el.onkeydown=e=>{if(e.key==='Enter')el.click();};
+  });
+}
+
+function loadIntoEditor(t){
+  if(!t) return;
+  currentId=t.id;
+  $('title').value=t.title||'';
+  $('slug').value=t.slug||'';
+  setSelect('status',t.status,'draft');
+  setSelect('content_type',t.content_type,'Teaching');
+  setSelect('category',t.category,'');
+  $('series').value=t.series||'';
+  $('priority').value=t.priority||'high';
+  $('tags').value=(t.tags||[]).join(', ');
+  $('summary').value=t.summary||'';
+  $('content_md').value=t.content_md||'';
+  msg('Loaded "'+ (t.title||'Untitled') +'" ('+t.id+') for editing.');
+  $('preview').style.display='none';
+}
+
+function newTeaching(){
+  currentId=null;
+  $('title').value='';
+  $('slug').value='';
+  $('status').value='draft';
+  $('content_type').value='Teaching';
+  $('category').value='';
+  $('series').value='';
+  $('priority').value='high';
+  $('tags').value='';
+  $('summary').value='';
+  $('content_md').value='';
+  msg('New content started.');
+  $('preview').style.display='none';
+  renderList();
+}
+
+async function saveTeaching(forceStatus){
+  if(!requireSignIn()) return;
+  const d=getEditorData();
+  const title=d.title;
+  const slug=d.slug || slugify(title);
+  const status=forceStatus || d.status;
+  const existing=teachings.find(x=>String(x.id)===String(currentId));
+
+  if(!title){
+    msg('Title is required.');
+    return;
+  }
+
+  const row={
+    id: currentId || slug,
+    slug,
+    title,
+    status,
+    content_type:d.content_type,
+    category:d.category,
+    series:d.series,
+    priority:d.priority,
+    tags:d.tags,
+    summary:d.summary,
+    content_md:d.content_md,
+    updated_at:new Date().toISOString()
+  };
+  // Dates are only set on the change that earns them; an ordinary save keeps the record's
+  // existing publish/archive dates instead of clearing them.
+  if(status==='published' && !existing?.published_date) row.published_date=new Date().toLocaleDateString('en-CA');
+  if(status==='archived' && !existing?.archived_at) row.archived_at=new Date().toISOString();
+
+  msg('Saving...');
+
+  const {data,error}=await supabase
+    .from('teachings')
+    .upsert(row,{onConflict:'id'})
+    .select('id,updated_at');
+
+  if(error){
+    msg('Error: '+error.message);
+    return;
+  }
+  if(!data?.length){
+    msg('Not saved: the database did not accept the change. Check that you are signed in.');
+    return;
+  }
+
+  currentId=row.id;
+  $('slug').value=slug;
+  setSelect('status',status);
+  msg((status==='published'?'Published ✅':'Saved ✅')+' · updated '+new Date(data[0].updated_at).toLocaleString());
+  await loadTeachings();
+}
+
+async function archiveTeaching(){
+  if(!requireSignIn()) return;
+  if(!currentId){
+    msg('No content selected.');
+    return;
+  }
+  await saveTeaching('archived');
+}
+
+async function deleteTeaching(){
+  if(!requireSignIn()) return;
+  if(!currentId){
+    msg('No content selected.');
+    return;
+  }
+
+  if(!confirm('Delete this content? This cannot be undone.')) return;
+
+  const {data,error}=await supabase.from('teachings').delete().eq('id',currentId).select('id');
+
+  if(error){
+    msg('Error: '+error.message);
+    return;
+  }
+  if(!data?.length){
+    msg('Not deleted: the database did not accept the change. Check that you are signed in.');
+    return;
+  }
+
+  newTeaching();
+  msg('Deleted.');
+  await loadTeachings();
+}
+
+function duplicateTeaching(){
+  const d=getEditorData();
+
+  if(!d.title){
+    msg('Load or create content before duplicating.');
+    return;
+  }
+
+  currentId=null;
+  const newTitle=d.title + ' (Copy)';
+  $('title').value=newTitle;
+  $('slug').value=slugify(newTitle);
+  $('status').value='draft';
+  msg('Duplicated as draft. Save when ready.');
+}
+
+function previewContent(){
+  const d=getEditorData();
+  const html=`<h1>${esc(d.title||'Untitled')}</h1>
+<p><strong>${typeIcon(d.content_type)} ${esc(d.content_type)}</strong> · ${esc(d.category||'Uncategorized')} · ${esc(d.series||'Standalone')}</p>
+<p><em>${esc(d.summary||'')}</em></p>
+<hr>
+<div>${esc(d.content_md||'').replace(/\n/g,'<br>')}</div>`;
+  const box=$('preview');
+  box.innerHTML=html;
+  box.style.display='block';
+}
+
+function printContent(){
+  previewContent();
+  window.print();
+}
+
+function download(filename,text,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type}));
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportMarkdown(){
+  const d=getEditorData();
+  const name=d.slug||slugify(d.title)||'content';
+  const md=`# ${d.title}
+
+**Type:** ${d.content_type}
+**Category:** ${d.category}
+**Series:** ${d.series}
+**Status:** ${d.status}
+**Tags:** ${d.tags.join(', ')}
+
+## Executive Summary
+
+${d.summary}
+
+---
+
+${d.content_md}`;
+  download(name+'.md',md,'text/markdown');
+}
+
+function exportJSON(){
+  const d=getEditorData();
+  const name=d.slug||slugify(d.title)||'content';
+  download(name+'.json',JSON.stringify(d,null,2),'application/json');
+}
+
+function exportHTML(){
+  const d=getEditorData();
+  const name=d.slug||slugify(d.title)||'content';
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.title)}</title></head><body>
+<h1>${esc(d.title)}</h1>
+<p><strong>${typeIcon(d.content_type)} ${esc(d.content_type)}</strong> · ${esc(d.category)} · ${esc(d.series)}</p>
+<p><em>${esc(d.summary)}</em></p>
+<hr>
+<div>${esc(d.content_md).replace(/\n/g,'<br>')}</div>
+</body></html>`;
+  download(name+'.html',html,'text/html');
+}
+
+$('title').addEventListener('input',()=>{
+  const slug=$('slug');
+  if(!slug.value.trim()) slug.value=slugify($('title').value);
+});
+
+$('search').addEventListener('input',renderList);
+
+session=(await supabase.auth.getSession()).data?.session||null;
+renderAuth();
+await loadTeachings();
+// ?id=<teaching id> (from the reader's "Open in OrEl") opens that teaching in the editor.
+const linked=new URLSearchParams(location.search).get('id');
+if(linked){
+  const t=teachings.find(x=>String(x.id)===linked);
+  if(t){loadIntoEditor(t);renderList();document.querySelector('#list .item.active')?.scrollIntoView({block:'nearest'});}
+  else msg('Teaching '+linked+' was not found.');
+}
+</script>
 <script src="../dome-global-nav.js" defer></script>
 </body></html>

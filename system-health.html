@@ -9,15 +9,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!--
   DSCC™ — Design Concept 7 implementation (TASK-0337, PROJ-0029). TEST BRANCH ONLY.
-  21 Orbital Entities in three tiers + the stationary Global Core. Entity identity (colour/emblem) is permanent;
-  operational health is shown only by the outer ring + symbol. Health values come only from live checks this page
-  can actually run; everything else is shown as Unverified (server-side collector = TASK-0338). No illustrative metrics.
+  21 Orbital Entities in three tiers around the stationary ZOE™ core. Entity identity (colour/emblem) is permanent;
+  operational condition is shown only by the outer ring + symbol, on the owner-approved word ladder
+  Healthy → Minor → Moderate → Major → Critical (2026-11-30). Every entity starts Healthy and stays Healthy only while
+  its checks pass; a failed check or a missed check-in degrades it, and an entity with no checker yet shows Minor
+  ("not being monitored", until the server-side collector, TASK-0338). No illustrative metrics.
 -->
 <style>
 :root{
   --navy:#020a2e;--royal:#0b1f7a;--royal2:#12329e;--gold:#f2c94c;--gold2:#c8901f;--goldx:#ffe7a1;--ink:#eaf2ff;--muted:#9fb6e3;--line:rgba(242,201,76,.55);
   /* Owner-approved four-state operational health model (handoff §8). */
-  --h-healthy:#2459D3;--h-attention:#EAB308;--h-down:#DC2626;--h-unverified:#7DD3FC;
+  --h-healthy:#2459D3;--h-minor:#FDE68A;--h-moderate:#EAB308;--h-major:#F97316;--h-critical:#DC2626;
   --lw:clamp(260px,20.5vw,900px);--rw:clamp(270px,21vw,920px);
   --fs:clamp(12px,.78vw,22px);
 }
@@ -119,6 +121,24 @@ body.no-right{--rcol:0px}
 .earth .lbl svg{width:24%;height:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
 .earth .lbl b{font:900 calc(var(--er)*.135) / .95 Cinzel,serif;letter-spacing:.03em;background:linear-gradient(180deg,#fffbe6,#f7d66b 45%,#c98f1a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
 .earth .lbl i{font:800 calc(var(--er)*.06)/1.3 Cinzel,serif;font-style:normal;color:#fff;text-shadow:0 0 8px #000,0 0 3px #000}
+/* ---------- ZOE™ core (owner decision 2026-11-30): glows the enterprise's condition ---------- */
+.zoe{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;z-index:30;--k:#2459D3;pointer-events:none}
+.zoe .aura{position:absolute;inset:-26%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--k) 55%,transparent) 28%,color-mix(in srgb,var(--k) 18%,transparent) 50%,transparent 70%);animation:breathe 4.5s ease-in-out infinite}
+.zoe.k-critical .aura{animation-duration:1.4s}
+.zoe .sph{position:absolute;inset:0;border-radius:50%;overflow:hidden;transition:background 1.2s;background:radial-gradient(circle at 38% 30%,#fff 0%,color-mix(in srgb,var(--k) 40%,#fff) 8%,var(--k) 32%,color-mix(in srgb,var(--k) 45%,#04104a) 66%,#020628 100%);box-shadow:0 0 calc(var(--d)*.18) var(--k),inset 0 0 calc(var(--d)*.12) rgba(255,255,255,.3),inset calc(var(--d)*-.05) calc(var(--d)*-.07) calc(var(--d)*.16) rgba(0,0,30,.75)}
+.zoe .fil{position:absolute;inset:-5%;width:110%;height:110%;opacity:.8;animation:spin 120s linear infinite}
+.zoe .ring{position:absolute;inset:-5%;border-radius:50%;border:calc(var(--d)*.009) solid rgba(255,215,106,.9);box-shadow:0 0 calc(var(--d)*.05) rgba(255,215,106,.8)}
+.zoe .ring2{inset:-11%;border-width:calc(var(--d)*.004);opacity:.6;border-style:dashed}
+.zoe .gls{position:absolute;left:18%;top:7%;width:52%;height:28%;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.6),rgba(255,255,255,0) 70%)}
+.zoe .w{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.zoe .w svg{width:20%;margin-bottom:1%;filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+.zoe .w b{font:900 calc(var(--d)*.21)/.95 Cinzel,serif;letter-spacing:.05em;background:linear-gradient(180deg,#fffbe6,#f7d66b 45%,#c98f1a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px rgba(0,0,0,.9))}
+.zoe .w b sup{font-size:.3em;vertical-align:top}
+.zoe .w i{font:800 calc(var(--d)*.075)/1.1 Inter,sans-serif;font-style:normal;letter-spacing:.2em;color:#fff;text-shadow:0 0 8px #000,0 0 3px #000;margin-top:3%;text-transform:uppercase}
+.zoe .w small{font:600 calc(var(--d)*.042)/1.2 Inter,sans-serif;color:#eaf2ff;text-shadow:0 0 6px #000;margin-top:2%;letter-spacing:.06em}
+@keyframes breathe{50%{transform:scale(1.06);opacity:.85}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lvl{display:flex;flex-wrap:wrap;gap:.4em .9em;margin:.6em 0}.lvl span{display:inline-flex;align-items:center;gap:.4em}
 /* Entities */
 .ent{position:absolute;left:0;top:0;width:var(--s);height:var(--s);margin:0;padding:0;border:0;background:none;cursor:pointer;border-radius:50%;will-change:transform;z-index:10}
 .ent:focus-visible{outline:none}
@@ -136,10 +156,10 @@ body.no-right{--rcol:0px}
 .ent.small .sb{display:none}
 .ent.long .nm{font-size:calc(var(--s)*.094)}
 .ent .hb{position:absolute;right:3%;top:3%;width:24%;height:24%;border-radius:50%;display:grid;place-items:center;background:var(--h);color:#fff;font:900 calc(var(--s)*.14)/1 Inter,sans-serif;border:2px solid rgba(255,255,255,.85);box-shadow:0 0 8px var(--h);z-index:2}
-.ent.h-unverified .hb,.ent.h-attention .hb{color:#06123f}
+.ent.h-minor .hb,.ent.h-moderate .hb,.ent.h-major .hb{color:#06123f}
 .ent:hover .orb,.ent:focus-visible .orb{box-shadow:0 0 0 calc(var(--s)*.035) var(--h),0 0 0 calc(var(--s)*.07) rgba(242,201,76,.9),0 0 calc(var(--s)*.3) rgba(242,201,76,.6)}
 .ent.sel .orb{box-shadow:0 0 0 calc(var(--s)*.04) var(--h),0 0 0 calc(var(--s)*.085) #f7d66b,0 0 calc(var(--s)*.4) rgba(242,201,76,.85)}
-.ent.h-down .orb{animation:pulse 1.6s ease-in-out infinite}
+.ent.h-critical .orb{animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 calc(var(--s)*.05) var(--h),0 0 calc(var(--s)*.45) var(--h)}}
 .ent[hidden]{display:none}
 #hint{transition:opacity 1s;position:absolute;left:50%;top:.3em;transform:translateX(-50%);z-index:30;color:var(--muted);font-size:.9em;background:rgba(2,10,46,.65);padding:.3em .9em;border-radius:999px;white-space:nowrap}
@@ -228,7 +248,7 @@ body.v-immersive .title .dscc{font-size:2.6em}
   #inspect{top:auto;width:100%;height:80dvh;border-left:0;border-top:2px solid var(--gold);border-radius:1.2em 1.2em 0 0;transform:translateY(105%)}
   #inspect.open{transform:none}
 }
-@media (prefers-reduced-motion:reduce){#inspect,.col{transition:none}.ent.h-down .orb{animation:none}}
+@media (prefers-reduced-motion:reduce){#inspect,.col{transition:none}.ent.h-critical .orb{animation:none}.zoe .aura{animation:none}}
 </style>
 <script type="module" src="./dome-sign-in.js"></script>
 </head>
@@ -269,18 +289,18 @@ body.v-immersive .title .dscc{font-size:2.6em}
   <div class="col" id="colL">
     <section class="panel" id="pStatus" aria-labelledby="hStatus">
       <div class="ph" id="hStatus"><svg viewBox="0 0 24 24" fill="#f2c94c"><rect x="3" y="14" width="3.5" height="7" rx="1"/><rect x="8.5" y="10" width="3.5" height="11" rx="1"/><rect x="14" y="6" width="3.5" height="15" rx="1"/></svg>Enterprise Status<button class="x" data-close="status" aria-label="Close Enterprise Status"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M6 15l6-6 6 6"/></svg></button></div>
-      <div class="card" tabindex="0" data-info="health"><div class="row"><svg class="ic" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#7DD3FC" stroke-width="3"/><path d="M14 25l7 7 13-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="lb">Verified Health</div><div class="val" id="vHealth">—</div></div><div class="sm" id="sHealth">measuring…</div></div><div class="meter"><i id="mHealth"></i></div></div>
-      <div class="card" tabindex="0" data-info="coverage"><div class="row"><svg class="ic" viewBox="0 0 48 48"><path d="M24 4l17 6v12c0 11-7 19-17 22C14 41 7 33 7 22V10z" fill="none" stroke="#f2c94c" stroke-width="3"/><path d="M16 24l6 6 10-12" fill="none" stroke="#f2c94c" stroke-width="3.5" stroke-linecap="round"/></svg><div><div class="lb">Verification Coverage</div><div class="val gold" id="vCov">—</div></div><div class="sm" id="sCov">—</div></div><div class="meter"><i class="gold" id="mCov"></i></div></div>
+      <div class="card" tabindex="0" data-info="health"><div class="row"><svg class="ic" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#7DD3FC" stroke-width="3"/><path d="M14 25l7 7 13-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="lb">Healthy Systems</div><div class="val" id="vHealth">—</div></div><div class="sm" id="sHealth">measuring…</div></div><div class="meter"><i id="mHealth"></i></div></div>
+      <div class="card" tabindex="0" data-info="coverage"><div class="row"><svg class="ic" viewBox="0 0 48 48"><path d="M24 4l17 6v12c0 11-7 19-17 22C14 41 7 33 7 22V10z" fill="none" stroke="#f2c94c" stroke-width="3"/><path d="M16 24l6 6 10-12" fill="none" stroke="#f2c94c" stroke-width="3.5" stroke-linecap="round"/></svg><div><div class="lb">Monitoring Coverage</div><div class="val gold" id="vCov">—</div></div><div class="sm" id="sCov">—</div></div><div class="meter"><i class="gold" id="mCov"></i></div></div>
       <div class="card" tabindex="0" data-info="readiness"><div class="row"><svg class="ic" viewBox="0 0 48 48" fill="none" stroke="#7DD3FC" stroke-width="3"><ellipse cx="24" cy="11" rx="14" ry="5"/><path d="M10 11v26c0 3 6 5 14 5s14-2 14-5V11M10 20c0 3 6 5 14 5s14-2 14-5M10 29c0 3 6 5 14 5s14-2 14-5"/></svg><div><div class="lb">Recovery Readiness</div><div class="val" id="vReady">—</div></div><div class="sm" id="sReady">System restoration preparedness</div></div><div class="meter"><i id="mReady"></i></div></div>
       <div class="card" tabindex="0" data-info="completion"><div class="row"><svg class="ic" viewBox="0 0 48 48" fill="none" stroke="#7DD3FC" stroke-width="3"><rect x="9" y="8" width="30" height="34" rx="4"/><path d="M17 8V5h14v3M16 26l6 6 11-13" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg><div><div class="lb">Recovery Completion</div><div class="val" id="vDone">—</div></div><div class="sm" id="sDone">RB-001 tasks</div></div><div class="meter"><i id="mDone"></i></div></div>
       <p class="note" id="measured">Live measurements only — nothing on this page is illustrative.</p>
     </section>
   </div>
 
-  <section id="stage" aria-label="Orbital view: 21 orbital entities around the Global Core">
+  <section id="stage" aria-label="Orbital view: 21 orbital entities around the ZOE™ core">
     <svg id="rings" aria-hidden="true"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g id="ringG"></g></svg>
-    <div class="earth" id="earth"><div class="glow"></div><div class="ball"><img src="assets/shamar-living-intelligence-globe.jpg" alt="Photorealistic Earth — the Global Core"></div>
-      <div class="lbl"><svg viewBox="0 0 64 44" aria-hidden="true"><defs><linearGradient id="gC2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f2c94c"/><stop offset="1" stop-color="#a86f0c"/></linearGradient></defs><path fill="url(#gC2)" d="M4 12l13 10 6-16 9 15 9-15 6 16 13-10-6 24H10z"/><rect x="10" y="37" width="44" height="5" rx="2" fill="url(#gC2)"/><circle cx="4" cy="10" r="3" fill="url(#gC2)"/><circle cx="32" cy="4" r="3.4" fill="url(#gC2)"/><circle cx="60" cy="10" r="3" fill="url(#gC2)"/></svg><b>GLOBAL<br>CORE</b><i>DSCC™</i></div></div>
+    <div class="zoe k-healthy" id="earth" role="img" aria-label="ZOE™ — enterprise condition: Healthy"><div class="aura"></div><div class="ring ring2"></div><div class="sph"><svg class="fil" viewBox="0 0 200 200" fill="none" stroke="#ffe39a" stroke-width=".7" aria-hidden="true"><ellipse cx="100" cy="100" rx="88" ry="30" transform="rotate(20 100 100)"/><ellipse cx="100" cy="100" rx="88" ry="30" transform="rotate(-35 100 100)"/><ellipse cx="100" cy="100" rx="88" ry="44" transform="rotate(80 100 100)"/><ellipse cx="100" cy="100" rx="60" ry="88" transform="rotate(-10 100 100)" opacity=".6"/></svg><div class="gls"></div></div><div class="ring"></div>
+      <div class="w"><svg viewBox="0 0 64 44" aria-hidden="true"><defs><linearGradient id="gC2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f2c94c"/><stop offset="1" stop-color="#a86f0c"/></linearGradient></defs><path fill="url(#gC2)" d="M4 12l13 10 6-16 9 15 9-15 6 16 13-10-6 24H10z"/><rect x="10" y="37" width="44" height="5" rx="2" fill="url(#gC2)"/></svg><b>ZOE<sup>™</sup></b><i id="zoeWord">Healthy</i><small>Enterprise condition</small></div></div>
     <div id="ents"></div>
     <div id="hint">Select any orbital entity to inspect it</div>
   </section>
@@ -327,11 +347,17 @@ try{ sb=createClient(SB_URL,SB_KEY); anon=createClient(SB_URL,SB_KEY,{auth:{pers
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const HEALTH={healthy:{label:'Healthy',color:'var(--h-healthy)',hex:'#2459D3',sym:'✓'},attention:{label:'Attention',color:'var(--h-attention)',hex:'#EAB308',sym:'!'},down:{label:'Down / Critical',color:'var(--h-down)',hex:'#DC2626',sym:'✕'},unverified:{label:'Unverified',color:'var(--h-unverified)',hex:'#7DD3FC',sym:'?'}};
+const HEALTH={
+ healthy:{label:'Healthy',color:'var(--h-healthy)',hex:'#2459D3',sym:'✓',rank:0},
+ minor:{label:'Minor',color:'var(--h-minor)',hex:'#FDE68A',sym:'!',rank:1},
+ moderate:{label:'Moderate',color:'var(--h-moderate)',hex:'#EAB308',sym:'!!',rank:2},
+ major:{label:'Major',color:'var(--h-major)',hex:'#F97316',sym:'✕',rank:3},
+ critical:{label:'Critical',color:'var(--h-critical)',hex:'#DC2626',sym:'✕',rank:4}};
+const LEVELS=['healthy','minor','moderate','major','critical'];
 /* Task status palette (owner-approved) — used only for task chips inside panels, never for entity health. */
 const TASK={completed:['Complete','#2459D3'],complete:['Complete','#2459D3'],verified:['Complete','#2459D3'],in_progress:['In Progress','#EAB308'],active:['In Progress','#EAB308'],reported_complete:['In Progress','#EAB308'],blocked:['Blocked','#DC2626'],open:['Open','#7DD3FC']};
 const taskChip=s=>{const k=String(s||'open').toLowerCase();const v=TASK[k]||(k.includes('block')?TASK.blocked:k.includes('progress')?TASK.in_progress:k.includes('complet')?TASK.completed:TASK.open);return `<span class="tchip${['#EAB308','#7DD3FC'].includes(v[1])?' dark':''}" style="background:${v[1]}">${v[0]}</span>`};
-const COLLECTOR='Needs the server-side health-signal collector (TASK-0338) — a browser cannot check this system directly.';
+const COLLECTOR='Not being monitored yet — needs the server-side health-signal collector (TASK-0338); a browser cannot check this system directly.';
 
 /* ---------- Glyphs (satellites + supporting systems) ---------- */
 const G={
@@ -378,7 +404,7 @@ const E=[
  {id:'d1org',t:'y',name:'Dominion1st.org',sub:'Public Ministry Website',gl:'globe',open:'https://dominion1st.org',purpose:'The public Dominion1st ministry website — the front door, now in active development.',deps:['Hosting & Deployment','GitHub'],kw:['Dominion1st.org','public site','website']}
 ];
 const byId=Object.fromEntries(E.map(e=>[e.id,e]));
-E.forEach(e=>{e.h={state:'unverified',summary:'Not yet measured',ev:[],at:null};});
+E.forEach(e=>{e.h={state:'healthy',summary:'Starting Healthy — first check in progress',ev:[],at:null,mon:true};});
 
 /* ---------- Preferences (remembered per viewer; storage may be unavailable) ---------- */
 const PREF_KEY='dscc.prefs.v1';
@@ -397,8 +423,8 @@ function bubbleHTML(e){
   return `<span class="orb">${inner}<b class="nm">${esc(e.short||e.name)}</b><i class="sb">${esc(e.sub)}</i></span><span class="hb" aria-hidden="true">?</span>`;
 }
 E.forEach(e=>{
-  const b=document.createElement('button');b.type='button';b.className=`ent t-${e.t} h-unverified${(e.short||e.name).length>=13?' long':''}`;b.dataset.id=e.id;
-  if(e.c)b.style.setProperty('--c',e.c);b.style.setProperty('--h',HEALTH.unverified.color);
+  const b=document.createElement('button');b.type='button';b.className=`ent t-${e.t} h-healthy${(e.short||e.name).length>=13?' long':''}`;b.dataset.id=e.id;
+  if(e.c)b.style.setProperty('--c',e.c);b.style.setProperty('--h',HEALTH.healthy.color);
   b.innerHTML=bubbleHTML(e);b.addEventListener('click',()=>inspect(e.id));
   // Hold the orbit while a mouse rests on a bubble, so moving targets are easy to click.
   b.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse')hoverHold=true;});
@@ -423,9 +449,9 @@ function layout(){
   do{const m=s*.58;bO=H/2-m;aO=Math.min(W/2-m,bO*1.5);g=s*1.16;aM=aO-g;bM=bO-g;aI=aO-2*g;bI=bO-2*g;
      if(aI>s*.62&&bI>s*.62)break;s*=.93;}while(++tries<14);
   stage.style.setProperty('--s',s+'px');
-  // Global Core sized like Concept 7: as large as the module tier allows; satellites pass in front of it (never touch another entity).
+  // ZOE™ core: as large as the module tier allows. Satellites pass BEHIND it, so its condition is always readable.
   const R=Math.max(s*.75,Math.min(aM,bM)-s*.64);
-  earth.style.width=earth.style.height=2*R+'px';earth.style.setProperty('--er',2*R+'px');
+  const D=2*R*.86;earth.style.width=earth.style.height=D+'px';earth.style.setProperty('--d',D+'px');
   geo={W,H,cx:W/2,cy:H/2,s,r:{s:[aI,bI],m:[aM,bM],y:[aO,bO]}};
   E.forEach(e=>e.el.classList.toggle('small',s<84));
   // Rings: a soft line plus gold light-beads.
@@ -504,7 +530,7 @@ function inspect(id){
   const e=byId[id];if(!e)return;selected=id;inspecting=true;
   E.forEach(x=>x.el.classList.toggle('sel',x.id===id));
   const H=HEALTH[e.h.state];
-  const ver=e.h.state!=='unverified';
+  const mon=e.h.mon!==false;
   insp.innerHTML=`
    <div class="ihd"><div class="mini"><span class="ent t-${e.t} h-${e.h.state}" style="--c:${e.c||''};--h:${H.color};--s:4.6em">${bubbleHTML(e)}</span></div>
      <div><h2>${esc(e.name)}</h2><p>${esc(e.sub)} · ${{m:'DOME Module',s:'Satellite',y:'Supporting System'}[e.t]}</p></div>
@@ -513,9 +539,9 @@ function inspect(id){
    <div class="sec"><h3>Health</h3><dl class="kv">
      <dt>Current status</dt><dd><span class="hstate"><span class="dot" style="background:${H.hex};box-shadow:0 0 8px ${H.hex}"></span>${H.sym} ${H.label}</span></dd>
      <dt>Summary</dt><dd>${esc(e.h.summary)}</dd>
-     <dt>Verification coverage</dt><dd>${esc(e.h.cov||(ver?'Partial — browser-side checks only':'None yet'))}</dd>
-     <dt>Last successful verification</dt><dd>${e.h.at&&ver?esc(new Date(e.h.at).toLocaleString()):'<span class="muted">Not verified</span>'}</dd>
-     <dt>Active incidents</dt><dd>${e.h.state==='down'?esc(e.h.summary):'None recorded'}</dd></dl></div>
+     <dt>Monitoring</dt><dd>${esc(mon?(e.h.cov||'Browser-side checks'):'Not being monitored yet (TASK-0338)')}</dd>
+     <dt>Last check</dt><dd>${e.h.at&&mon?esc(new Date(e.h.at).toLocaleString()):'<span class="muted">No check yet</span>'}</dd>
+     <dt>Active incidents</dt><dd>${HEALTH[e.h.state].rank>=3?esc(e.h.summary):'None recorded'}</dd></dl></div>
    <div class="sec"><h3>Supporting Evidence</h3><ul class="ev">${e.h.ev.length?e.h.ev.map(v=>`<li>${esc(v.t)}${v.at?` <small>· ${esc(new Date(v.at).toLocaleTimeString())}</small>`:''}</li>`).join(''):'<li class="muted">No evidence collected yet.</li>'}</ul></div>
    <div class="sec"><h3>Dependencies</h3><p style="margin:0">${e.deps.map(esc).join(' · ')}</p></div>
    <div class="sec"><h3>Recommendations</h3><ul class="ev">${(recsFor(e).map(r=>`<li>${esc(r)}</li>`).join(''))||'<li class="muted">None from current evidence.</li>'}</ul><p class="muted" style="margin:.4em 0 0;font-size:.85em">Rule-based from live evidence. DI² analysis arrives in Phase C.</p></div>
@@ -528,9 +554,10 @@ function inspect(id){
 function closeInspect(){insp.classList.remove('open');insp.setAttribute('aria-hidden','true');inspecting=false;E.forEach(x=>x.el.classList.remove('sel'));if(prefs.view==='inspection')setView('command');}
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){if($('modal').classList.contains('open'))closeModal();else if(insp.classList.contains('open'))closeInspect();}});
 function nextAction(e){
-  if(e.h.state==='down')return 'Escalate: open or update a TETELESTAI corrective task, then re-verify. Repairs stay within authorized boundaries.';
-  if(e.h.state==='attention')return 'Diagnose the cause shown in the evidence, then record the correction in TETELESTAI.';
-  if(e.h.state==='unverified')return 'No action yet — verification for this entity arrives with the health-signal collector (TASK-0338).';
+  if(e.h.mon===false)return 'Bring this system under monitoring with the health-signal collector (TASK-0338).';
+  const r=HEALTH[e.h.state].rank;
+  if(r>=3)return 'Escalate: open or update a TETELESTAI corrective task, then re-check. Repairs stay within authorized boundaries.';
+  if(r>=1)return 'Diagnose the cause shown in the evidence, then record the correction in TETELESTAI.';
   return 'No action required. Continue observation.';
 }
 let session=null;
@@ -568,12 +595,12 @@ $('pillars').addEventListener('click',ev=>{const b=ev.target.closest('[data-pill
 function openPillar(i){
   const [name,desc]=PILLARS[i];const st=stats();
   const body=[
-   ()=>`<p>Live signals collected this session: <b>${st.verified}</b> of 21 entities measured, from ${st.sources} distinct evidence sources (route checks, DOME APIs, Supabase).</p>${entLinks(E.filter(e=>e.h.state!=='unverified'))}`,
-   ()=>`<p>Verification coverage: <b>${st.cov}%</b> (${st.verified} of 21). Unverified entities:</p>${entLinks(E.filter(e=>e.h.state==='unverified'))}`,
+   ()=>`<p>Entities under live monitoring this session: <b>${st.monitored}</b> of 21, from ${st.sources} distinct evidence sources (route checks, DOME APIs, Supabase).</p>${entLinks(E.filter(e=>e.h.mon!==false))}`,
+   ()=>`<p>Monitoring coverage: <b>${st.cov}%</b> (${st.monitored} of 21). Not being monitored yet:</p>${entLinks(E.filter(e=>e.h.mon===false))}`,
    ()=>`<p>Predictive intelligence is not live yet. It will come from DI² analysis on shared evidence (Phase C). Nothing here is forecast or invented.</p>`,
-   ()=>`<p>Entities needing diagnosis (Attention or Down):</p>${entLinks(E.filter(e=>['attention','down'].includes(e.h.state)))}`,
+   ()=>`<p>Entities needing diagnosis (Minor or worse):</p>${entLinks(E.filter(e=>HEALTH[e.h.state].rank>=1))}`,
    ()=>`<p>No automated repairs are authorized. Corrections are governed: they are recorded as TETELESTAI corrective actions and approved before they run (EBYC execution boundaries).</p><a class="cta" href="/projects-tasks.html">Open TETELESTAI ↗</a>`,
-   ()=>`<p>Items that need your intervention now:</p>${entLinks(E.filter(e=>e.h.state==='down'))}<p class="muted">Escalation routing (DMI notices, Executive Authority approval) arrives in Phase D.</p>`,
+   ()=>`<p>Items that need your intervention now (Major or Critical):</p>${entLinks(E.filter(e=>HEALTH[e.h.state].rank>=3))}<p class="muted">Escalation routing (DMI notices, Executive Authority approval) arrives in Phase D.</p>`,
    ()=>`<p>Decisions, evidence and outcomes are recorded in TETELESTAI and the SEPHER ZIKKARON™ Book of Remembrance. ZOE™ becomes DSCC’s daily record (see ZOE™ Daily Report).</p><a class="cta" href="/projects-tasks.html?project=PROJ-0029">Open PROJ-0029 ↗</a>`
   ][i]();
   openModal(`<h2 id="mTitle">0${i+1} · ${name}</h2><p class="sub">${desc} <span class="tag">ENVIRONMENT PREVIEW · FULL BUILD IN PHASE D</span></p>${body}`);
@@ -581,43 +608,44 @@ function openPillar(i){
 document.querySelectorAll('[data-intel]').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.intel,st=stats();
   const html={
-   analysis:`<h2 id="mTitle">Health Analysis</h2><p class="sub">Overall: <b>${st.overall}</b></p><p>${st.healthy} healthy · ${st.att} attention · ${st.down} down · ${st.unv} unverified, across 21 orbital entities.</p><p class="muted">A ${st.health}% verified-health score covers only the ${st.verified} entities that could be checked (coverage ${st.cov}%). It does not mean the whole enterprise is healthy.</p>`,
-   risks:`<h2 id="mTitle">Emerging Risks</h2><p class="sub">Entities in Attention</p>${entLinks(E.filter(e=>e.h.state==='attention'))}`,
+   analysis:`<h2 id="mTitle">Health Analysis</h2><p class="sub">ZOE™ enterprise condition: <b>${st.overall}</b></p><div class="lvl">${LEVELS.map(k=>`<span><i class="dot" style="background:${HEALTH[k].hex}"></i>${HEALTH[k].label}</span>`).join('')}</div><p>${LEVELS.map(k=>st.n[k]+' '+HEALTH[k].label.toLowerCase()).join(' · ')}, across 21 orbital entities. ${st.unmon} of them are not being monitored yet, so they show Minor until the collector (TASK-0338) can check them.</p><p class="muted">Every entity starts Healthy and stays Healthy only while its checks pass. A failed check or a missed check-in degrades it. ZOE™ shows the worst condition found.</p>`,
+   risks:`<h2 id="mTitle">Emerging Risks</h2><p class="sub">Entities at Minor or Moderate</p>${entLinks(E.filter(e=>[1,2].includes(HEALTH[e.h.state].rank)))}`,
    recs:`<h2 id="mTitle">Recommendations</h2><p class="sub">Rule-based from live evidence · DI² analysis pending</p><ul class="ev">${allRecs().map(r=>`<li>${esc(r)}</li>`).join('')||'<li class="muted">None.</li>'}</ul>`,
-   incidents:`<h2 id="mTitle">Active Incidents</h2><p class="sub">Entities Down / Critical</p>${entLinks(E.filter(e=>e.h.state==='down'))}`,
+   incidents:`<h2 id="mTitle">Active Incidents</h2><p class="sub">Entities at Major or Critical</p>${entLinks(E.filter(e=>HEALTH[e.h.state].rank>=3))}`,
    actions:`<h2 id="mTitle">Pending Actions</h2><p class="sub">Open RB-001 recovery tasks</p>${rb.length?rb.filter(t=>!/complet/i.test(t.status)).map(t=>`<a class="tk" href="/projects-tasks.html?task=${encodeURIComponent(t.task_number)}">${taskChip(t.status)}<span class="tt">${esc(t.task_number)} — ${esc(t.title)}</span></a>`).join(''):'<p class="muted">Sign in to load recovery tasks.</p>'}`
   }[k];openModal(html);
 }));
 document.querySelectorAll('.card').forEach(c=>{const f=()=>{const st=stats(),k=c.dataset.info;openModal({
-  health:`<h2 id="mTitle">Verified Health</h2><p>${st.healthy} of ${st.verified} verified entities are Healthy. Unverified entities are excluded and shown separately — they are not counted as healthy.</p>`,
-  coverage:`<h2 id="mTitle">Verification Coverage</h2><p>${st.verified} of 21 orbital entities have at least one live check. The rest need the server-side health-signal collector (TASK-0338).</p>${entLinks(E.filter(e=>e.h.state==='unverified'))}`,
+  health:`<h2 id="mTitle">Healthy Systems</h2><p>${st.healthy} of 21 orbital entities are Healthy right now: their latest checks passed.</p>`,
+  coverage:`<h2 id="mTitle">Monitoring Coverage</h2><p>${st.monitored} of 21 orbital entities have at least one live check. The rest show Minor, "not being monitored", until the server-side health-signal collector (TASK-0338) exists.</p>${entLinks(E.filter(e=>e.h.mon===false))}`,
   readiness:`<h2 id="mTitle">Recovery Readiness</h2><p>Average completion of the ${rb.length||11} RB-001 recovery tasks (from TETELESTAI). This measures recovery preparedness work, not whether last night’s backup ran.</p>`,
   completion:`<h2 id="mTitle">Recovery Completion</h2><p>RB-001 tasks marked complete in TETELESTAI.</p>`}[k]);};c.addEventListener('click',f);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f();}});});
-$('bZoe').addEventListener('click',()=>openModal(`<h2 id="mTitle">ZOE™ Daily System Status Report</h2><p class="sub">DSCC’s daily reporting function <span class="tag">INTEGRATION PENDING</span></p>
+$('bZoe').addEventListener('click',()=>openModal(`<h2 id="mTitle">ZOE™ Daily System Status Report</h2><p class="sub">ZOE™ glows the enterprise’s condition at the center of DSCC; this is ZOE’s daily written report <span class="tag">INTEGRATION PENDING</span></p>
  <p>ZOE™ currently runs as a ChatGPT scheduled automation (daily at 6:00 AM, governed by TASK-0091). Its report is not yet stored where DSCC can read it, so DSCC cannot show the latest report here yet.</p>
  <p>Next: ZOE will be generated from the same verified evidence as these orbital entities (Phase C, with TASK-0338). Until then, open ZOE’s governing task:</p>
  <a class="cta" href="/projects-tasks.html?task=TASK-0091">Open TASK-0091 — ZOE ↗</a>`));
-$('alertPill').addEventListener('click',()=>{const d=E.find(e=>e.h.state==='down');if(d)inspect(d.id);});
+$('alertPill').addEventListener('click',()=>{const d=[...E].sort((a,b)=>HEALTH[b.h.state].rank-HEALTH[a.h.state].rank)[0];if(d&&HEALTH[d.h.state].rank>=3)inspect(d.id);});
 
 /* ---------- Live checks (only what this browser can truly verify) ---------- */
 const now=()=>new Date().toISOString();
-function setH(id,state,summary,ev=[],cov){const e=byId[id];e.h={state,summary,ev,at:state!=='unverified'?now():null,cov};paintHealth(e);}
+function setH(id,state,summary,ev=[],cov,mon=true){const e=byId[id];e.h={state,summary,ev,at:mon?now():null,cov,mon};paintHealth(e);}
+const unmonitored=(id,summary,ev)=>setH(id,'minor',summary||'Not being monitored yet',ev||[{t:COLLECTOR}],undefined,false);
 async function timed(p,ms=9000){return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timed out')),ms))]);}
 async function route(path){const t0=performance.now();const r=await timed(fetch(path,{cache:'no-store',credentials:'same-origin'}));return{ok:r.ok,status:r.status,ms:Math.round(performance.now()-t0),r};}
 async function checkRoute(id,path,extra){
   try{const r=await route(path);
     if(r.ok)setH(id,'healthy',`Page responds (${r.status})`,[{t:`GET ${path} → ${r.status} in ${r.ms} ms`,at:now()},...(extra||[])],'Page availability (1 check)');
-    else setH(id,'down',`Page not responding (${r.status})`,[{t:`GET ${path} → ${r.status}`,at:now()}],'Page availability (1 check)');
-  }catch(err){setH(id,'down','Page unreachable',[{t:`GET ${path} failed: ${err.message}`,at:now()}],'Page availability (1 check)');}
+    else setH(id,'major',`Page not responding (${r.status})`,[{t:`GET ${path} → ${r.status}`,at:now()}],'Page availability (1 check)');
+  }catch(err){setH(id,'major','Page unreachable',[{t:`GET ${path} failed: ${err.message}`,at:now()}],'Page availability (1 check)');}
 }
 const fresh=(iso,sec)=>iso&&(Date.now()-new Date(iso).getTime())/1000<=sec;
 const ivSec=s=>{const m=String(s||'').match(/(\d+):(\d+):(\d+)/);return m?(+m[1])*3600+(+m[2])*60+(+m[3]):900;};
 let rb=[];
 async function runChecks(){
-  // Not checkable from a browser yet → Unverified (TASK-0338).
-  ['github','drive','dmi','d1org'].forEach(id=>setH(id,'unverified',COLLECTOR,[{t:COLLECTOR}]));
-  setH('shamar','unverified','No protective-intelligence signal source is connected yet (TASK-0338).',[{t:'SHAMAR™ protective findings will feed DSCC once the collector exists.'}]);
-  setH('hosting','unverified','Partly observed — Netlify cannot be checked from here',[{t:'Cloudflare served this page (dome-dashboard Worker) — partial evidence only.',at:now()},{t:COLLECTOR}]);
+  // Not checkable from a browser yet → Minor, "not being monitored" (owner decision 2026-11-30; TASK-0338).
+  ['github','drive','dmi','d1org'].forEach(id=>unmonitored(id));
+  unmonitored('shamar','Not being monitored yet — no protective-intelligence signal source connected',[{t:'SHAMAR™ protective findings will feed DSCC once the collector exists (TASK-0338).'}]);
+  unmonitored('hosting','Not fully monitored — Netlify cannot be checked from here',[{t:'Cloudflare served this page (dome-dashboard Worker) — partial evidence only.',at:now()},{t:COLLECTOR}]);
   try{const s=await sb?.auth.getSession();session=s?.data?.session||null;}catch(e){session=null;}
   const jobs=[
    checkRoute('gegraptai','/gegraptai/'),checkRoute('rhema','/neshamah/'),checkRoute('orel','/orel/'),
@@ -625,17 +653,17 @@ async function runChecks(){
    (async()=>{ // TETELESTAI: page + records
      await checkRoute('tetelestai','/tetelestai/');
      if(sb&&session){try{const r=await timed(sb.from('tasks').select('task_number',{count:'exact',head:true}));const e=byId.tetelestai;
-       if(r.error){setH('tetelestai','attention','Records query failed',[...e.h.ev,{t:'tasks query: '+r.error.message,at:now()}],'Page + records (2 checks)');}
+       if(r.error){setH('tetelestai','moderate','Records query failed',[...e.h.ev,{t:'tasks query: '+r.error.message,at:now()}],'Page + records (2 checks)');}
        else if(e.h.state==='healthy'){setH('tetelestai','healthy',`Page responds · ${r.count} task records readable`,[...e.h.ev,{t:`TETELESTAI tasks readable: ${r.count} records`,at:now()}],'Page + records (2 checks)');}}catch(err){}}
    })(),
    (async()=>{ // YARATHĒKĒ + Supabase
      await checkRoute('yaratheke','/yaratheke/');
-     if(!sb){setH('supabase','down','Database client could not load',[{t:'Supabase client unavailable in this browser'}]);return;}
+     if(!sb){setH('supabase','critical','Database client could not load',[{t:'Supabase client unavailable in this browser'}]);return;}
      try{const t0=performance.now();const r=await timed(sb.from('teachings').select('id',{count:'exact',head:true}));const ms=Math.round(performance.now()-t0);
-       if(r.error){setH('supabase','down','Database query failed',[{t:'teachings query: '+r.error.message,at:now()}],'1 check');}
+       if(r.error){setH('supabase','critical','Database query failed',[{t:'teachings query: '+r.error.message,at:now()}],'1 check');}
        else{setH('supabase','healthy',`Database responds (${ms} ms)`,[{t:`teachings: ${r.count} records in ${ms} ms`,at:now()}],'Query response (1 check)');
             const y=byId.yaratheke;if(y.h.state==='healthy')setH('yaratheke','healthy',`Page responds · ${r.count} teachings`,[...y.h.ev,{t:`Teaching library readable: ${r.count} teachings`,at:now()}],'Page + library (2 checks)');}
-     }catch(err){setH('supabase','down','Database unreachable',[{t:'teachings query failed: '+err.message,at:now()}]);}
+     }catch(err){setH('supabase','critical','Database unreachable',[{t:'teachings query failed: '+err.message,at:now()}]);}
    })(),
    (async()=>{ // GRĒGOREŌ page + ingestion pipeline status
      await checkRoute('gregoreo','/gregoreo/');
@@ -643,38 +671,38 @@ async function runChecks(){
        const ev={t:`Watch ingestion pipeline (${j.service||'status'}): ${j.status}; schedule ${j.schedule||'?'}`,at:now()};
        if(g.h.state!=='healthy')return;
        if(j.status==='configured')setH('gregoreo','healthy','Page responds · ingestion pipeline configured',[...g.h.ev,ev],'Page + pipeline (2 checks)');
-       else setH('gregoreo','attention','Ingestion pipeline is waiting for its service secret',[...g.h.ev,ev],'Page + pipeline (2 checks)');
+       else setH('gregoreo','moderate','Ingestion pipeline is waiting for its service secret',[...g.h.ev,ev],'Page + pipeline (2 checks)');
      }catch(err){}
    })(),
    (async()=>{ // DI² + DIMS Core runtime
      try{const r=await route('/api/di/status');const j=r.ok?await r.r.json():null;
        if(r.ok&&j&&j.service){setH('di2','healthy','Intelligence service responds',[{t:`/api/di/status → ${r.status} in ${r.ms} ms · ${j.service} · ${j.mode||''}`,at:now()}],'Service response (1 check)');
          setH('dimscore','healthy','Worker runtime and APIs respond',[{t:'This page was served by the DOME Worker',at:now()},{t:`DOME API answered in ${r.ms} ms`,at:now()}],'Runtime + API (2 checks)');}
-       else{setH('di2','down',`Intelligence service not responding (${r.status})`,[{t:`/api/di/status → ${r.status}`,at:now()}]);setH('dimscore','attention','Page served, but the DOME API did not answer',[{t:`/api/di/status → ${r.status}`,at:now()}]);}
-     }catch(err){setH('di2','down','Intelligence service unreachable',[{t:'/api/di/status failed: '+err.message,at:now()}]);setH('dimscore','attention','Page served, but the DOME API is unreachable',[{t:err.message,at:now()}]);}
+       else{setH('di2','major',`Intelligence service not responding (${r.status})`,[{t:`/api/di/status → ${r.status}`,at:now()}]);setH('dimscore','moderate','Page served, but the DOME API did not answer',[{t:`/api/di/status → ${r.status}`,at:now()}]);}
+     }catch(err){setH('di2','major','Intelligence service unreachable',[{t:'/api/di/status failed: '+err.message,at:now()}]);setH('dimscore','moderate','Page served, but the DOME API is unreachable',[{t:err.message,at:now()}]);}
    })(),
    (async()=>{ // Identity & Access: an anonymous visitor must NOT be able to read private tasks
-     if(!anon){setH('identity','unverified','Access probe unavailable',[]);return;}
+     if(!anon){unmonitored('identity','Access probe unavailable in this browser');return;}
      try{const r=await timed(anon.from('tasks').select('task_number').limit(1));
        const blocked=!!r.error||!(r.data||[]).length;
        const ev=[{t:blocked?'Anonymous read of private TETELESTAI tasks: blocked (access rules enforced)':'Anonymous read of private tasks RETURNED DATA — access rules not enforced',at:now()},{t:session?'This viewer is signed in':'This viewer is not signed in',at:now()}];
-       setH('identity',blocked?'healthy':'down',blocked?'Private records protected from anonymous access':'Private records exposed to anonymous visitors',ev,'Access-rule probe (1 check)');
-     }catch(err){setH('identity','unverified','Access probe failed to run',[{t:err.message,at:now()}]);}
+       setH('identity',blocked?'healthy':'critical',blocked?'Private records protected from anonymous access':'Private records exposed to anonymous visitors',ev,'Access-rule probe (1 check)');
+     }catch(err){setH('identity','minor','Access check missed — the probe did not complete',[{t:err.message,at:now()}]);}
    })(),
    (async()=>{ // Backup & Recovery (RB-001 portfolio) + Sync & Automation (heartbeats)
-     if(!sb||!session){setH('backup','unverified','Sign in to load the RB-001 recovery portfolio',[{t:COLLECTOR}]);setH('sync','unverified','Sign in to read automation heartbeats',[{t:'teaching_sync_heartbeat requires a signed-in viewer'}]);return;}
+     if(!sb||!session){unmonitored('backup','Sign in to load the RB-001 recovery portfolio');unmonitored('sync','Sign in to read automation heartbeats',[{t:'teaching_sync_heartbeat requires a signed-in viewer'}]);return;}
      try{const r=await timed(sb.from('tasks').select('task_number,title,status,percent_complete').eq('origin','RB-001').order('task_number'));rb=r.data||[];
        const blocked=rb.filter(t=>/block/i.test(t.status));
-       setH('backup',blocked.length?'attention':'unverified',blocked.length?`${blocked.length} recovery task(s) blocked`:'Backup runs cannot be observed from the browser yet',
-         [{t:`RB-001 portfolio: ${rb.length} tasks, ${rb.filter(t=>/complet/i.test(t.status)).length} complete, ${blocked.length} blocked`,at:now()},{t:'Whether the latest full/incremental backup ran is not yet visible — '+COLLECTOR},{t:'Open question: 30-hour full-backup alert vs the approved weekly full-backup schedule.'}],blocked.length?'Task portfolio only':undefined);
-     }catch(err){setH('backup','unverified','Recovery portfolio could not be loaded',[{t:err.message}]);}
+       setH('backup','minor',blocked.length?`${blocked.length} recovery task(s) blocked; backup runs not yet monitored`:'Backup runs not yet monitored from the browser',
+         [{t:`RB-001 portfolio: ${rb.length} tasks, ${rb.filter(t=>/complet/i.test(t.status)).length} complete, ${blocked.length} blocked`,at:now()},{t:'Whether the latest full/incremental backup ran is not yet visible — '+COLLECTOR},{t:'Open question: 30-hour full-backup alert vs the approved weekly full-backup schedule.'}],'RB-001 task portfolio only (backup runs need TASK-0338)');
+     }catch(err){setH('backup','minor','Recovery check missed — portfolio could not be loaded',[{t:err.message,at:now()}]);}
      try{const r=await timed(sb.from('teaching_sync_heartbeat').select('component,label,last_run_at,last_status,expected_interval'));const hb=r.data||[];
-       if(r.error||!hb.length){setH('sync','unverified','No heartbeat records readable',[{t:r.error?.message||'empty'}]);}
+       if(r.error||!hb.length){setH('sync','minor','Heartbeat check missed — no records readable',[{t:r.error?.message||'empty',at:now()}]);}
        else{const stale=hb.filter(h=>!fresh(h.last_run_at,ivSec(h.expected_interval)*3)||(h.last_status&&h.last_status!=='ok'));
          const ev=hb.map(h=>({t:`${h.label||h.component}: ${h.last_run_at?'last ran '+new Date(h.last_run_at).toLocaleString():'never reported'}${h.last_status?' ('+h.last_status+')':''}`,at:h.last_run_at}));
-         setH('sync',stale.length===hb.length?'down':stale.length?'attention':'healthy',stale.length?`${stale.length} of ${hb.length} automation heartbeats overdue`:`All ${hb.length} heartbeats on time`,ev,`Heartbeats (${hb.length} checks)`);
+         setH('sync',stale.length===hb.length?'major':stale.length?'moderate':'healthy',stale.length?`${stale.length} of ${hb.length} automation check-ins missed`:`All ${hb.length} heartbeats on time`,ev,`Heartbeats (${hb.length} checks)`);
          byId.sync.stale=stale;}
-     }catch(err){setH('sync','unverified','Heartbeats could not be read',[{t:err.message}]);}
+     }catch(err){setH('sync','minor','Heartbeat check missed — could not be read',[{t:err.message,at:now()}]);}
    })()
   ];
   await Promise.allSettled(jobs);
@@ -684,36 +712,40 @@ async function runChecks(){
 function recsFor(e){
   const r=[];
   if(e.id==='sync'&&e.stale)e.stale.forEach(h=>r.push(`${h.label||h.component} ${h.last_run_at?'last reported '+new Date(h.last_run_at).toLocaleString():'has never reported'} (expected every ${h.expected_interval}). Check its trigger and re-run it.`));
-  if(e.id==='gregoreo'&&e.h.state==='attention')r.push('Set the ingestion pipeline’s service secret so scheduled watch updates can run.');
-  if(e.h.state==='down'&&e.route)r.push(`${e.route} is not responding — check the latest deployment of this branch.`);
-  if(e.id==='identity'&&e.h.state==='down')r.push('Restore authenticated-only access rules on the tasks table immediately (TASK-0059 standard).');
+  if(e.id==='gregoreo'&&e.h.state==='moderate')r.push('Set the ingestion pipeline’s service secret so scheduled watch updates can run.');
+  if(HEALTH[e.h.state].rank>=3&&e.route)r.push(`${e.route} is not responding — check the latest deployment of this branch.`);
+  if(e.id==='identity'&&e.h.state==='critical')r.push('Restore authenticated-only access rules on the tasks table immediately (TASK-0059 standard).');
   if(e.id==='backup')r.push('Investigate the 30-hour full-backup alert against the approved weekly schedule before changing any backup monitoring.');
   return r;
 }
-function allRecs(){const r=E.flatMap(e=>recsFor(e).map(x=>`${e.short||e.name}: ${x}`));const u=E.filter(e=>e.h.state==='unverified').length;if(u)r.push(`Build the health-signal collector (TASK-0338) to verify the ${u} unverified entities.`);return r;}
+function allRecs(){const r=E.flatMap(e=>recsFor(e).map(x=>`${e.short||e.name}: ${x}`));const u=E.filter(e=>e.h.mon===false).length;if(u)r.push(`Build the health-signal collector (TASK-0338) to bring the ${u} unmonitored entities under monitoring.`);return r;}
 
 /* ---------- Stats → panels ---------- */
 function stats(){
-  const c=k=>E.filter(e=>e.h.state===k).length;const healthy=c('healthy'),att=c('attention'),down=c('down'),unv=c('unverified'),verified=21-unv;
-  const health=verified?Math.round(healthy/verified*100):0,cov=Math.round(verified/21*100);
-  const overall=down?'Critical':att?'Attention':verified?'Healthy':'Unverified';
+  const n=Object.fromEntries(LEVELS.map(k=>[k,E.filter(e=>e.h.state===k).length]));
+  const monitored=E.filter(e=>e.h.mon!==false).length,unmon=21-monitored,healthy=n.healthy;
+  const worst=E.reduce((m,e)=>Math.max(m,HEALTH[e.h.state].rank),0);
+  // Three or more entities at Major means the enterprise as a whole is Critical.
+  const level=(n.major+n.critical>=3)?'critical':LEVELS[worst];
+  const health=Math.round(healthy/21*100),cov=Math.round(monitored/21*100);
   const sources=new Set(E.flatMap(e=>e.h.ev.filter(v=>v.at).map(v=>v.t.split(' ')[0]+(v.t.split(' ')[1]||'')))).size;
-  return{healthy,att,down,unv,verified,health,cov,overall,sources};
+  return{n,healthy,monitored,unmon,level,overall:HEALTH[level].label,health,cov,sources,risks:n.minor+n.moderate,incidents:n.major+n.critical};
 }
 function renderStats(){
   const st=stats();
-  $('vHealth').textContent=st.verified?st.health+'%':'—';$('sHealth').textContent=`${st.healthy} of ${st.verified} verified entities`;$('mHealth').style.width=st.health+'%';
-  $('vCov').textContent=st.cov+'%';$('sCov').textContent=`${st.verified} of 21 entities`;$('mCov').style.width=st.cov+'%';
+  $('vHealth').textContent=st.health+'%';$('sHealth').textContent=`${st.healthy} of 21 entities`;$('mHealth').style.width=st.health+'%';
+  $('vCov').textContent=st.cov+'%';$('sCov').textContent=`${st.monitored} of 21 monitored`;$('mCov').style.width=st.cov+'%';
   if(rb.length){const ready=Math.round(rb.reduce((s,t)=>s+Number(t.percent_complete||0),0)/rb.length),done=rb.filter(t=>/complet/i.test(t.status)).length;
     $('vReady').textContent=ready+'%';$('sReady').textContent='Average RB-001 task completion';$('mReady').style.width=ready+'%';$('vDone').textContent=Math.round(done/rb.length*1000)/10+'%';$('sDone').textContent=`${done} of ${rb.length} tasks complete`;$('mDone').style.width=(done/rb.length*100)+'%';}
   else{$('vReady').textContent='—';$('sReady').textContent='Sign in to load RB-001';$('vDone').textContent='—';$('sDone').textContent='Sign in to load RB-001';}
-  const ov={Critical:HEALTH.down,Attention:HEALTH.attention,Healthy:HEALTH.healthy,Unverified:HEALTH.unverified}[st.overall];
+  const ov=HEALTH[st.level];
+  const core=$('earth');core.style.setProperty('--k',ov.hex);core.className='zoe k-'+st.level;$('zoeWord').textContent=ov.label;core.setAttribute('aria-label','ZOE™ — enterprise condition: '+ov.label);
   const ia=$('iAnalysis');ia.textContent=st.overall;ia.style.color=ov.hex;ia.style.borderColor=ov.hex;
-  $('iRisks').textContent=st.att;$('iRecs').textContent=allRecs().length;$('iInc').textContent=st.down;
+  $('iRisks').textContent=st.risks;$('iRecs').textContent=allRecs().length;$('iInc').textContent=st.incidents;
   $('iAct').textContent=rb.length?rb.filter(t=>!/complet/i.test(t.status)).length:'–';
-  $('entCount').innerHTML=`<span class="dot" style="background:${ov.hex};box-shadow:0 0 8px ${ov.hex}"></span><span>21 Orbital Entities · ${st.verified} verified</span>`;
+  $('entCount').innerHTML=`<span class="dot" style="background:${ov.hex};box-shadow:0 0 8px ${ov.hex}"></span><span>21 Orbital Entities · ${st.healthy} healthy</span>`;
   $('measured').textContent='Measured '+new Date().toLocaleString()+' · live checks only, nothing illustrative.';
-  const pill=$('alertPill');pill.classList.toggle('on',st.down>0);$('alertTxt').textContent=st.down?`${st.down} critical — ${E.filter(e=>e.h.state==='down').map(e=>e.short||e.name).join(', ')}`:'';
+  const hot=E.filter(e=>HEALTH[e.h.state].rank>=3);const pill=$('alertPill');pill.classList.toggle('on',hot.length>0);$('alertTxt').textContent=hot.length?`${hot.length} ${hot.some(e=>e.h.state==='critical')?'critical':'major'} — ${hot.map(e=>e.short||e.name).join(', ')}`:'';
 }
 
 /* ---------- Boot ---------- */

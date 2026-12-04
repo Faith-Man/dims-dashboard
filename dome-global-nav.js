@@ -14,14 +14,15 @@
       items: [
         ['DOME Home · Foundation', 'dome-foundation/'],
         ['Explore DOME · Eight Modules', 'prototypes/dome-eight-module-home/'],
+        // Adopted order (2026-11-28); RHEMA is the display name of module 02 (code path stays /neshamah/ for now).
         ['GEGRAPTAI™', 'gegraptai/'],
-        ['NESHAMAH™', 'neshamah/'],
-        ['TETELESTAI™', 'tetelestai/'],
+        ['RHEMA™', 'neshamah/'],
         ['OrEl™', 'orel/'],
         ['YARATHĒKĒ™', 'yaratheke/'],
-        ['GRĒGOREŌ™', 'gregoreo/'],
         ['OIKONOMOS™', 'oikonomos/'],
-        ['EKKLĒSIA™', 'ekklesia/']
+        ['EKKLĒSIA™', 'ekklesia/'],
+        ['GRĒGOREŌ™', 'gregoreo/'],
+        ['TETELESTAI™', 'tetelestai/']
       ]
     },
     {
@@ -117,6 +118,11 @@
     .dome-enterprise-brand .dome-wordmark-link{display:block;width:min(360px,70%);min-width:0}
     .dome-enterprise-brand .dome-wordmark{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:0;object-fit:contain}
     .dome-enterprise-brand .dome-ministry-logo{width:72px;height:72px}
+    /* Owner request 2026-12-04: DOME wordmark centered, Dominion1st logo on the right. */
+    .dome-enterprise-brand{display:grid!important;grid-template-columns:1fr minmax(0,380px) 1fr;align-items:center}
+    .dome-enterprise-brand .dome-wordmark-link{grid-column:2;width:100%;justify-self:center}
+    .dome-enterprise-brand .dome-ministry-logo{grid-column:3;justify-self:end}
+    @media(max-width:560px){.dome-enterprise-brand{grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.dome-enterprise-brand .dome-wordmark-link{max-width:240px}.dome-enterprise-brand .dome-ministry-logo{width:52px!important;height:52px!important}}
     header.top{position:relative}
     body.dome-module-page header.dome-std-head{position:relative!important;top:auto!important;display:block!important;min-height:0!important;height:auto!important;padding:16px clamp(14px,3vw,34px) 18px!important;padding-right:clamp(112px,14vw,170px)!important;background:linear-gradient(110deg,var(--dome-shell-deep),var(--dome-shell-blue) 58%,var(--dome-shell-bright))!important;border-bottom:2px solid var(--dome-gold)!important;box-shadow:none!important;color:#fff!important;text-align:left!important}
     .dome-std-head .dome-std-row{display:flex;align-items:center;gap:clamp(12px,2vw,20px)}

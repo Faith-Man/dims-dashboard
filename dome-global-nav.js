@@ -112,6 +112,14 @@
     .dome-global-home{color:#fff;text-decoration:none;font-size:.85rem;font-weight:800}
     @media(max-width:480px){.dome-enterprise-brand img{width:64px;height:64px}.dome-enterprise-brand strong{font-size:1.4rem}}
   `;
+  style.textContent += `
+    .dome-enterprise-brand{justify-content:space-between;gap:16px;border-bottom:1px solid var(--dome-gold);padding:10px clamp(14px,3vw,34px)}
+    .dome-enterprise-brand .dome-wordmark-link{display:block;width:min(360px,70%);min-width:0}
+    .dome-enterprise-brand .dome-wordmark{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:0;object-fit:contain}
+    .dome-enterprise-brand .dome-ministry-logo{width:72px;height:72px}
+    .head .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin-top:12px;padding:4px 0;background:transparent;box-shadow:none;border:0}
+    @media(max-width:480px){.dome-enterprise-brand .dome-ministry-logo{width:56px;height:56px}}
+  `;
   document.head.appendChild(style);
 
   if (moduleKey) {
@@ -136,19 +144,24 @@
   backdrop.className = 'dome-global-backdrop'; backdrop.setAttribute('aria-hidden','true');
   backdrop.innerHTML = `<aside class="dome-global-drawer" role="dialog" aria-modal="true" aria-label="DOME navigation"><div class="dome-global-head"><div><strong>DOME™ Navigation</strong><small>Eight operational modules plus system access</small></div><button class="dome-global-close" type="button" aria-label="Close navigation">×</button></div><nav class="dome-global-list">${groupsMarkup}</nav></aside>`;
   document.body.prepend(bar); document.body.appendChild(backdrop);
-  // GEGRAPTAI pilot: enterprise identity scrolls; operational navigation stays sticky.
+  // GEGRAPTAI pilot: distinct enterprise wordmark, navigation inside module header.
   if (moduleKey === 'gegraptai') {
-    const enterprise = document.createElement('div');
-    enterprise.className = 'dome-enterprise-brand';
-    enterprise.innerHTML = `<img src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st"><div><strong>DOME™</strong><span>DOMINION OVER MY EVERYTHING</span></div>`;
-    bar.before(enterprise);
-    const brand = bar.querySelector('.dome-global-brand');
-    const home = document.createElement('a');
-    home.className = 'dome-global-home';
-    home.href = to('dome-foundation/');
-    home.textContent = '⌂ DOME Home';
-    brand.replaceWith(home);
-    bar.classList.add('dome-global-pilot');
+    const header = document.querySelector('.head');
+    const about = header && header.querySelector('.module-about');
+    if (header && about) {
+      const enterprise = document.createElement('div');
+      enterprise.className = 'dome-enterprise-brand';
+      enterprise.innerHTML = `<a class="dome-wordmark-link" href="${to('dome-foundation/')}" aria-label="DOME Home"><img class="dome-wordmark" src="${to('dome-cockpit/assets/dome-official-wordmark.png')}" alt="DOME — Dominion Over My Everything"></a><img class="dome-ministry-logo" src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st">`;
+      header.before(enterprise);
+      const brand = bar.querySelector('.dome-global-brand');
+      const home = document.createElement('a');
+      home.className = 'dome-global-home';
+      home.href = to('dome-foundation/');
+      home.textContent = '⌂ DOME Home';
+      brand.replaceWith(home);
+      bar.classList.add('dome-global-pilot');
+      about.before(bar);
+    }
   }
   const openBtn=bar.querySelector('.dome-global-open'), closeBtn=backdrop.querySelector('.dome-global-close'), drawer=backdrop.querySelector('.dome-global-drawer');
   const open=()=>{backdrop.classList.add('open');backdrop.setAttribute('aria-hidden','false');openBtn.setAttribute('aria-expanded','true');document.body.classList.add('dome-global-menu-open');closeBtn.focus()};

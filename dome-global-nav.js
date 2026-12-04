@@ -106,7 +106,7 @@
   document.head.appendChild(style);
 
   if (moduleKey) {
-    const existing = document.querySelector('.identity,.orel-identity,.module-identity');
+    const existing = document.querySelector('.identity,.orel-identity,.module-identity,.module-about');
     if (!existing) {
       const t = teaching[moduleKey];
       const section = document.createElement('section');
@@ -121,7 +121,7 @@
   const isActive = href => current === clean(new URL(href, root).pathname);
   const bar = document.createElement('div');
   bar.id = 'domeGlobalNav'; bar.className = 'dome-global-bar';
-  bar.innerHTML = `<div class="dome-global-brand">DOME™</div><button class="dome-global-open" type="button" aria-haspopup="dialog" aria-expanded="false">☰ Navigate</button>`;
+  bar.innerHTML = `<div class="dome-global-brand"><img src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st" style="width:36px;height:36px;object-fit:contain;border-radius:50%;vertical-align:middle;margin-right:9px">DOME™</div><button class="dome-global-open" type="button" aria-haspopup="dialog" aria-expanded="false">☰ Navigate</button>`;
   const groupsMarkup = groups.map(group => `<section class="dome-global-group"><div class="dome-global-group-title">${group.label}</div><div class="dome-global-group-links">${group.items.map(([label,path]) => `<a class="dome-global-link${isActive(to(path))?' active':''}" href="${to(path)}">${label}</a>`).join('')}</div></section>`).join('');
   const backdrop = document.createElement('div');
   backdrop.className = 'dome-global-backdrop'; backdrop.setAttribute('aria-hidden','true');

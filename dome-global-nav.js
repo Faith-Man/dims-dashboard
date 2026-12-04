@@ -103,6 +103,15 @@
     body.dome-module-page .identity-inner,body.dome-module-page .orel-identity-inner,body.dome-module-page .module-identity-inner,.dome-module-identity-inner{max-width:1180px;margin:auto!important;border-left:0!important;padding-left:0!important;display:grid!important;grid-template-columns:170px minmax(0,1fr)!important;gap:8px 18px!important}.dome-module-identity .label,body.dome-module-page .identity .label,body.dome-module-page .orel-identity .label,body.dome-module-page .module-identity .label{font-weight:900!important;color:#fff!important}.dome-module-identity .value,body.dome-module-page .identity .value,body.dome-module-page .orel-identity .value,body.dome-module-page .module-identity .value{line-height:1.5!important;color:#fff!important}
     @media(max-width:760px){.dome-module-identity-inner,body.dome-module-page .identity-inner,body.dome-module-page .orel-identity-inner,body.dome-module-page .module-identity-inner{grid-template-columns:1fr!important;gap:3px!important}.dome-module-identity .value,body.dome-module-page .identity .value,body.dome-module-page .orel-identity .value,body.dome-module-page .module-identity .value{margin-bottom:9px}.dome-global-drawer{width:90vw}}
   `;
+  style.textContent += `
+    .dome-enterprise-brand{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,3vw,34px);background:linear-gradient(110deg,var(--dome-shell-deep),var(--dome-shell-blue));color:#fff;font-family:Inter,Arial,sans-serif;text-align:left}
+    .dome-enterprise-brand img{width:80px;height:80px;object-fit:contain;border-radius:50%;flex:none}
+    .dome-enterprise-brand strong{display:block;color:#eac66b;font-size:1.65rem;letter-spacing:.05em}
+    .dome-enterprise-brand span{display:block;font-size:.72rem;font-weight:700;line-height:1.4;letter-spacing:.04em}
+    .dome-global-pilot{background:#192875;border-bottom:2px solid var(--dome-gold);height:48px}
+    .dome-global-home{color:#fff;text-decoration:none;font-size:.85rem;font-weight:800}
+    @media(max-width:480px){.dome-enterprise-brand img{width:64px;height:64px}.dome-enterprise-brand strong{font-size:1.4rem}}
+  `;
   document.head.appendChild(style);
 
   if (moduleKey) {
@@ -127,6 +136,20 @@
   backdrop.className = 'dome-global-backdrop'; backdrop.setAttribute('aria-hidden','true');
   backdrop.innerHTML = `<aside class="dome-global-drawer" role="dialog" aria-modal="true" aria-label="DOME navigation"><div class="dome-global-head"><div><strong>DOME™ Navigation</strong><small>Eight operational modules plus system access</small></div><button class="dome-global-close" type="button" aria-label="Close navigation">×</button></div><nav class="dome-global-list">${groupsMarkup}</nav></aside>`;
   document.body.prepend(bar); document.body.appendChild(backdrop);
+  // GEGRAPTAI pilot: enterprise identity scrolls; operational navigation stays sticky.
+  if (moduleKey === 'gegraptai') {
+    const enterprise = document.createElement('div');
+    enterprise.className = 'dome-enterprise-brand';
+    enterprise.innerHTML = `<img src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st"><div><strong>DOME™</strong><span>DOMINION OVER MY EVERYTHING</span></div>`;
+    bar.before(enterprise);
+    const brand = bar.querySelector('.dome-global-brand');
+    const home = document.createElement('a');
+    home.className = 'dome-global-home';
+    home.href = to('dome-foundation/');
+    home.textContent = '⌂ DOME Home';
+    brand.replaceWith(home);
+    bar.classList.add('dome-global-pilot');
+  }
   const openBtn=bar.querySelector('.dome-global-open'), closeBtn=backdrop.querySelector('.dome-global-close'), drawer=backdrop.querySelector('.dome-global-drawer');
   const open=()=>{backdrop.classList.add('open');backdrop.setAttribute('aria-hidden','false');openBtn.setAttribute('aria-expanded','true');document.body.classList.add('dome-global-menu-open');closeBtn.focus()};
   const close=()=>{backdrop.classList.remove('open');backdrop.setAttribute('aria-hidden','true');openBtn.setAttribute('aria-expanded','false');document.body.classList.remove('dome-global-menu-open');openBtn.focus()};

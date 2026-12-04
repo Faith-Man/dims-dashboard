@@ -117,6 +117,22 @@
     .dome-enterprise-brand .dome-wordmark-link{display:block;width:min(360px,70%);min-width:0}
     .dome-enterprise-brand .dome-wordmark{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:0;object-fit:contain}
     .dome-enterprise-brand .dome-ministry-logo{width:72px;height:72px}
+    header.top{position:relative}
+    .dome-global-head small{display:block;margin-top:3px;font-size:.72rem;opacity:.85}
+    header.top .dome-global-bar.dome-menu-only{position:absolute;top:14px;right:clamp(14px,3vw,34px);height:auto;padding:0;background:transparent;border:0;box-shadow:none;z-index:5}
+    @media(max-width:620px){header.top .brand{padding-right:96px}}
+    .dome-global-about{margin:0 0 14px;border:1px solid var(--dome-gold);border-radius:14px;overflow:hidden;background:linear-gradient(110deg,var(--dome-shell-deep),var(--dome-shell-blue) 58%,var(--dome-shell-bright))}
+    .dome-global-about summary{list-style:none;cursor:pointer;color:#fff;padding:12px 14px;font:900 .9rem/1.2 Inter,Arial,sans-serif;letter-spacing:.02em}
+    .dome-global-about summary::-webkit-details-marker{display:none}
+    .dome-global-about summary::after{content:'▾';float:right;color:var(--dome-gold)}
+    .dome-global-about[open] summary::after{content:'▴'}
+    .dome-global-about-body{padding:2px 14px 14px;color:#fff;font:400 .86rem/1.5 Inter,Arial,sans-serif}
+    .dome-global-about-body .dome-about-identity{border-left:4px solid var(--dome-gold);padding-left:12px;margin-bottom:12px}
+    .dome-global-about-body .label{font-weight:900;color:#eac66b;margin-top:6px}
+    .dome-global-about-body .value{margin-bottom:6px}
+    .dome-global-about-body .dome-about-details{border-top:1px solid rgba(213,173,69,.5);padding-top:8px}
+    .dome-global-about-body .dome-about-details p{margin:7px 0}
+    .dome-global-about-body .dome-about-details .label{display:inline;margin:0}
     header.top .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin:6px 0 2px;padding:4px 0;background:transparent;box-shadow:none;border:0;width:100%;align-self:stretch}
     .head .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin-top:12px;padding:4px 0;background:transparent;box-shadow:none;border:0}
     @media(max-width:480px){.dome-enterprise-brand .dome-ministry-logo{width:56px;height:56px}}
@@ -125,7 +141,7 @@
 
   if (moduleKey) {
     const existing = document.querySelector('.identity,.orel-identity,.module-identity,.module-about');
-    if (!existing) {
+    if (!existing && !document.getElementById('domeModuleAbout')) {
       const t = teaching[moduleKey];
       const section = document.createElement('section');
       section.className = 'dome-module-identity';
@@ -147,9 +163,31 @@
   document.body.prepend(bar); document.body.appendChild(backdrop);
   // GEGRAPTAI pilot: distinct enterprise wordmark, navigation inside module header.
   // TETELESTAI joins the pilot (owner request 2026-12-04): same DOME wordmark + Dominion1st logo masthead.
-  if (moduleKey === 'gegraptai' || moduleKey === 'tetelestai') {
-    const header = moduleKey === 'gegraptai' ? document.querySelector('.head') : document.querySelector('header.top');
-    const about = header && (moduleKey === 'gegraptai' ? header.querySelector('.module-about') : header.querySelector('.actions'));
+  const aboutTpl = document.getElementById('domeModuleAbout');
+  if (moduleKey === 'tetelestai' && aboutTpl) {
+    // One-menu header (owner decision 2026-12-04): DOME wordmark + Dominion1st logo masthead,
+    // a single "Menu" button top-right; the drawer holds About this module plus all navigation.
+    const header = document.querySelector('header.top');
+    if (header) {
+      const enterprise = document.createElement('div');
+      enterprise.className = 'dome-enterprise-brand';
+      enterprise.innerHTML = `<a class="dome-wordmark-link" href="${to('dome-foundation/')}" aria-label="DOME Home"><img class="dome-wordmark" src="${to('dome-cockpit/assets/dome-official-wordmark.png')}" alt="DOME — Dominion Over My Everything"></a><img class="dome-ministry-logo" src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st">`;
+      header.before(enterprise);
+      bar.querySelector('.dome-global-brand')?.remove();
+      bar.classList.add('dome-menu-only');
+      bar.querySelector('.dome-global-open').textContent = '☰ Menu';
+      header.appendChild(bar);
+      const title = (header.querySelector('.brand strong')?.textContent || 'this module').trim();
+      const about = document.createElement('details');
+      about.className = 'dome-global-about';
+      about.innerHTML = `<summary>ⓘ About ${title}</summary><div class="dome-global-about-body"></div>`;
+      about.querySelector('.dome-global-about-body').appendChild(aboutTpl.content.cloneNode(true));
+      backdrop.querySelector('.dome-global-list').prepend(about);
+    }
+  }
+  if (moduleKey === 'gegraptai') {
+    const header = document.querySelector('.head');
+    const about = header && header.querySelector('.module-about');
     if (header && about) {
       const enterprise = document.createElement('div');
       enterprise.className = 'dome-enterprise-brand';

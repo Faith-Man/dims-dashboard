@@ -117,6 +117,7 @@
     .dome-enterprise-brand .dome-wordmark-link{display:block;width:min(360px,70%);min-width:0}
     .dome-enterprise-brand .dome-wordmark{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:0;object-fit:contain}
     .dome-enterprise-brand .dome-ministry-logo{width:72px;height:72px}
+    header.top .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin:6px 0 2px;padding:4px 0;background:transparent;box-shadow:none;border:0;width:100%;align-self:stretch}
     .head .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin-top:12px;padding:4px 0;background:transparent;box-shadow:none;border:0}
     @media(max-width:480px){.dome-enterprise-brand .dome-ministry-logo{width:56px;height:56px}}
   `;
@@ -145,9 +146,10 @@
   backdrop.innerHTML = `<aside class="dome-global-drawer" role="dialog" aria-modal="true" aria-label="DOME navigation"><div class="dome-global-head"><div><strong>DOME™ Navigation</strong><small>Eight operational modules plus system access</small></div><button class="dome-global-close" type="button" aria-label="Close navigation">×</button></div><nav class="dome-global-list">${groupsMarkup}</nav></aside>`;
   document.body.prepend(bar); document.body.appendChild(backdrop);
   // GEGRAPTAI pilot: distinct enterprise wordmark, navigation inside module header.
-  if (moduleKey === 'gegraptai') {
-    const header = document.querySelector('.head');
-    const about = header && header.querySelector('.module-about');
+  // TETELESTAI joins the pilot (owner request 2026-12-04): same DOME wordmark + Dominion1st logo masthead.
+  if (moduleKey === 'gegraptai' || moduleKey === 'tetelestai') {
+    const header = moduleKey === 'gegraptai' ? document.querySelector('.head') : document.querySelector('header.top');
+    const about = header && (moduleKey === 'gegraptai' ? header.querySelector('.module-about') : header.querySelector('.actions'));
     if (header && about) {
       const enterprise = document.createElement('div');
       enterprise.className = 'dome-enterprise-brand';

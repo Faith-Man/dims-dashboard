@@ -321,9 +321,14 @@ async function writtenDDBB(b, mode, ctx0) {
   const ctx = ctx0 || await liveContext(mode === 'now' || !b ? todayISO() : b.briefing_date), S = (b && b.sections) || {};
   const L = (b && b._logos) || {};
   const logosNote = L.selected_by ? `<p class="wr-source">Verse ${L.selected_by === 'founder' ? 'from the Founder’s established selection' : `selected by ${esc(L.selected_by)}`} · text retrieved word-for-word from the ${esc(L.source || 'King James Version')}${L.revelation_by ? ` · revelation: ${esc(L.revelation_by)}` : ''}.</p>` : '';
-  const rhemaBody = b && (b.rhema_scripture_ref || b.rhema_scripture_text || b.rhema_revelation)
-    ? wordBlock('The word for this day', b.rhema_scripture_ref, b.rhema_scripture_text, b.rhema_revelation)
-    : (mode === 'now' ? '<p>No RHEMA word has been supplied or approved for today. A RHEMA reflection composed on demand awaits the Founder’s ruling, so none is shown rather than one being invented.</p>' : '');
+  // Founder ruling 2026-12-05: AI may draft; H discerns and owns. "Thus says the Lord" is H's word on the message.
+  const owned = b && (b.rhema_scripture_ref || b.rhema_scripture_text || b.rhema_revelation);
+  const D = b && b._rhemaDraft;
+  const rhemaBody = owned
+    ? `${mode === 'now' ? '<p class="wr-label">Thus says the Lord</p>' : ''}${wordBlock(mode === 'now' ? 'Discerned and owned by H. Michael Daniels' : 'The word for this day', b.rhema_scripture_ref, b.rhema_scripture_text, b.rhema_revelation)}`
+    : mode !== 'now' ? '' : D
+      ? `<p>No RHEMA word has been discerned and owned for today. DI² has drafted the word below from today’s LOGOS for you to pray over and discern. It is a draft: it is not presented as a word from the Lord until you own it.</p><div class="rh-draft"><span class="rh-tag">Draft for discernment · drafted by DI² from ${esc(D.grounded_in)}</span>${D.title ? `<p class="rh-title">${esc(D.title)}</p>` : ''}${String(D.word).split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('')}</div><p class="wr-source">To make it today’s RHEMA, discern it and own it; it then appears here as “Thus says the Lord.” <button type="button" class="rc-btn ghost" data-act="redraft">↻ Draft another</button></p>`
+      : '<p>No RHEMA word has been discerned and owned for today, and no draft could be prepared just now. None is shown rather than one being made up.</p>';
   const teach = ctx.teachings.length ? `<p>The most recent teaching in the library is <strong>${esc(dec(ctx.teachings[0].title))}</strong>${ctx.teachings[0].series ? `, part of the ${esc(ctx.teachings[0].series)} series` : ''}${ctx.teachings[0].published_date ? `, published ${esc(longDate(ctx.teachings[0].published_date))}` : ''}. Continuing from where that teaching left off keeps the series moving.</p>` : '';
   const live = mode === 'now' || !b;
   return [
@@ -364,6 +369,13 @@ async function openDDBB(mode, dateISO) {
       const v = await logosService(b.logos_scripture_ref ? { ref: b.logos_scripture_ref, revelation: !b.logos_revelation } : { context });
       if (v) { b.logos_scripture_ref = v.ref; b.logos_scripture_text = v.text; if (!b.logos_revelation) b.logos_revelation = v.revelation; b._logos = { selected_by: b.logos_scripture_ref && founder && founder.logos_scripture_ref ? 'founder' : v.selected_by, source: v.source, revelation_by: !founder || !founder.logos_revelation ? v.revelation_by : null }; }
     }
+    if (!(b.rhema_scripture_ref || b.rhema_scripture_text || b.rhema_revelation) && b.logos_scripture_text) {
+      view.innerHTML = '<div class="rc-note">Drafting a RHEMA word from today’s LOGOS for your discernment…</div>';
+      try {
+        const res = await fetch('/api/gegraptai/rhema', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: [ctx.projects && ctx.projects.slice(0, 3).map(p => p.title).join('; ')].filter(Boolean).join(' | ') }) });
+        const j = res.ok ? await res.json() : null; if (j && j.word) b._rhemaDraft = j;
+      } catch { /* the report says plainly that no draft could be prepared */ }
+    }
     sub = `Generated ${esc(nowStamp())} from live module records${founder ? ' and today’s Founder-established content' : ''}`;
   } else {
     await resolveScripture(b);
@@ -371,10 +383,11 @@ async function openDDBB(mode, dateISO) {
   }
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
   const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
-  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system; revelations marked DI² are explanations, not prophecy.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
+  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
   viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`);
   view.querySelector('.rc-printhead').hidden = true;
   view.querySelector('[data-act=now]').onclick = () => openDDBB('now');
+  const rd = view.querySelector('[data-act=redraft]'); if (rd) rd.onclick = () => openDDBB('now');
   const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
 }
 

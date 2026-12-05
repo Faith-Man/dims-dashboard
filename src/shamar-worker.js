@@ -124,6 +124,24 @@ async function handleLogos(request, env) {
   return json({ ref: verse.ref, text: verse.text, source: verse.source, selected_by: selectedBy, revelation, revelation_by: revelation ? 'DI² explanation of the verse' : null });
 }
 
+// RHEMA draft (Founder ruling 2026-12-05): AI may DRAFT a RHEMA word; H discerns it and owns it.
+// The draft never carries authority on its own — the page labels it a draft until H owns it.
+async function handleRhemaDraft(request, env) {
+  if (!env.AI) return json({ error: 'DI² is not available' }, 503);
+  const body = await request.json().catch(() => ({}));
+  const ref = String(body.logos_ref || '').slice(0, 80), text = String(body.logos_text || '').slice(0, 900), context = String(body.context || '').slice(0, 1200);
+  if (!ref || !text) return json({ error: 'A LOGOS verse is required to ground the RHEMA draft' }, 400);
+  const r = await diAI(env, [
+    { role: 'system', content: 'You draft a short RHEMA word for a Christian ministry leader to pray over and discern. It must flow from and agree with the given KJV verse, be encouraging and edifying, and stay consistent with Scripture. Write it as a prophetic word that may begin "Thus says the Lord:". Do not predict specific events, dates, deaths, disasters, or outcomes; do not give medical, legal, or financial instructions; do not quote other verses. Reply with JSON only: {"title":"a 3 to 7 word title","word":"4 to 6 sentences"}.' },
+    { role: 'user', content: `LOGOS for today — ${ref}: "${text}"${context ? `\nToday’s context: ${context}` : ''}` }
+  ], 400, 20000);
+  const raw = (r.text || '').replace(/```json|```/g, '').trim();
+  let out = null;
+  try { out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { out = null; }
+  if (!out || !out.word) return json({ error: 'DI² did not return a usable draft' }, 502);
+  return json({ title: String(out.title || '').slice(0, 90), word: String(out.word).slice(0, 1600), grounded_in: ref, drafted_by: 'DI²', status: 'draft — awaiting the Founder’s discernment', model: r.model });
+}
+
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 }
@@ -1123,6 +1141,10 @@ export { diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindReco
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/gegraptai/rhema' && request.method === 'POST') {
+      try { return await handleRhemaDraft(request, env); }
+      catch (error) { console.error(JSON.stringify({ event: 'gegraptai_rhema_failed', error: String(error) })); return json({ error: 'RHEMA draft could not be prepared' }, 503); }
+    }
     if (url.pathname === '/api/gegraptai/logos' && request.method === 'POST') {
       try { return await handleLogos(request, env); }
       catch (error) { console.error(JSON.stringify({ event: 'gegraptai_logos_failed', error: String(error) })); return json({ error: 'LOGOS could not be retrieved' }, 503); }

@@ -142,6 +142,36 @@ async function handleRhemaDraft(request, env) {
   return json({ title: String(out.title || '').slice(0, 90), word: String(out.word).slice(0, 1600), grounded_in: ref, drafted_by: 'DI²', status: 'draft — awaiting the Founder’s discernment', model: r.model });
 }
 
+// Batch KJV lookup for the briefing's fixed scripture sections (Foundation, anchors, Everyday Everything,
+// KuberNēsis). Text is retrieved word-for-word, never written by the model; a missing text is reported, not guessed.
+async function handleKjvBatch(request) {
+  const body = await request.json().catch(() => ({}));
+  const refs = (Array.isArray(body.refs) ? body.refs : []).map(r => String(r || '').trim()).filter(Boolean).slice(0, 16);
+  const out = await Promise.all(refs.map(async ref => { try { const v = await kjvLookup(ref); return v ? { ref, display: v.ref, text: v.text } : { ref, text: null }; } catch { return { ref, text: null }; } }));
+  return Response.json({ verses: out, source: 'King James Version via bible-api.com (public domain)' }, { headers: { 'cache-control': 'public, max-age=3600' } });
+}
+
+// Live composition (Fix-all-five assignment, approved by H 2026-12-05): a fresh run with no published record
+// for the day still carries Directives, Confession, Recommendation (bridge + personal) and Revelation lines.
+// DI² composes them from today's LOGOS and live module context; the page labels them as composed by DI².
+async function handleCompose(request, env) {
+  if (!env.AI) return json({ error: 'DI² is not available' }, 503);
+  const body = await request.json().catch(() => ({}));
+  const ref = String(body.logos_ref || '').slice(0, 80), text = String(body.logos_text || '').slice(0, 900);
+  const context = String(body.context || '').slice(0, 3500), world = String(body.world || '').slice(0, 1500);
+  const r = await diAI(env, [
+    { role: 'system', content: DI_CANON + 'You compose parts of the Divine Daily Bread Briefing for H. Michael Daniels, Founder of Dominion1st Ministries, from today’s KJV verse and the live records given. Ground every line in the verse and the records; do not invent projects, people, numbers or events that are not in the records. Do not predict specific events, dates, deaths or disasters; give no medical, legal or financial instructions; do not quote other Bible verses; never use the word "fall" for Adam’s sin (say "man’s rebellion"). Reply with JSON only: {"world_revelation":"1-2 sentences: the spiritual meaning of the world watch for a believer","bridge":["2-3 short paragraphs: what today’s records and world watch mean for Dominion1st as a ministry and system"],"bridge_revelation":"1 sentence","personal":["2-3 short paragraphs: what this means for H personally today — his attention, verification, teaching"],"personal_revelation":"1 sentence","directives":["4 or 5 imperative directives for today, each one sentence, tied to the verse and the records"],"confession":["5 to 7 first-person declarations beginning with I, consistent with Scripture and the verse"]}' },
+    { role: 'user', content: `LOGOS for today — ${ref || '(none retrieved)'}${text ? `: "${text}"` : ''}\n\nWORLD WATCH:\n${world || '(none)'}\n\nLIVE RECORDS:\n${context || '(signed out — no project records)'}` }
+  ], 1100, 25000);
+  const raw = (r.text || '').replace(/```json|```/g, '').trim();
+  let o = null;
+  try { o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { o = null; }
+  if (!o) return json({ error: 'DI² did not return a usable composition' }, 502);
+  const list = (v, n, len) => (Array.isArray(v) ? v : v ? [v] : []).map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, n).map(x => x.slice(0, len));
+  const line = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  return json({ world_revelation: line(o.world_revelation), bridge: list(o.bridge, 3, 700), bridge_revelation: line(o.bridge_revelation), personal: list(o.personal, 3, 700), personal_revelation: line(o.personal_revelation), directives: list(o.directives, 5, 300), confession: list(o.confession, 7, 220), composed_by: 'DI²', grounded_in: ref || null, model: r.model });
+}
+
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 }
@@ -1144,6 +1174,14 @@ export default {
     if (url.pathname === '/api/gegraptai/rhema' && request.method === 'POST') {
       try { return await handleRhemaDraft(request, env); }
       catch (error) { console.error(JSON.stringify({ event: 'gegraptai_rhema_failed', error: String(error) })); return json({ error: 'RHEMA draft could not be prepared' }, 503); }
+    }
+    if (url.pathname === '/api/gegraptai/kjv' && request.method === 'POST') {
+      try { return await handleKjvBatch(request); }
+      catch (error) { console.error(JSON.stringify({ event: 'gegraptai_kjv_failed', error: String(error) })); return json({ error: 'KJV text could not be retrieved' }, 503); }
+    }
+    if (url.pathname === '/api/gegraptai/compose' && request.method === 'POST') {
+      try { return await handleCompose(request, env); }
+      catch (error) { console.error(JSON.stringify({ event: 'gegraptai_compose_failed', error: String(error) })); return json({ error: 'The briefing could not be composed' }, 503); }
     }
     if (url.pathname === '/api/gegraptai/logos' && request.method === 'POST') {
       try { return await handleLogos(request, env); }

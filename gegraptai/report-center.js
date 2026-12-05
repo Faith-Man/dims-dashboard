@@ -3,6 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { present } from './ddbb-present.js?v=20261205a'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -659,6 +660,7 @@ function saveRun(r) { heldMem = r; try { localStorage.setItem(RUN_KEY, JSON.stri
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
+  present(view, { modeNames: MODE_NAMES }); // five-division layout; reshapes what was written, never rewrites it
   const urlMode = new URLSearchParams(location.search).get('mode');
   applyMode(MODE_NAMES[urlMode] ? urlMode : (held && MODE_NAMES[held.lastMode]) ? held.lastMode : prefMode());
   view.querySelectorAll('[data-mode-pick]').forEach(x => x.onclick = () => { applyMode(x.dataset.modePick, false); if (held) { held.lastMode = x.dataset.modePick; saveRun(held); } });

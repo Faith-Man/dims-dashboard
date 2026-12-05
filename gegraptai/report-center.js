@@ -275,6 +275,10 @@ const FOUNDATION = ['Matthew 4:4', 'Genesis 1:26-28']; // H's chosen Foundation 
 const EVERYDAY = ['Colossians 1:17', 'Ephesians 1:3', '2 Peter 1:3', 'Genesis 1:26-28', 'Micah 4:8'];
 const KUB = ['1 Corinthians 12:4-6', '1 Corinthians 12:27-28'];
 const KJV = {};
+// Standing content v1 (Amendment 2, ChatGPT ruling 2026-12-05): preserved unless H revises them.
+// Maintained here under version control; published editions keep what was rendered at publication.
+const STANDING_DIRECTIVES = ['Guard your morning focus with prayer and Scripture.', 'Prioritize excellence over excess in all tasks.', 'Strengthen bridges of communication and trust daily.', 'Advance kingdom assignments with bold faith.'];
+const STANDING_CONFESSION = ['I declare today that I walk in divine order.', 'I confess my strength comes from the Lord alone.', 'I proclaim clarity over confusion in my path.', 'I hold fast to the promises of the Word.', 'I stand as a witness of His kingdom authority.'];
 async function ensureKJV() {
   const want = [ANCHOR.logos.ref, ANCHOR.rhema.ref, ...FOUNDATION, ...EVERYDAY, ...KUB].filter((r, i, a) => a.indexOf(r) === i && !KJV[r]);
   if (!want.length) return;
@@ -309,10 +313,11 @@ function oversight(ctx) {
   if (ctx.signedIn) for (const p of ctx.projects) { const area = AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0]; rows[names.indexOf(area)].items.push(p); }
   const body = rows.map(r => {
     const top = r.items[0], rac = r.items.reduce((m, x) => Math.min(m, Number(x.system_rac) || 9), 9), hi = r.items.filter(x => Number(x.system_rac) <= 2).length;
-    const status = !ctx.signedIn ? 'Sign in to read' : !r.items.length ? 'Clear — no open projects' : `${plural(r.items.length, 'open project')}${hi ? ` · ${hi} at RAC 1–2` : ''}`;
-    return `<tr><td data-label="Area"><strong>${esc(r.name)}</strong></td><td data-label="Status">${esc(status)}</td><td data-label="Priority">${esc(ctx.signedIn && r.items.length ? PRI(rac < 9 ? rac : null) : '—')}</td><td data-label="Leading item">${top ? esc(dec(top.title)) : '—'}</td></tr>`;
+    const known = ctx.signedIn && r.items.length;
+    const status = !ctx.signedIn ? 'Unverified — sign in to read' : !r.items.length ? 'Unverified — no open project on record' : `${plural(r.items.length, 'open project')}${hi ? ` · ${hi} at RAC 1–2` : ''}`;
+    return `<tr${known ? '' : ' class="wr-unv"'}><td data-label="Area"><strong>${esc(r.name)}</strong></td><td data-label="Status">${esc(status)}</td><td data-label="Priority">${esc(known && rac < 9 ? PRI(rac) : 'Unverified')}</td><td data-label="Leading item">${top ? esc(dec(top.title)) : '—'}</td></tr>`;
   }).join('');
-  return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Leading item</th></tr></thead><tbody>${body}</tbody></table></div><p class="wr-source">Read live from TETELESTAI™ open projects; each project is placed in an area by its stream and title (anything not matched sits under Core). Priority is the highest risk level (RAC) in the area.</p>`;
+  return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Leading item</th></tr></thead><tbody>${body}</tbody></table></div><p class="wr-source">Read live from TETELESTAI™ open projects; each project is placed in an area by its stream and title (anything not matched sits under Core). Priority is the highest risk level (RAC) in the area. Where a status or priority cannot be established it is marked Unverified, never assumed.</p>`;
 }
 function oversightRecorded(ds) { // published briefings: the status as recorded that day
   if (!ds || typeof ds !== 'object') return '';
@@ -321,16 +326,47 @@ function oversightRecorded(ds) { // published briefings: the status as recorded 
   if (!rows.length) return '';
   return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Stream</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-label="${['Area', 'Status', 'Priority', 'Stream'][i]}">${i ? esc(dec(c)) || '—' : `<strong>${esc(dec(c))}</strong>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="wr-source">As recorded in the published briefing${ds.source ? ` (${esc(ds.source)})` : ''}.</p>`;
 }
+function governanceAssessment(ctx) { // written executive assessment, from live records only
+  if (!ctx.signedIn) return '<p>The executive assessment reads TETELESTAI™, which requires signing in. Until then the state of governance is unverified.</p>';
+  const all = [...ctx.projects, ...ctx.tasks], by = n => all.filter(x => Number(x.system_rac) === n).length, unscored = all.filter(x => !Number(x.system_rac)).length;
+  const p = [`Governance stands on ${plural(ctx.projects.length, 'open project')} and ${plural(ctx.tasks.length, 'open task')}. By risk level: ${[1, 2, 3, 4, 5].map(n => `RAC ${n} — ${by(n)}`).join(', ')}${unscored ? `; ${unscored} not yet scored` : ''}.`];
+  p.push(ctx.high.length ? `${plural(ctx.high.length, 'item carries', 'items carry')} the two highest risk levels and ${ctx.high.length === 1 ? 'governs' : 'govern'} the order of the day.` : 'Nothing is rated at the two highest risk levels, so governance can favor steady progress.');
+  if (ctx.overdue.length || ctx.awaiting.length) p.push(`Oversight gaps: ${[ctx.overdue.length && plural(ctx.overdue.length, 'overdue task'), ctx.awaiting.length && plural(ctx.awaiting.length, 'item') + ' awaiting verification'].filter(Boolean).join(' and ')}. Closing these keeps the record honest.`);
+  else p.push('No task is overdue and nothing is awaiting verification.');
+  return p.map(x => `<p>${esc(x)}</p>`).join('');
+}
+async function systemStatus(ctx, b, run) { // DOME System Status: live checks first; anything not re-checked today is marked unverified
+  const rows = [];
+  rows.push(['KJV Scripture service', run.kjv ? 'Verified this run' : 'Unavailable this run', run.kjv ? 'ok' : 'bad']);
+  rows.push(['DI² composition', run.di === true ? 'Available this run' : run.di === false ? 'Unavailable this run — record-based fallbacks used' : 'Not needed this run', run.di === false ? 'bad' : 'ok']);
+  rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(ctx.projects.length, 'open project')}, ${plural(ctx.tasks.length, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
+  rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
+  if (ctx.signedIn) {
+    try {
+      const { data } = await sb.from('teaching_sync_heartbeat').select('label,expected_interval,last_run_at,last_status').order('component');
+      for (const h of data || []) {
+        const iv = String(h.expected_interval || '').match(/(\d+):(\d+):(\d+)/), ms = iv ? ((+iv[1] * 60 + +iv[2]) * 60 + +iv[3]) * 1000 : 0, age = h.last_run_at ? Date.now() - new Date(h.last_run_at).getTime() : Infinity;
+        const fresh = ms && age <= ms * 2, okRun = String(h.last_status).toLowerCase() === 'ok';
+        rows.push([h.label, h.last_run_at ? `${okRun && fresh ? 'OK' : !fresh ? 'Stale — unverified' : 'Problem: ' + h.last_status} · last run ${new Date(h.last_run_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Unverified — never reported', okRun && fresh ? 'ok' : 'bad']);
+      }
+    } catch { rows.push(['Teaching sync heartbeat', 'Unverified — could not be read', 'unv']); }
+  }
+  const last = (b && b.dominion_status && !b._live) ? { r: b } : { r: published.find(r => r.dominion_status && typeof r.dominion_status === 'object' && !Array.isArray(r.dominion_status['DIMS System Status'])) };
+  if (last.r && last.r.dominion_status) for (const [k, v] of Object.entries(last.r.dominion_status)) {
+    if (k === 'source' || typeof v === 'object') continue;
+    rows.push([k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Ddbb|Dims|Dome|Pr|Di|V\d)\b/g, w => w.toUpperCase()), `${dec(String(v))} — as recorded ${shortDate(last.r.briefing_date)}; not re-checked today (unverified)`, 'unv']);
+  }
+  return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>System</th><th>Status</th></tr></thead><tbody>${rows.map(([n, st, k]) => `<tr class="${k === 'unv' ? 'wr-unv' : k === 'bad' ? 'wr-bad' : ''}"><td data-label="System"><strong>${esc(n)}</strong></td><td data-label="Status">${esc(st)}</td></tr>`).join('')}</tbody></table></div><p class="wr-source">Checked when this briefing was generated. Systems not re-checked today show their last recorded status, marked unverified.</p>`;
+}
 // Fallbacks when DI² cannot compose: built only from live records, never invented.
 function directivesFallback(ctx) {
-  const d = ['Guard your morning focus with prayer and Scripture.'];
+  const d = [];
   if (ctx.signedIn) {
     for (const x of ctx.projects.slice(0, 2)) d.push(`Move ${dec(x.title)} forward${x.next_action ? `: ${String(dec(x.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, '')}` : ''}.`);
     if (ctx.awaiting.length) d.push(`Verify the ${plural(ctx.awaiting.length, 'item')} reported complete, so finished work is closed for good.`);
     if (ctx.overdue.length) d.push(`Decide on the ${plural(ctx.overdue.length, 'overdue task')}: finish, re-date, or close.`);
   }
-  d.push('Advance kingdom assignments with bold faith.');
-  return d.slice(0, 5);
+  return d.slice(0, 4);
 }
 function recommendFallback(ctx) {
   const b = [], p = [], w = ctx.peace && (ctx.peace.watchpoints || [])[0], top = ctx.projects && ctx.projects[0];
@@ -434,34 +470,44 @@ async function writtenDDBB(b, mode, ctx0) {
   // World Watch Revelation (original pattern): from the stored text when it carries one, otherwise synthesized live.
   const worldRev = live && C && C.world_revelation && !/revelation\s*:/i.test(String(b && b.world_intel || '')) ? revLine(C.world_revelation, 'DI²') : '';
   // Divine Directives and Confession: the day's record first; otherwise composed live; never left out of a fresh run.
-  let dirHTML = '', dirSrc = '';
-  if (b && b.directives) dirHTML = Array.isArray(b.directives) ? b.directives.map((d, i) => `<p><strong>${i + 1}.</strong> ${esc(sentence(dec(d)))}</p>`).join('') : prose(b.directives);
-  else if (live) { const L2 = C && C.directives.length ? C.directives : directivesFallback(ctx); dirHTML = L2.map((d, i) => `<p><strong>${i + 1}.</strong> ${esc(sentence(String(d).replace(/^\d+[.)]\s*/, '')))}</p>`).join(''); dirSrc = C && C.directives.length ? byDI : '<p class="wr-source">Composed from today’s TETELESTAI™ records (DI² was not available to write them out).</p>'; }
-  let conHTML = '', conSrc = '';
-  if (b && b.confession) conHTML = prose(b.confession);
+  const numbered = (arr, from = 1) => arr.map((d, i) => `<p><strong>${i + from}.</strong> ${esc(sentence(dec(String(d).replace(/^\d+[.)]\s*/, ''))))}</p>`).join('');
+  let dirHTML = '';
+  if (b && b.directives) dirHTML = Array.isArray(b.directives) ? numbered(b.directives) : prose(b.directives);
   else if (live) {
-    if (C && C.confession.length) { conHTML = C.confession.map(x => `<p>${esc(sentence(x))}</p>`).join(''); conSrc = byDI; }
-    else { const last = published.find(r => r.confession); if (last) { conHTML = prose(last.confession); conSrc = `<p class="wr-source">Standing declaration from the published briefing of ${esc(longDate(last.briefing_date))} (DI² was not available to compose today’s).</p>`; } }
+    const today = C && C.directives.length ? C.directives : directivesFallback(ctx);
+    dirHTML = `<p class="wr-label">Standing directives</p>${numbered(STANDING_DIRECTIVES)}${today.length ? `<p class="wr-label">For today</p>${numbered(today, STANDING_DIRECTIVES.length + 1)}${C && C.directives.length ? byDI : '<p class="wr-source">Today’s directives composed from the TETELESTAI™ records (DI² was not available to write them out).</p>'}` : ''}`;
   }
-  const foundation = `<p>Everything in this briefing stands on two foundations: man lives by every word that proceeds out of the mouth of God, and man was made in God’s image to exercise dominion.</p>${FOUNDATION.map(kjvVerse).join('')}`;
+  let conHTML = '';
+  if (b && b.confession) conHTML = `<div class="wr-declare">${prose(b.confession)}</div>`;
+  else if (live) conHTML = `<p class="wr-label">Standing confession</p><div class="wr-declare">${STANDING_CONFESSION.map(x => `<p>${esc(x)}</p>`).join('')}</div>${C && C.confession.length ? `<p class="wr-label">For today</p><div class="wr-declare">${C.confession.map(x => `<p>${esc(sentence(x))}</p>`).join('')}</div>${byDI}` : ''}`;
+  const foundation = `<p>The permanent foundation of the briefing. Matthew 4:4: man lives by every word that proceeds out of the mouth of God. Genesis 1:26–28 is the governing LOGOS of the Dominion1st assignment — made in God’s image to have dominion — distinct from the daily LOGOS above.</p>${FOUNDATION.map(kjvVerse).join('')}`;
   const everyday = `<p>Christ holds all things together, and in Him we have been given all things that pertain to life and godliness. Everyday Everything™ is dominion over all of it.</p>${EVERYDAY.map(kjvVerse).join('')}`;
-  const kub = `<p>KuberNēsis is the governing gift — oversight that keeps every part of the body working in its place.</p>${KUB.map(kjvVerse).join('')}${live ? oversight(ctx) : oversightRecorded(b && b.dominion_status)}`;
+  const kub = `<p>KUBERNĒSIS is the governing gift — oversight that keeps every member of the body working in its place.</p>${KUB.map(kjvVerse).join('')}<p class="wr-label">Executive assessment</p>${live ? governanceAssessment(ctx) : '<p>As recorded in the published briefing below.</p>'}`;
+  const ds = b && b.dominion_status, dsList = ds && Array.isArray(ds['DIMS System Status']);
+  const run = { kjv: Object.keys(KJV).length > 0, di: C ? true : (b && b._composeTried ? false : undefined) };
+  const grp = (n, t) => `<div class="wr-group"><span>${n}</span>${t}</div>`;
   return [
-    part('scripture', 'The Word for Today — LOGOS', anchorBlock(ANCHOR.logos) + (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said today?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
-    part('rhema', 'Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
-    part('scripture', 'Scripture Foundation', foundation, '', 'Foundation'),
-    part('intel', 'In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'),
-    part('intel', 'What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'),
+    grp('I', 'Spiritual Orientation'),
+    part('scripture', '01 · The Word for Today — LOGOS', anchorBlock(ANCHOR.logos) + (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said today?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
+    part('rhema', '02 · Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
+    grp('II', 'Executive &amp; Ministry Intelligence'),
+    part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'),
+    part('intel', '04 · What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'),
     part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist), '', 'Verification'),
-    part('intel', 'The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
-    part('intel', 'What This Means for Dominion1st', recHTML, '', 'Recommendation'),
-    part('intel', 'KuberNēsis — Oversight Console', kub, '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Oversight'),
-    part('intel', 'Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'),
-    part('directive', 'Divine Directives', dirHTML ? dirHTML + dirSrc : ''),
-    part('plain', 'Declaration &amp; Confession', conHTML ? `<div class="wr-declare">${conHTML}</div>${conSrc}` : ''),
-    part('plain', 'Prayer Focus', Array.isArray(S.prayer_focus) ? `<p>Pray today for ${esc(andList(S.prayer_focus.map(x => String(x).toLowerCase())))}.</p>` : prose(S.prayer_focus)),
-    part('plain', 'Today’s Bread', prose(S.todays_bread)),
-    part('scripture', 'Everyday Everything™', everyday, '', 'Scripture')
+    part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
+    part('intel', '06 · What This Means for Dominion1st', recHTML, '', 'Recommendation'),
+    part('intel', '07 · Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'),
+    grp('III', 'Governance &amp; Oversight'),
+    part('gov', '08 · KUBERNĒSIS™ — Oversight Console', kub, '', 'Governance'),
+    part('gov', '09 · Dominion1st Oversight', live ? oversight(ctx) : dsList ? oversightRecorded(ds) : '', '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Oversight'),
+    part('gov', '10 · DOME System Status', live ? await systemStatus(ctx, b, run) : (!dsList ? oversightRecorded(ds) : ''), '', 'Status'),
+    grp('IV', 'Direction &amp; Declaration'),
+    part('directive', '11 · Divine Directives', dirHTML),
+    part('plain', '12 · Declaration &amp; Confession', conHTML, '', 'Declaration'),
+    grp('V', 'Institutional Identity &amp; Foundation'),
+    part('scripture', '13 · Everyday Everything™', everyday, '', 'Identity'),
+    part('scripture', '14 · Scripture Foundation', foundation, '', 'Scripture'),
+    '<div class="wr-close">YOU HAVE DOMINION!</div>'
   ].join('');
 }
 let published = [];
@@ -479,7 +525,7 @@ async function openDDBB(mode, dateISO) {
     // Report Generator: gathers from the modules at run time. A published briefing is NOT required.
     // Founder-established content for today (if any) takes precedence; LOGOS is otherwise selected and the KJV text retrieved.
     const t = todayISO(), founder = published.find(r => r.briefing_date === t);
-    b = { ...(founder || {}), briefing_date: t, sections: { ...((founder && founder.sections) || {}) } };
+    b = { ...(founder || {}), _live: true, briefing_date: t, sections: { ...((founder && founder.sections) || {}) } };
     ctx = await liveContext(t);
     if (b.logos_scripture_ref && b.logos_scripture_text) b._logos = { selected_by: 'founder', source: 'King James Version' };
     else {
@@ -497,7 +543,7 @@ async function openDDBB(mode, dateISO) {
     }
     if (!(b.directives && b.confession && (b.bridge_intel || b.personal_intel) && /revelation\s*:/i.test(String(b.world_intel || '')))) {
       view.innerHTML = '<div class="rc-note">Composing today’s Recommendation, Directives and Confession from the modules…</div>';
-      b._composed = await composeLive(b, ctx);
+      b._composeTried = true; b._composed = await composeLive(b, ctx);
     }
     sub = `Generated ${esc(nowStamp())} from live module records${founder ? ' and today’s Founder-established content' : ''}`;
   } else {

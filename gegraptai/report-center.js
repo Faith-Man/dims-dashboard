@@ -251,7 +251,10 @@ function part(kind, title, body, extra = '') {
 }
 function wordBlock(label, ref, text, rev) {
   if (!ref && !text && !rev) return '';
-  return `<p class="wr-label">${label}</p>${(ref || text) ? `<blockquote class="ddbb-verse">${text ? `“${esc(String(text).replace(/^["“]|["”]$/g, ''))}”` : ''}${ref ? `<cite>${esc(ref)}</cite>` : ''}</blockquote>` : ''}${rev ? `<p>${esc(sentence(rev))}</p>` : ''}`;
+  const paras = String(dec(rev || '')).split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean);
+  const titled = paras.length > 1 && paras[0].length <= 90 && !/[,;]$/.test(paras[0]);
+  const revHTML = paras.map((x, i) => i === 0 && titled ? `<p class="rh-title">${esc(x)}</p>` : `<p>${esc(sentence(x))}</p>`).join('');
+  return `<p class="wr-label">${label}</p>${(ref || text) ? `<blockquote class="ddbb-verse">${text ? `“${esc(String(text).replace(/^["“]|["”]$/g, ''))}”` : ''}${ref ? `<cite>${esc(ref)}</cite>` : ''}</blockquote>` : ''}${revHTML}`;
 }
 function explainItem(x, kind) {
   const rac = Number(x.system_rac) || null, head = `<strong>${esc(dec(x.title))}</strong>${x.number ? ` <span class="wr-num">${esc(x.number)}</span>` : ''}`;
@@ -320,14 +323,14 @@ function worldWatch(w) {
 async function writtenDDBB(b, mode, ctx0) {
   const ctx = ctx0 || await liveContext(mode === 'now' || !b ? todayISO() : b.briefing_date), S = (b && b.sections) || {};
   const L = (b && b._logos) || {};
-  const logosNote = L.selected_by ? `<p class="wr-source">Verse ${L.selected_by === 'founder' ? 'from the Founder’s established selection' : `selected by ${esc(L.selected_by)}`} · text retrieved word-for-word from the ${esc(L.source || 'King James Version')}${L.revelation_by ? ` · revelation: ${esc(L.revelation_by)}` : ''}.</p>` : '';
+  const logosNote = L.selected_by ? `<p class="wr-source">Verse ${L.selected_by === 'founder' ? 'from today’s established briefing record' : `selected by ${esc(L.selected_by)}`} · text retrieved word-for-word from the ${esc(L.source || 'King James Version')}${L.revelation_by ? ` · revelation: ${esc(L.revelation_by)}` : ''}.</p>` : '';
   // Founder ruling 2026-12-05: AI may draft; H discerns and owns. "Thus says the Lord" is H's word on the message.
   const owned = b && (b.rhema_scripture_ref || b.rhema_scripture_text || b.rhema_revelation);
   const D = b && b._rhemaDraft;
   const rhemaBody = owned
     ? `${mode === 'now' ? '<p class="wr-label">Thus says the Lord</p>' : ''}${wordBlock(mode === 'now' ? 'Discerned and owned by H. Michael Daniels' : 'The word for this day', b.rhema_scripture_ref, b.rhema_scripture_text, b.rhema_revelation)}`
     : mode !== 'now' ? '' : D
-      ? `<p>No RHEMA word has been discerned and owned for today. DI² has drafted the word below from today’s LOGOS for you to pray over and discern. It is a draft: it is not presented as a word from the Lord until you own it.</p><div class="rh-draft"><span class="rh-tag">Draft for discernment · drafted by DI² from ${esc(D.grounded_in)}</span>${D.title ? `<p class="rh-title">${esc(D.title)}</p>` : ''}${String(D.word).split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('')}</div><p class="wr-source">To make it today’s RHEMA, discern it and own it; it then appears here as “Thus says the Lord.” <button type="button" class="rc-btn ghost" data-act="redraft">↻ Draft another</button></p>`
+      ? `<p>No RHEMA word has been discerned and owned for today. DI² has drafted the word below from today’s LOGOS for you to pray over and discern. It is a draft: it is not presented as a word from the Lord until you own it.</p><div class="rh-draft"><span class="rh-tag">Draft for discernment · drafted by DI² from ${esc(D.grounded_in)}</span>${D.title ? `<p class="rh-title">${esc(D.title)}</p>` : ''}${String(D.word).split(/\n+/).map(x => `<p>${esc(x)}</p>`).join('')}</div><div class="rh-actions"><button type="button" class="rc-btn gold" data-act="own">✓ Own this word</button><button type="button" class="rc-btn ghost" data-act="redraft">↻ Draft another</button><span class="rh-status" role="status"></span></div><p class="wr-source">Owning it saves it as today’s RHEMA; it then appears here as “Thus says the Lord.”</p>`
       : '<p>No RHEMA word has been discerned and owned for today, and no draft could be prepared just now. None is shown rather than one being made up.</p>';
   const teach = ctx.teachings.length ? `<p>The most recent teaching in the library is <strong>${esc(dec(ctx.teachings[0].title))}</strong>${ctx.teachings[0].series ? `, part of the ${esc(ctx.teachings[0].series)} series` : ''}${ctx.teachings[0].published_date ? `, published ${esc(longDate(ctx.teachings[0].published_date))}` : ''}. Continuing from where that teaching left off keeps the series moving.</p>` : '';
   const live = mode === 'now' || !b;
@@ -388,7 +391,28 @@ async function openDDBB(mode, dateISO) {
   view.querySelector('.rc-printhead').hidden = true;
   view.querySelector('[data-act=now]').onclick = () => openDDBB('now');
   const rd = view.querySelector('[data-act=redraft]'); if (rd) rd.onclick = () => openDDBB('now');
+  const own = view.querySelector('[data-act=own]'); if (own && b && b._rhemaDraft) own.onclick = () => ownRhema(b, own);
   const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
+}
+
+// "Own this word" (approved by H. Michael Daniels 2026-12-05): saves the discerned RHEMA into today's
+// ddbb_briefings record, creating today's record (with today's LOGOS) if there isn't one yet.
+async function ownRhema(b, btn) {
+  const st = view.querySelector('.rh-status'), D = b._rhemaDraft;
+  if (!session) { st.textContent = 'Sign in first, then tap Own this word again.'; signIn(); return; }
+  btn.disabled = true; st.textContent = 'Saving…';
+  const word = [D.title, D.word].filter(Boolean).join('\n\n'), t = todayISO();
+  const rhema = { rhema_scripture_ref: null, rhema_scripture_text: null, rhema_revelation: word }; // title + full word; the grounding verse is today's LOGOS
+  try {
+    const { data: existing, error: e1 } = await sb.from('ddbb_briefings').select('id').eq('briefing_date', t).limit(1);
+    if (e1) throw e1;
+    let res;
+    if (existing && existing.length) res = await sb.from('ddbb_briefings').update(rhema).eq('id', existing[0].id).select('id');
+    else res = await sb.from('ddbb_briefings').insert({ briefing_date: t, status: 'owned', logos_scripture_ref: b.logos_scripture_ref || null, logos_scripture_text: b.logos_scripture_text || null, logos_revelation: b.logos_revelation || null, ...rhema }).select('id');
+    if (res.error) throw res.error;
+    if (!res.data || !res.data.length) throw new Error('the record was not saved (check that you are signed in)');
+    st.textContent = 'Owned ✓'; await loadPublished(); openDDBB('now');
+  } catch (e) { btn.disabled = false; st.textContent = 'Could not save: ' + (e.message || e); }
 }
 
 async function openPeace() {

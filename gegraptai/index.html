@@ -9,7 +9,7 @@ body{margin:0;background:#eef5ff;color:#10224a;font-family:Arial,sans-serif}.hea
 
 /* DDBB — Institutional Format Standard v1.0 (Aug 9, 2026): one continuous briefing, visible information discipline. */
 body{background:linear-gradient(180deg,#eef3ff,#f7f4ea)}
-.ddbb-wrap{max-width:900px;margin:0 auto;padding:clamp(14px,3vw,28px)}
+.ddbb-doc{max-width:900px}
 .ddbb-head{background:linear-gradient(120deg,#050b3d,#0c1475 60%,#17399a);color:#fff;border-radius:18px;padding:22px clamp(16px,3vw,28px);border:1px solid #d6b75d;box-shadow:0 14px 34px rgba(6,17,63,.22);position:relative;overflow:hidden}
 .ddbb-head:after{content:"";position:absolute;right:-60px;bottom:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(234,198,107,.35),transparent 70%);pointer-events:none}
 .ddbb-kicker{font:800 .72rem/1.3 Inter,Arial,sans-serif;letter-spacing:.14em;color:#eac66b}
@@ -38,100 +38,63 @@ body{background:linear-gradient(180deg,#eef3ff,#f7f4ea)}
 .ddbb-more{display:inline-block;margin-top:10px;font-weight:800;color:#17399a;text-decoration:none}
 .pill{display:inline-block;font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#fff1d6;color:#8a5a00}
 .small{font-size:.8rem}.muted{color:#65708a}.ddbb-empty{background:#fff;border:1px dashed #b9c9ee;border-radius:14px;padding:18px;color:#3b4a6b;line-height:1.55}
+
+/* GEGRAPTAI Report Center */
+.rc-wrap{max-width:1100px;margin:0 auto;padding:clamp(14px,3vw,28px)}
+.rc-hero{background:linear-gradient(120deg,#050b3d,#0c1475 60%,#17399a);color:#fff;border:1px solid #d6b75d;border-radius:18px;padding:20px clamp(16px,3vw,28px);box-shadow:0 14px 34px rgba(6,17,63,.22)}
+.rc-hero .ddbb-kicker{margin-bottom:4px}.rc-hero h2{margin:0;font:700 clamp(1.5rem,4vw,2.2rem)/1.15 Georgia,serif;letter-spacing:.06em;color:#fff}
+.rc-hero p{margin:6px 0 12px;color:#dce8ff}
+.rc-tabs{display:flex;gap:8px;flex-wrap:wrap}.rc-tab{font:800 .86rem/1 Inter,Arial,sans-serif;padding:10px 16px;border-radius:999px;border:1px solid #c8d8ff;background:transparent;color:#fff;cursor:pointer}
+.rc-tab[aria-selected=true]{background:#fff;color:#0c1475}
+#rcStatus{margin-top:12px;font-size:.84rem;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rc-ok{color:#9ff0c0;font-weight:700}.rc-warn{color:#ffd88a;font-weight:700}
+.rc-sectionhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 10px}.rc-sectionhead h3{margin:0;font:700 1.2rem Georgia,serif;color:#0c1475}.rc-sectionhead span{color:#65708a;font-size:.85rem}
+.rc-report{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:#fff;border:1px solid #d7e2fb;border-radius:14px;padding:14px 16px;margin:10px 0;box-shadow:0 6px 18px rgba(12,20,117,.06)}
+.rc-report.featured{border:2px solid #d6b75d;background:linear-gradient(180deg,#fffdf5,#fff)}
+.rc-icon{width:48px;height:48px;display:grid;place-items:center;font-size:1.5rem;border-radius:12px;background:#0c1475}
+.rc-meta h3{margin:0;font:700 1.02rem/1.3 Georgia,serif;color:#0c1475}.rc-meta p{margin:3px 0 6px;color:#3b4a6b;font-size:.88rem;line-height:1.45}
+.rc-tags{display:flex;gap:6px;flex-wrap:wrap}.rc-src,.rc-lock{font:800 .64rem/1 Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;background:#dbe8ff;color:#0c2f80}.rc-lock{background:#fff1d6;color:#8a5a00}
+.rc-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.rc-btn{font:800 .84rem/1 Inter,Arial,sans-serif;padding:10px 14px;border-radius:999px;border:1px solid #0c1475;background:#0c1475;color:#fff;cursor:pointer;white-space:nowrap}
+.rc-btn.gold{background:#d6b75d;border-color:#b8952f;color:#1d1503}.rc-btn.ghost{background:#fff;color:#0c1475;border-color:#b9c9ee}.rc-btn.danger{color:#a3261b;border-color:#f0c4be}
+.rc-note{background:#fff;border:1px dashed #b9c9ee;border-radius:14px;padding:14px 16px;color:#3b4a6b;line-height:1.55;margin:10px 0}
+.rc-viewbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:18px 0 12px}.rc-spacer{flex:1}
+.rc-select{font:700 .84rem Inter,Arial,sans-serif;padding:9px 12px;border-radius:999px;border:1px solid #b9c9ee;color:#0c1475;background:#fff;max-width:260px}
+.rc-printhead{margin:6px 0 14px}.rc-kicker{font:800 .7rem/1.3 Inter,Arial,sans-serif;letter-spacing:.14em;color:#9c7416}.rc-printhead h2{margin:2px 0;font:700 1.5rem Georgia,serif;color:#0c1475}.rc-sub{color:#65708a;font-size:.88rem}
+.rc-tablewrap{overflow-x:auto;background:#fff;border:1px solid #d7e2fb;border-radius:12px}
+.rc-table{width:100%;border-collapse:collapse;font-size:.88rem}.rc-table th{background:#0c1475;color:#fff;text-align:left;padding:10px;font:800 .72rem/1.2 Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;position:sticky;top:0}
+.rc-table td{padding:9px 10px;border-top:1px solid #e3eafb;vertical-align:top;color:#14213d}.rc-table tr:nth-child(even) td{background:#f6f9ff}
+.rc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.rc-card{background:#fff;border:1px solid #d7e2fb;border-top:4px solid #d6b75d;border-radius:12px;padding:12px 14px;font-size:.88rem}.rc-card h4{margin:0 0 6px;color:#0c1475;font:700 1rem Georgia,serif}
+.rc-k{font:800 .66rem/1.2 Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9c7416;margin-right:4px}.rc-dim{color:#8a94ab}
+.rc-list{background:#fff;border:1px solid #d7e2fb;border-radius:12px;padding:12px 16px 12px 36px;line-height:1.6}
+.rc-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.rc-chip{font-size:.78rem;padding:5px 10px;border-radius:999px;background:#eef3ff;color:#0c1475;text-transform:capitalize}
+.rc-designer{background:#fff;border:1px solid #d7e2fb;border-radius:16px;padding:clamp(14px,3vw,24px);margin-top:18px;box-shadow:0 6px 18px rgba(12,20,117,.06)}
+.rc-step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #eef2fb}.rc-step>span{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#0c1475;color:#eac66b;font:800 .8rem Inter,Arial,sans-serif}
+.rc-step>label,.rc-grow{flex:1;min-width:0}.rc-step label,.rc-lbl{display:block;font:800 .78rem/1.3 Inter,Arial,sans-serif;letter-spacing:.04em;color:#0c1475}.rc-lbl small{font-weight:600;color:#65708a}
+.rc-input{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:500 .92rem Inter,Arial,sans-serif;padding:9px 11px;border:1px solid #c8d8ff;border-radius:10px;color:#14213d;background:#fff}
+.rc-fieldgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}.rc-field{font:500 .88rem Inter,Arial,sans-serif!important;color:#14213d!important;display:flex!important;justify-content:flex-start!important;text-align:left!important;gap:8px;align-items:center;padding:7px 9px;border:1px solid #e3eafb;border-radius:8px;cursor:pointer}.rc-designer input[type=checkbox]{width:18px!important;height:18px!important;min-width:0!important;margin:0!important;padding:0!important;flex:0 0 18px!important;display:inline-block!important}.rc-check{justify-content:flex-start!important}.rc-designer label,.rc-designer .rc-lbl{text-align:left!important}
+.rc-filter{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:end;margin:6px 0}.rc-filter .rc-input{margin-top:0}
+.rc-check{display:flex!important;gap:8px;align-items:center;margin-top:10px;font-weight:600!important}
+.rc-row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.rc-layouts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.rc-layout input{position:absolute;opacity:0}.rc-layout span{display:inline-block;padding:10px 16px;border:1px solid #c8d8ff;border-radius:10px;font:700 .88rem Inter,Arial,sans-serif;color:#0c1475;cursor:pointer}.rc-layout input:checked+span{background:#0c1475;color:#fff}.rc-layout input:focus-visible+span{outline:2px solid #d6b75d}
+.rc-designbar{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:16px}.rc-err{color:#a3261b;font-weight:700;font-size:.85rem;margin-right:auto}
+.rc-fine{margin:10px 0 0;color:#65708a;font-size:.78rem}
+@media(max-width:700px){.rc-report{grid-template-columns:auto minmax(0,1fr)}.rc-actions{grid-column:1/-1;justify-content:flex-start}.rc-filter{grid-template-columns:1fr 1fr}.rc-row{grid-template-columns:1fr 1fr}
+.rc-table thead{display:none}.rc-table,.rc-table tbody,.rc-table tr,.rc-table td{display:block;width:100%;box-sizing:border-box}.rc-table tr{border-top:2px solid #d7e2fb;padding:6px 0}.rc-table td{display:grid;grid-template-columns:38% minmax(0,1fr);gap:8px;border:0;overflow-wrap:anywhere}.rc-table td:before{content:attr(data-label);font:800 .66rem/1.4 Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9c7416}}
+@media print{.no-print,.dome-enterprise-brand,header.dome-std-head,.rc-hero,#rcMenu,#rcDesigner,.dome-global-orb,[class*=di2],[id*=di2]{display:none!important}body{background:#fff!important}.rc-wrap{padding:0}.ddbb-sec,.rc-card{break-inside:avoid;box-shadow:none}}
 </style></head><body>
 <header class="head"><div class="module-brand"><img class="module-emblem" src="/dome-cockpit/assets/gegraptai-official-emblem.jpeg" alt="GEGRAPTAI emblem"><div class="module-title"><small>01 · BRIEFINGS &amp; REPORTS</small><h1>GEGRAPTAI™</h1><p>“It is written.” · Matthew 4:4 (KJV)</p></div></div><details class="module-about"><summary>About GEGRAPTAI™</summary><div class="about-content"><p><strong>Greek:</strong> γέγραπται · <i>gegraptai</i> · “It is written”</p><p><strong>Why This Name:</strong> GEGRAPTAI was chosen because Scripture is the written authority against which teaching, intelligence, direction, and confession are tested and grounded. Jesus repeatedly answered temptation and error with the governing declaration, “It is written.”</p><p><strong>Matthew 4:4 (KJV):</strong> “But he answered and said, It is written, Man shall not live by bread alone, but by every word that proceedeth out of the mouth of God.”</p><p><strong>Function:</strong> Provides a focused daily Kingdom briefing for Scripture-grounded intelligence, directives, and confession without exposing unnecessary system machinery.</p></div></details></header>
-<main class="ddbb-wrap">
-<section class="ddbb-head">
-  <div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div>
-  <h2 class="ddbb-title">DDBB</h2>
-  <div class="ddbb-date" id="ddbbDate">—</div>
-  <p class="ddbb-mission">What do I need to know? · What requires my attention? · What should I do?</p>
-  <div class="ddbb-controls"><label for="ddbbPick">Briefing</label><select id="ddbbPick" aria-label="Choose a briefing date"><option>Loading…</option></select></div>
-  <div class="ddbb-legend" aria-label="Information discipline">
-    <span class="tag t-scripture">Scripture</span><span class="tag t-rhema">Rhema / Prophetic</span><span class="tag t-intel">Intelligence</span><span class="tag t-directive">Directive</span>
-  </div>
+<main class="rc-wrap">
+<section class="rc-hero">
+  <div class="ddbb-kicker">GEGRAPTAI™ · REPORT CENTER</div>
+  <h2>Briefings &amp; Reports</h2>
+  <p>Choose a report and run it, or design your own. The Divine Daily Bread Briefing publishes each morning at 6:00 AM and can be run on demand any time.</p>
+  <div class="rc-tabs" role="tablist"><button type="button" class="rc-tab" data-tab="menu" aria-selected="true">📋 Reports</button><button type="button" class="rc-tab" data-tab="designer" aria-selected="false">🛠 Report Designer</button></div>
+  <div id="rcStatus">Checking sign-in…</div>
 </section>
-<div id="ddbb" class="ddbb-doc"><div class="ddbb-empty">Loading briefing…</div></div>
+<section id="rcMenu" aria-label="Reports"></section>
+<section id="rcView" hidden aria-live="polite"></section>
+<section id="rcDesigner" hidden aria-label="Report designer"></section>
 </main>
-<script type="module">
-import{createClient}from'https://esm.sh/@supabase/supabase-js@2';
-const sb=createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNkcXV6aHN5bHFwYmhybXFqcWdrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwMTA4MzYsImV4cCI6MjA5NjU4NjgzNn0.MKwTvnLQ5Xr1vl-L0ngrJ5yi73-uPaaJUGyUggKEo1Y');
-const doc=document.getElementById('ddbb'),pick=document.getElementById('ddbbPick'),dateEl=document.getElementById('ddbbDate');
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const dec=s=>{const t=document.createElement('textarea');t.innerHTML=String(s??'');return t.value};
-const day=d=>d?new Date(/^\d{4}-\d{2}-\d{2}$/.test(d)?d+'T12:00:00':d):null;
-const longDate=d=>{const x=day(d);return x?x.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'—'};
-const todayISO=()=>{const n=new Date();return new Date(n.getTime()-n.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-// Renders text, a list, or label→value pairs.
-function val(v){
-  if(v==null||v===''||(Array.isArray(v)&&!v.length))return'';
-  if(Array.isArray(v))return'<ul class="ddbb-list">'+v.map(x=>`<li>${typeof x==='object'?pairs(x):esc(x)}</li>`).join('')+'</ul>';
-  if(typeof v==='object')return'<div class="ddbb-pairs">'+pairs(v,true)+'</div>';
-  return`<div class="ddbb-text">${esc(v)}</div>`;
-}
-function pairs(o,block){
-  if(o.title||o.name){const t=o.title||o.name,rest=[o.status,o.priority,o.stream,o.rac?('RAC '+o.rac):''].filter(Boolean).join(' · ');return`<strong>${esc(t)}</strong>${rest?` <span class="muted">— ${esc(rest)}</span>`:''}`}
-  return Object.entries(o).map(([k,x])=>block?`<div><span class="k">${esc(k.replace(/_/g,' '))}</span> ${esc(typeof x==='object'?JSON.stringify(x):x)}</div>`:`${esc(k)}: ${esc(x)}`).join(block?'':' · ');
-}
-function sec(letter,title,kind,body,extra=''){
-  if(!body)return'';
-  const tag={scripture:'Scripture',rhema:'Rhema / Prophetic',intel:'Intelligence',directive:'Directive'}[kind]||'';
-  return`<section class="ddbb-sec k-${kind||'plain'}"><header><span class="ddbb-letter">${letter}</span><h3>${title}</h3>${tag?`<span class="tag t-${kind}">${tag}</span>`:''}</header><div class="ddbb-body">${body}</div>${extra}</section>`;
-}
-function word(ref,text,rev){
-  if(!ref&&!text&&!rev)return'';
-  return`${(ref||text)?`<blockquote class="ddbb-verse">${text?`“${esc(text.replace(/^["“]|["”]$/g,''))}”`:''}${ref?`<cite>${esc(ref)}</cite>`:''}</blockquote>`:''}${rev?`<div class="ddbb-rev"><span class="k">Revelation</span>${esc(rev)}</div>`:''}`;
-}
-async function watch(dateISO){
-  const{data,error}=await sb.from('peace_safety_briefs').select('brief_date,global_overview,watchpoints,scripture_anchor,generation_status').lte('brief_date',dateISO).order('brief_date',{ascending:false}).limit(1);
-  if(error||!data||!data.length)return'';
-  const w=data[0],pts=(w.watchpoints||[]).slice(0,3);
-  return`<div class="muted small">Peace &amp; Safety brief · ${esc(longDate(w.brief_date))}</div>${w.global_overview?`<div class="ddbb-text">${esc(dec(w.global_overview))}</div>`:''}${pts.length?'<ol class="ddbb-list">'+pts.map(p=>`<li><strong>${esc(dec(p.title))}</strong>${p.priority?` <span class="pill">${esc(p.priority)}</span>`:''}</li>`).join('')+'</ol>':''}${w.scripture_anchor?`<div class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</div>`:''}`;
-}
-async function render(b,dateISO){
-  dateEl.textContent=longDate(b?b.briefing_date:dateISO);
-  const S=(b&&b.sections)||{};
-  const watchHtml=await watch(dateISO);
-  const watchSec=sec('H','Peace &amp; Safety Watch','intel',watchHtml,'<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>');
-  if(!b){
-    doc.innerHTML=`<div class="ddbb-empty"><strong>No briefing has been published for this date yet.</strong><br>The Divine Daily Bread Briefing is generated each morning and appears here once it is published. Live module intelligence is shown below.</div>`+watchSec;
-    return;
-  }
-  doc.innerHTML=[
-    sec('B','60-Second Executive Brief','intel',val(S.executive_brief)),
-    sec('C','Scripture Foundation','scripture',val(S.scripture_foundation||S.everyday_everything)),
-    sec('D','LOGOS — What Has God Said?','scripture',word(b.logos_scripture_ref,b.logos_scripture_text,b.logos_revelation)),
-    sec('E','RHEMA — Today’s Emphasis','rhema',word(b.rhema_scripture_ref,b.rhema_scripture_text,b.rhema_revelation),'<a class="ddbb-more" href="/neshamah/">RHEMA archive &amp; teaching →</a>'),
-    sec('F','DI Executive Brief — Since Your Last Briefing','intel',val(S.since_last)),
-    sec('G','World Intelligence','intel',val(b.world_intel)),
-    watchSec,
-    sec('I','Bridge Intelligence — What Does This Mean for Dominion1st?','intel',val(b.bridge_intel)),
-    sec('I·2','Personal Intelligence','intel',val(b.personal_intel)),
-    sec('J','DOME Command Status','intel',val(S.command_status)),
-    sec('K','Teaching Continuity','intel',val(S.teaching_continuity),'<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ →</a>'),
-    sec('L','OrEl™ Content Intelligence','intel',val(S.orel)),
-    sec('M','Divine Directives','directive',val(b.directives)),
-    sec('N','Today’s Priorities','directive',val(S.priorities)),
-    sec('O','Top Projects &amp; Tasks','intel',val(b.top_tasks),'<a class="ddbb-more" href="/tetelestai/">Full records in TETELESTAI™ →</a>'),
-    sec('P','Calendar &amp; Commitments','intel',val(S.calendar)),
-    sec('Q','Communications','intel',val(S.communications)),
-    sec('R','Watchlist','intel',val(S.watchlist)),
-    sec('S','Dominion1st Declaration &amp; Confession','plain',val(b.confession)),
-    sec('S·2','Prayer Focus','plain',val(S.prayer_focus)),
-    sec('T','Dominion1st Oversight','intel',val(S.oversight)+val(b.dominion_status)),
-    sec('U','Today’s Bread','plain',val(S.todays_bread))
-  ].join('')||'<div class="ddbb-empty">This briefing has no published sections.</div>';
-}
-let rows=[];
-async function load(){
-  const t=todayISO();
-  const{data,error}=await sb.from('ddbb_briefings').select('*').order('briefing_date',{ascending:false}).limit(120);
-  rows=(!error&&data)?data.filter(r=>!r.status||!/draft/i.test(r.status)):[];
-  pick.innerHTML=(rows.length?rows:[{briefing_date:t}]).map(r=>`<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('');
-  pick.onchange=()=>render(rows.find(r=>r.briefing_date===pick.value),pick.value);
-  render(rows[0]||null,rows[0]?rows[0].briefing_date:t);
-}
-load();
-</script>
+<script type="module" src="./report-center.js"></script>
 <script src="../dome-global-nav.js" defer></script>
 </body></html>

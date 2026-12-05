@@ -328,7 +328,7 @@ async function writtenDDBB(b, mode, ctx0) {
   const live = mode === 'now' || !b;
   return [
     part('intel', 'In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b)),
-    part('scripture', 'The Word for Today — LOGOS', wordBlock('What has God said?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
+    part('scripture', 'The Word for Today — LOGOS', (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
     part('rhema', 'Today’s Emphasis — RHEMA', rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
     part('intel', 'What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>'),
     part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist)),

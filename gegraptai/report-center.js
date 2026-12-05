@@ -440,10 +440,16 @@ function waiting(ctx) {
   const a = ctx.awaiting, shown = a.slice(0, 3);
   return `<p>${plural(a.length, 'item was', 'items were')} reported complete and ${a.length === 1 ? 'is' : 'are'} waiting for you to confirm the work was actually done. Verifying closes ${a.length === 1 ? 'it' : 'them'} permanently and clears ${a.length === 1 ? 'it' : 'them'} from every list.</p>${shown.map(x => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong> <span class="wr-num">${esc(x.number)}</span></p><p>${x.completed_date ? `Reported complete on ${esc(longDate(x.completed_date))}. ` : ''}${x.next_action ? `What to check: “${esc(String(dec(x.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, ''))}.”` : 'Open it in TETELESTAI™ to review the evidence.'}</p></div>`).join('')}${a.length > 3 ? `<p class="wr-also">${plural(a.length - 3, 'more item is', 'more items are')} waiting in the Awaiting Verification report.</p>` : ''}`;
 }
-function worldWatch(w) {
+function worldWatch(w, diRev) {
   if (!w) return '';
   const pts = (w.watchpoints || []).slice(0, 2);
-  return `<p>${esc(sentence(dec(w.global_overview || '')))}${w.brief_date ? ` (Brief of ${esc(longDate(w.brief_date))}.)` : ''}</p>${pts.map((x, i) => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong>${x.priority ? ` <span class="pill">${esc(x.priority)} priority</span>` : ''}</p>${x.description ? `<p>${esc(sentence(dec(x.description).replace(/\s+/g, ' ').trim()))}</p>` : ''}</div>`).join('')}${(w.watchpoints || []).length > 2 ? `<p class="wr-also">${plural(w.watchpoints.length - 2, 'further concern is', 'further concerns are')} tracked in GRĒGOREŌ™.</p>` : ''}${w.scripture_anchor ? `<p class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</p>` : ''}`;
+  // The overview is GRĒGOREŌ™'s stored brief (written by SHAMAR at collection time). Its note that AI synthesis was
+  // unavailable is about THAT brief, so it is attributed — and not left to read as a statement about this briefing.
+  let ov = String(dec(w.global_overview || '')).trim(), noAI = /automated ai synthesis was unavailable/i.test(ov);
+  if (noAI) ov = ov.replace(/\s*Automated AI synthesis was unavailable,?\s*so this source-grounded watch brief lists observed headlines without adding unverified conclusions\.?/i, '').trim();
+  const att = `From GRĒGOREŌ™’s Peace &amp; Safety brief${w.brief_date ? ` of ${esc(longDate(w.brief_date))}` : ''}: `;
+  const note = noAI ? ` That brief lists the headlines as collected; SHAMAR’s AI summary step did not run when it was gathered.${diRev ? ' The Revelation at the end of this section was written by DI² for this briefing.' : ''}` : '';
+  return `<p>${att}${esc(sentence(ov))}${note}</p>${pts.map((x, i) => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong>${x.priority ? ` <span class="pill">${esc(x.priority)} priority</span>` : ''}</p>${x.description ? `<p>${esc(sentence(dec(x.description).replace(/\s+/g, ' ').trim()))}</p>` : ''}</div>`).join('')}${(w.watchpoints || []).length > 2 ? `<p class="wr-also">${plural(w.watchpoints.length - 2, 'further concern is', 'further concerns are')} tracked in GRĒGOREŌ™.</p>` : ''}${w.scripture_anchor ? `<p class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</p>` : ''}`;
 }
 async function writtenDDBB(b, mode, ctx0) {
   const ctx = ctx0 || await liveContext(mode === 'now' || !b ? todayISO() : b.briefing_date), S = (b && b.sections) || {};
@@ -495,7 +501,7 @@ async function writtenDDBB(b, mode, ctx0) {
     part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'),
     part('intel', '04 · What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'),
     part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist), '', 'Verification'),
-    part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
+    part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace, !!worldRev) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
     part('intel', '06 · What This Means for Dominion1st', recHTML, '', 'Recommendation'),
     part('intel', '07 · Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'),
     grp('III', 'Governance &amp; Oversight'),
@@ -569,14 +575,14 @@ async function openDDBB(mode, dateISO, opts = {}) {
       view.innerHTML = '<div class="rc-note">Composing today’s Recommendation, Directives and Confession from the modules…</div>';
       b._composeTried = true; b._composed = await composeLive(b, ctx);
     }
-    const at = new Date(); b._runId = runId(at);
+    const at = new Date(); b._runId = runId(at); b._runAt = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     sub = `Run ${esc(b._runId)} · generated ${esc(at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }))} from live module records${founder ? ' and today’s Founder-established content' : ''} · held: reads the same every time until ↻ New run`;
   } else {
     await resolveScripture(b);
     sub = `Published archive · ${esc(longDate(b.briefing_date))}`;
   }
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
-  const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
+  const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div>${mode === 'now' && b._runId ? `<div class="wr-runid">Run ID ${esc(b._runId)} · generated ${esc(b._runAt)}</div>` : ''}<p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
   const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
   viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">${mode === 'now' ? '↻ New run' : '▶ Generate now'}</button>`);
   let run = null;

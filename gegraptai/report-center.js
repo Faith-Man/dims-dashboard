@@ -469,13 +469,13 @@ async function writtenDDBB(b, mode, ctx0) {
   const byDI = C ? `<p class="wr-source">Composed by DI² at run time from today’s LOGOS${C.grounded_in ? ` (${esc(C.grounded_in)})` : ''} and the live module records.</p>` : '';
   // Recommendation = bridge (what this means for Dominion1st) + personal (what it means for you), each with its Revelation.
   const noRev = t => !/revelation\s*:/i.test(String(t || ''));
-  const revOr = (t) => revLine(t, 'DI²') || '<p class="rc-missing">⚠ Revelation not returned by DI² for this part in this run — none is shown rather than one being made up.</p>';
-  const bridgeHTML = b && b.bridge_intel ? prose(b.bridge_intel) + (live && C && noRev(b.bridge_intel) ? revLine(C.bridge_revelation, 'DI²') : '') : live ? (C && C.bridge.length ? C.bridge.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revOr(C.bridge_revelation) : FB.bridge.map(x => `<p>${esc(x)}</p>`).join('') + (C ? revOr(C.bridge_revelation) : '')) : '';
-  const personalHTML = b && b.personal_intel ? prose(b.personal_intel) + (live && C && noRev(b.personal_intel) ? revLine(C.personal_revelation, 'DI²') : '') : live ? (C && C.personal.length ? C.personal.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revOr(C.personal_revelation) : FB.personal.map(x => `<p>${esc(x)}</p>`).join('') + (C ? revOr(C.personal_revelation) : '')) : '';
+  const revOr = (t) => revLine(t, 'DI²') || (C ? '<p class="rc-missing">⚠ Revelation not returned by DI² for this part in this run — none is shown rather than one being made up.</p>' : '<p class="rc-missing">⚠ Revelation not written in this run: DI² was unavailable — none is shown rather than one being made up.</p>');
+  const bridgeHTML = b && b.bridge_intel ? prose(b.bridge_intel) + (live && noRev(b.bridge_intel) ? revOr(C && C.bridge_revelation) : '') : live ? (C && C.bridge.length ? C.bridge.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revOr(C.bridge_revelation) : FB.bridge.map(x => `<p>${esc(x)}</p>`).join('') + revOr(C && C.bridge_revelation)) : '';
+  const personalHTML = b && b.personal_intel ? prose(b.personal_intel) + (live && noRev(b.personal_intel) ? revOr(C && C.personal_revelation) : '') : live ? (C && C.personal.length ? C.personal.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revOr(C.personal_revelation) : FB.personal.map(x => `<p>${esc(x)}</p>`).join('') + revOr(C && C.personal_revelation)) : '';
   const recSource = live && !(b && (b.bridge_intel || b.personal_intel)) ? (C ? byDI : (bridgeHTML || personalHTML ? '<p class="wr-source">Composed from the live TETELESTAI™ and GRĒGOREŌ™ records (DI² was not available to write it out).</p>' : '')) : '';
   const recHTML = (bridgeHTML ? `<p class="wr-label">For Dominion1st</p>${bridgeHTML}` : '') + (personalHTML ? `<p class="wr-label">For you personally</p>${personalHTML}` : '') + (bridgeHTML || personalHTML ? recSource : '');
   // World Watch Revelation (original pattern): from the stored text when it carries one, otherwise synthesized live.
-  const worldRev = live && C && C.world_revelation && !/revelation\s*:/i.test(String(b && b.world_intel || '')) ? revLine(C.world_revelation, 'DI²') : '';
+  const worldRev = live && noRev(b && b.world_intel) ? revOr(C && C.world_revelation) : '';
   // Divine Directives and Confession: the day's record first; otherwise composed live; never left out of a fresh run.
   const numbered = (arr, from = 1) => arr.map((d, i) => `<p><strong>${i + from}.</strong> ${esc(sentence(dec(String(d).replace(/^\d+[.)]\s*/, ''))))}</p>`).join('');
   let dirHTML = '';
@@ -501,7 +501,7 @@ async function writtenDDBB(b, mode, ctx0) {
     part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'),
     part('intel', '04 · What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'),
     part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist), '', 'Verification'),
-    part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace, !!worldRev) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
+    part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace, /ddbb-rev/.test(worldRev)) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
     part('intel', '06 · What This Means for Dominion1st', recHTML, '', 'Recommendation'),
     part('intel', '07 · Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'),
     grp('III', 'Governance &amp; Oversight'),

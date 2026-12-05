@@ -343,9 +343,9 @@ async function systemStatus(ctx, b, run) { // DOME System Status: live checks fi
   rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
   if (ctx.signedIn) {
     try {
-      const { data } = await sb.from('teaching_sync_heartbeat').select('label,expected_interval,last_run_at,last_status').order('component');
-      for (const h of data || []) {
-        const iv = String(h.expected_interval || '').match(/(\d+):(\d+):(\d+)/), ms = iv ? ((+iv[1] * 60 + +iv[2]) * 60 + +iv[3]) * 1000 : 0, age = h.last_run_at ? Date.now() - new Date(h.last_run_at).getTime() : Infinity;
+      if (!ctx.heartbeat) { const { data } = await sb.from('teaching_sync_heartbeat').select('label,expected_interval,last_run_at,last_status').order('component'); ctx.heartbeat = data || []; ctx.checkedAt = Date.now(); }
+      for (const h of ctx.heartbeat) {
+        const iv = String(h.expected_interval || '').match(/(\d+):(\d+):(\d+)/), ms = iv ? ((+iv[1] * 60 + +iv[2]) * 60 + +iv[3]) * 1000 : 0, age = h.last_run_at ? (ctx.checkedAt || Date.now()) - new Date(h.last_run_at).getTime() : Infinity;
         const fresh = ms && age <= ms * 2, okRun = String(h.last_status).toLowerCase() === 'ok';
         rows.push([h.label, h.last_run_at ? `${okRun && fresh ? 'OK' : !fresh ? 'Stale — unverified' : 'Problem: ' + h.last_status} · last run ${new Date(h.last_run_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Unverified — never reported', okRun && fresh ? 'ok' : 'bad']);
       }
@@ -394,16 +394,16 @@ async function composeLive(b, ctx) {
   } catch { return null; }
 }
 async function liveContext(dateISO) {
-  const t = todayISO(), ctx = { signedIn: !!session };
+  const t = todayISO(), ctx = { signedIn: !!session, stamp: nowStamp(), hour: new Date().getHours() };
   const [teach, peace] = await Promise.all([
-    sb.from('teachings').select('title,series,published_date').eq('status', 'published').order('published_date', { ascending: false, nullsFirst: false }).limit(2),
+    sb.from('teachings').select('title,series,published_date').eq('status', 'published').order('published_date', { ascending: false, nullsFirst: false }).order('title', { ascending: true }).limit(2),
     latestPeace(dateISO || t)
   ]);
   ctx.teachings = (teach && teach.data) || []; ctx.peace = peace;
   if (session) {
     const [{ data: projects }, { data: tasks }] = await Promise.all([
-      sb.from('projects').select('project_number,title,stream,status,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true }).order('dea_rank_in_rac', { ascending: true }).limit(120),
-      sb.from('tasks').select('task_number,title,status,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true }).limit(500)
+      sb.from('projects').select('project_number,title,stream,status,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('project_number', { ascending: true }).limit(120),
+      sb.from('tasks').select('task_number,title,status,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('task_number', { ascending: true }).limit(500)
     ]);
     const open = s => !OPEN.includes(String(s).toLowerCase()) && s !== 'reported_complete';
     ctx.projects = (projects || []).filter(p => open(p.status)).map(p => ({ ...p, number: p.project_number }));
@@ -415,9 +415,9 @@ async function liveContext(dateISO) {
   return ctx;
 }
 function inBrief(ctx, b) {
-  const p = [], hour = new Date().getHours(), greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const p = [], hour = ctx.hour ?? new Date().getHours(), greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   if (ctx.signedIn) {
-    p.push(`${greet}. As of ${esc(nowStamp())}, DIMS is carrying ${plural(ctx.projects.length, 'open project')} and ${plural(ctx.tasks.length, 'open task')}.`);
+    p.push(`${greet}. As of ${esc(ctx.stamp || nowStamp())}, DIMS is carrying ${plural(ctx.projects.length, 'open project')} and ${plural(ctx.tasks.length, 'open task')}.`);
     const top = ctx.projects[0];
     p.push(ctx.high.length ? `${plural(ctx.high.length, 'item is', 'items are')} rated at the two highest risk levels (RAC 1 or 2). The most pressing is <strong>${esc(dec(top ? top.title : ctx.high[0].title))}</strong>, which is explained below.` : 'Nothing is rated at the two highest risk levels today, so the day can be given to steady progress rather than urgent correction.');
     if (ctx.overdue.length) p.push(`${plural(ctx.overdue.length, 'task has', 'tasks have')} passed ${ctx.overdue.length === 1 ? 'its' : 'their'} target date and ${ctx.overdue.length === 1 ? 'needs' : 'need'} a decision — finish, re-date, or close.`);
@@ -463,8 +463,9 @@ async function writtenDDBB(b, mode, ctx0) {
   const byDI = C ? `<p class="wr-source">Composed by DI² at run time from today’s LOGOS${C.grounded_in ? ` (${esc(C.grounded_in)})` : ''} and the live module records.</p>` : '';
   // Recommendation = bridge (what this means for Dominion1st) + personal (what it means for you), each with its Revelation.
   const noRev = t => !/revelation\s*:/i.test(String(t || ''));
-  const bridgeHTML = b && b.bridge_intel ? prose(b.bridge_intel) + (live && C && noRev(b.bridge_intel) ? revLine(C.bridge_revelation, 'DI²') : '') : live ? (C && C.bridge.length ? C.bridge.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revLine(C.bridge_revelation, 'DI²') : FB.bridge.map(x => `<p>${esc(x)}</p>`).join('')) : '';
-  const personalHTML = b && b.personal_intel ? prose(b.personal_intel) + (live && C && noRev(b.personal_intel) ? revLine(C.personal_revelation, 'DI²') : '') : live ? (C && C.personal.length ? C.personal.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revLine(C.personal_revelation, 'DI²') : FB.personal.map(x => `<p>${esc(x)}</p>`).join('')) : '';
+  const revOr = (t) => revLine(t, 'DI²') || '<p class="rc-missing">⚠ Revelation not returned by DI² for this part in this run — none is shown rather than one being made up.</p>';
+  const bridgeHTML = b && b.bridge_intel ? prose(b.bridge_intel) + (live && C && noRev(b.bridge_intel) ? revLine(C.bridge_revelation, 'DI²') : '') : live ? (C && C.bridge.length ? C.bridge.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revOr(C.bridge_revelation) : FB.bridge.map(x => `<p>${esc(x)}</p>`).join('') + (C ? revOr(C.bridge_revelation) : '')) : '';
+  const personalHTML = b && b.personal_intel ? prose(b.personal_intel) + (live && C && noRev(b.personal_intel) ? revLine(C.personal_revelation, 'DI²') : '') : live ? (C && C.personal.length ? C.personal.map(x => `<p>${esc(sentence(x))}</p>`).join('') + revOr(C.personal_revelation) : FB.personal.map(x => `<p>${esc(x)}</p>`).join('') + (C ? revOr(C.personal_revelation) : '')) : '';
   const recSource = live && !(b && (b.bridge_intel || b.personal_intel)) ? (C ? byDI : (bridgeHTML || personalHTML ? '<p class="wr-source">Composed from the live TETELESTAI™ and GRĒGOREŌ™ records (DI² was not available to write it out).</p>' : '')) : '';
   const recHTML = (bridgeHTML ? `<p class="wr-label">For Dominion1st</p>${bridgeHTML}` : '') + (personalHTML ? `<p class="wr-label">For you personally</p>${personalHTML}` : '') + (bridgeHTML || personalHTML ? recSource : '');
   // World Watch Revelation (original pattern): from the stored text when it carries one, otherwise synthesized live.
@@ -516,7 +517,30 @@ async function loadPublished() {
   const { data, error } = await sb.from('ddbb_briefings').select('*').order('briefing_date', { ascending: false }).limit(200);
   published = (!error && data) ? data.filter(r => !r.status || !/draft/i.test(r.status)) : [];
 }
-async function openDDBB(mode, dateISO) {
+// A generated run is a document: once written it reads the same on every re-read (live finding 2026-12-05 02:44).
+// It is held in this browser until someone deliberately starts a new run. Publishing (a database write) is what
+// makes one copy everyone reads — that needs the Founder's approval and is not done here.
+const RUN_KEY = 'gegraptai-ddbb-run-v1';
+let heldMem = null;
+function loadRun() { let r = heldMem; try { r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null') || heldMem; } catch { /* storage off: memory only */ } return r && r.date === todayISO() ? r : null; }
+function saveRun(r) { heldMem = r; try { localStorage.setItem(RUN_KEY, JSON.stringify(r)); } catch { /* memory only */ } }
+function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
+function wireDDBB(b, held) {
+  view.querySelector('.rc-printhead').hidden = true;
+  view.querySelector('[data-act=back]').onclick = () => { renderMenu(); show('menu'); };
+  view.querySelector('[data-act=now]').onclick = () => openDDBB('now', null, { fresh: true });
+  const rd = view.querySelector('[data-act=redraft]'); if (rd) rd.onclick = () => openDDBB('now', null, { fresh: true });
+  const own = view.querySelector('[data-act=own]'); if (own && b && b._rhemaDraft) own.onclick = () => ownRhema(b, own, held);
+  const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
+}
+async function openDDBB(mode, dateISO, opts = {}) {
+  const held = mode === 'now' && !opts.fresh ? loadRun() : null;
+  if (held) { // re-read: the same run, word for word
+    show('view');
+    const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
+    viewerShell('Divine Daily Bread Briefing', held.sub, held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">↻ New run</button>`);
+    wireDDBB(held.b, held); return;
+  }
   show('view'); view.innerHTML = '<div class="rc-note">Writing the Divine Daily Bread Briefing…</div>';
   let b = null, sub, ctx = null;
   await ensureKJV();
@@ -545,7 +569,8 @@ async function openDDBB(mode, dateISO) {
       view.innerHTML = '<div class="rc-note">Composing today’s Recommendation, Directives and Confession from the modules…</div>';
       b._composeTried = true; b._composed = await composeLive(b, ctx);
     }
-    sub = `Generated ${esc(nowStamp())} from live module records${founder ? ' and today’s Founder-established content' : ''}`;
+    const at = new Date(); b._runId = runId(at);
+    sub = `Run ${esc(b._runId)} · generated ${esc(at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }))} from live module records${founder ? ' and today’s Founder-established content' : ''} · held: reads the same every time until ↻ New run`;
   } else {
     await resolveScripture(b);
     sub = `Published archive · ${esc(longDate(b.briefing_date))}`;
@@ -553,17 +578,15 @@ async function openDDBB(mode, dateISO) {
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
   const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
   const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
-  viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`);
-  view.querySelector('.rc-printhead').hidden = true;
-  view.querySelector('[data-act=now]').onclick = () => openDDBB('now');
-  const rd = view.querySelector('[data-act=redraft]'); if (rd) rd.onclick = () => openDDBB('now');
-  const own = view.querySelector('[data-act=own]'); if (own && b && b._rhemaDraft) own.onclick = () => ownRhema(b, own);
-  const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
+  viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">${mode === 'now' ? '↻ New run' : '▶ Generate now'}</button>`);
+  let run = null;
+  if (mode === 'now') { run = { date: todayISO(), id: b._runId, sub, html: body, b: { logos_scripture_ref: b.logos_scripture_ref, logos_scripture_text: b.logos_scripture_text, logos_revelation: b.logos_revelation, _rhemaDraft: b._rhemaDraft || null } }; saveRun(run); }
+  wireDDBB(b, run);
 }
 
 // "Own this word" (approved by H. Michael Daniels 2026-12-05): saves the discerned RHEMA into today's
 // ddbb_briefings record, creating today's record (with today's LOGOS) if there isn't one yet.
-async function ownRhema(b, btn) {
+async function ownRhema(b, btn, held) {
   const st = view.querySelector('.rh-status'), D = b._rhemaDraft;
   if (!session) { st.textContent = 'Sign in first, then tap Own this word again.'; signIn(); return; }
   btn.disabled = true; st.textContent = 'Saving…';
@@ -577,7 +600,7 @@ async function ownRhema(b, btn) {
     else res = await sb.from('ddbb_briefings').insert({ briefing_date: t, status: 'owned', logos_scripture_ref: b.logos_scripture_ref || null, logos_scripture_text: b.logos_scripture_text || null, logos_revelation: b.logos_revelation || null, ...rhema }).select('id');
     if (res.error) throw res.error;
     if (!res.data || !res.data.length) throw new Error('the record was not saved (check that you are signed in)');
-    st.textContent = 'Owned ✓'; await loadPublished(); openDDBB('now');
+    st.textContent = 'Owned ✓'; await loadPublished(); openDDBB('now', null, { fresh: true }); // the RHEMA changed, so a new run is written
   } catch (e) { btn.disabled = false; st.textContent = 'Could not save: ' + (e.message || e); }
 }
 
@@ -603,7 +626,7 @@ function card(r, custom) {
   const src = r.design ? SOURCES[r.design.source] : null;
   const lock = src && src.auth && !session ? '<span class="rc-lock">Sign-in required</span>' : '';
   const actions = r.special === 'ddbb'
-    ? `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">▶ Generate now</button><button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="published">Published archive</button>`
+    ? `${loadRun() ? `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">📄 Today’s run (${esc(loadRun().id.slice(-6, -4))}:${esc(loadRun().id.slice(-4, -2))})</button><button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="fresh">↻ New run</button>` : `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">▶ Generate now</button>`}<button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="published">Published archive</button>`
     : `<button type="button" class="rc-btn" data-run="${r.id}">▶ Run</button>${r.design ? `<button type="button" class="rc-btn ghost" data-edit="${r.id}">${custom ? 'Edit' : 'Copy to designer'}</button>` : ''}${custom ? `<button type="button" class="rc-btn ghost danger" data-del="${r.id}">Delete</button>` : ''}`;
   return `<article class="rc-report${r.special === 'ddbb' ? ' featured' : ''}"><div class="rc-icon" aria-hidden="true">${r.icon || '📄'}</div><div class="rc-meta"><h3>${esc(r.name)}</h3><p>${esc(r.blurb || (src ? src.label : ''))}</p><div class="rc-tags">${src ? `<span class="rc-src">${esc(src.label)}</span>` : ''}${lock}</div></div><div class="rc-actions">${actions}</div></article>`;
 }
@@ -615,7 +638,7 @@ function renderMenu() {
   const all = [...BUILTIN, ...custom];
   menu.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
     const r = all.find(x => x.id === b.dataset.run);
-    if (r.special === 'ddbb') openDDBB(b.dataset.mode); else if (r.special === 'peace') openPeace(); else openDesign(r.design, r.name);
+    if (r.special === 'ddbb') b.dataset.mode === 'fresh' ? openDDBB('now', null, { fresh: true }) : openDDBB(b.dataset.mode); else if (r.special === 'peace') openPeace(); else openDesign(r.design, r.name);
   });
   menu.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const r = all.find(x => x.id === b.dataset.edit); openDesigner(r, !custom.includes(r)); });
   menu.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('Delete this custom report?')) return; saveCustom(loadCustom().filter(x => x.id !== b.dataset.del)); renderMenu(); });

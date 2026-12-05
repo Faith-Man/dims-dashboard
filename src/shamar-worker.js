@@ -174,7 +174,23 @@ async function handleCompose(request, env) {
   const dedupe = t => String(t || '').split(/(?<=[.!?])\s+/).filter(sn => { const k = key(sn); if (!k || k.split(' ').length < 4) return true; if (seen.has(k)) return false; seen.add(k); return true; }).join(' ').trim();
   const line = (v, max = 900) => dedupe(clip(v, max));
   const list = (v, n, max) => (Array.isArray(v) ? v : v ? [v] : []).map(x => line(x, max)).filter(Boolean).slice(0, n);
-  const world_revelation = line(o.world_revelation), bridge = list(o.bridge, 3, 1400), bridge_revelation = line(o.bridge_revelation), personal = list(o.personal, 3, 1400), personal_revelation = line(o.personal_revelation);
+  // Amendment 2: a Revelation follows EACH of World, Bridge and Personal. Revelations claim their sentences first,
+  // so the repeat-remover can only trim the paragraphs — never take a Revelation line away (live defect 02:44).
+  let world_revelation = line(o.world_revelation), bridge_revelation = line(o.bridge_revelation), personal_revelation = line(o.personal_revelation);
+  // A part is never emptied by the repeat-remover: if every sentence repeated, its own text is kept as written.
+  const keepList = (v, n, max) => { const out = list(v, n, max); return out.length ? out : (Array.isArray(v) ? v : v ? [v] : []).map(x => clip(x, max)).filter(Boolean).slice(0, n); };
+  const bridge = keepList(o.bridge, 3, 1400), personal = keepList(o.personal, 3, 1400);
+  const revFor = async (part, paras) => {
+    if (!paras.length) return '';
+    const x = await diAI(env, [
+      { role: 'system', content: 'Write ONE revelation for a ministry leader’s daily briefing: 1 to 2 complete sentences giving the spiritual meaning of the paragraph below, grounded in the given KJV verse. Do not restate the paragraph, do not quote other verses, do not prophesy events. Plain text only.' },
+      { role: 'user', content: `Verse — ${ref}: "${text}"\n${part}:\n${paras.join('\n')}` }
+    ], 160, 12000);
+    return line(String(x.text || '').replace(/^["“]|["”]$/g, '').replace(/^revelation\s*:\s*/i, ''), 600);
+  };
+  if (!world_revelation && world) world_revelation = await revFor('World watch', [world]);
+  if (!bridge_revelation) bridge_revelation = await revFor('What this means for Dominion1st', bridge);
+  if (!personal_revelation) personal_revelation = await revFor('What this means personally', personal);
   return json({ world_revelation, bridge, bridge_revelation, personal, personal_revelation, directives: list(o.directives, 5, 400), confession: list(o.confession, 7, 300), composed_by: 'DI²', grounded_in: ref || null, model: r.model });
 }
 

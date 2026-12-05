@@ -244,9 +244,9 @@ function itemSentence(o) {
   const t = o.title || o.name || '', bits = [o.status && `status ${o.status}`, o.priority && `${String(o.priority).toLowerCase()} priority`, o.rac && `RAC ${o.rac}`, o.stream && `in the ${o.stream} stream`].filter(Boolean);
   return `<strong>${esc(dec(t))}</strong>${bits.length ? ' — ' + esc(andList(bits)) : ''}.`;
 }
-function part(kind, title, body, extra = '') {
+function part(kind, title, body, extra = '', label = '') {
   if (!body) return '';
-  const tag = { scripture: 'Scripture', rhema: 'Rhema / Prophetic', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
+  const tag = label || { scripture: 'Scripture', rhema: 'Rhema / Prophetic', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
   return `<section class="wr-part k-${kind || 'plain'}"><div class="wr-parthead">${tag ? `<span class="tag t-${kind}">${tag}</span>` : ''}<h3>${title}</h3></div>${body}${extra}</section>`;
 }
 function wordBlock(label, ref, text, rev) {
@@ -300,7 +300,7 @@ function inBrief(ctx, b) {
   } else p.push(`${greet}. You are signed out, so this briefing cannot read your TETELESTAI™ projects and tasks. Sign in to see what requires your attention; the world watch and teaching sections below are still current.`);
   const w = ctx.peace;
   if (w && (w.watchpoints || []).length) p.push(`On the world watch, GRĒGOREŌ™ is tracking ${plural(w.watchpoints.length, 'ranked concern')}; the leading one is “${esc(dec(w.watchpoints[0].title))}.”`);
-  if (b && b.logos_scripture_ref) p.push(`Today’s LOGOS is <strong>${esc(b.logos_scripture_ref)}</strong>, written out in full below${b.rhema_revelation || b.rhema_scripture_text ? ', followed by the RHEMA word' : ''}.`);
+  if (b && b.logos_scripture_ref) p.push(`Today’s LOGOS is <strong>${esc(b.logos_scripture_ref)}</strong>, written out in full above${b.rhema_revelation || b.rhema_scripture_text ? ' with the RHEMA word' : ''}.`);
   return p.map(x => `<p>${x}</p>`).join('');
 }
 function attention(ctx) {
@@ -335,14 +335,14 @@ async function writtenDDBB(b, mode, ctx0) {
   const teach = ctx.teachings.length ? `<p>The most recent teaching in the library is <strong>${esc(dec(ctx.teachings[0].title))}</strong>${ctx.teachings[0].series ? `, part of the ${esc(ctx.teachings[0].series)} series` : ''}${ctx.teachings[0].published_date ? `, published ${esc(longDate(ctx.teachings[0].published_date))}` : ''}. Continuing from where that teaching left off keeps the series moving.</p>` : '';
   const live = mode === 'now' || !b;
   return [
-    part('intel', 'In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b)),
     part('scripture', 'The Word for Today — LOGOS', (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
     part('rhema', 'Today’s Emphasis — RHEMA', rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
-    part('intel', 'What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>'),
+    part('intel', 'In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'),
+    part('intel', 'What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'),
     part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist)),
     part('intel', 'The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace), '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
-    part('intel', 'What This Means for Dominion1st', prose(b && b.bridge_intel) + prose(b && b.personal_intel)),
-    part('intel', 'Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>'),
+    part('intel', 'What This Means for Dominion1st', prose(b && b.bridge_intel) + prose(b && b.personal_intel), '', 'Recommendation'),
+    part('intel', 'Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'),
     part('directive', 'Divine Directives', b && b.directives ? (Array.isArray(b.directives) ? b.directives.map((d, i) => `<p><strong>${i + 1}.</strong> ${esc(sentence(dec(d)))}</p>`).join('') : prose(b.directives)) : ''),
     part('plain', 'Declaration &amp; Confession', b && b.confession ? `<div class="wr-declare">${prose(b.confession)}</div>` : ''),
     part('plain', 'Prayer Focus', Array.isArray(S.prayer_focus) ? `<p>Pray today for ${esc(andList(S.prayer_focus.map(x => String(x).toLowerCase())))}.</p>` : prose(S.prayer_focus)),

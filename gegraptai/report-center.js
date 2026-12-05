@@ -88,7 +88,6 @@ function toCSV(d, rows) {
   return [d.fields.map(k => q(src.fields[k] || k)).join(','), ...rows.map(r => d.fields.map(k => q(typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k])).join(','))].join('\n');
 }
 
-/* ---------------- DDBB (report #1) ---------------- */
 function val(v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
   if (Array.isArray(v)) return '<ul class="ddbb-list">' + v.map(x => `<li>${typeof x === 'object' ? pairs(x) : esc(x)}</li>`).join('') + '</ul>';
@@ -117,70 +116,6 @@ function peaceHTML(w, n = 3) {
   const pts = (w.watchpoints || []).slice(0, n);
   return `<div class="muted small">Peace &amp; Safety brief · ${esc(longDate(w.brief_date))}</div>${w.global_overview ? `<div class="ddbb-text">${esc(dec(w.global_overview))}</div>` : ''}${pts.length ? '<ol class="ddbb-list">' + pts.map(p => `<li><strong>${esc(dec(p.title))}</strong>${p.priority ? ` <span class="pill">${esc(p.priority)}</span>` : ''}${n > 3 && p.description ? `<div class="small muted">${esc(dec(p.description))}</div>` : ''}</li>`).join('') + '</ol>' : ''}${w.scripture_anchor ? `<div class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</div>` : ''}`;
 }
-async function ddbbHTML(b, dateISO, live) {
-  const S = (b && b.sections) || {};
-  const watchSec = sec('H', 'Peace &amp; Safety Watch', 'intel', peaceHTML(await latestPeace(dateISO)), '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>');
-  const noWord = live && !b.logos_scripture_ref && !b.rhema_scripture_ref
-    ? '<div class="rc-note">LOGOS and RHEMA come from the published morning briefing. None is published for today yet, so this on-demand run carries the live intelligence sections only.</div>' : '';
-  return noWord + [
-    sec('B', '60-Second Executive Brief', 'intel', val(S.executive_brief)),
-    sec('C', 'Scripture Foundation', 'scripture', val(S.scripture_foundation || S.everyday_everything)),
-    sec('D', 'LOGOS — What Has God Said?', 'scripture', word(b.logos_scripture_ref, b.logos_scripture_text, b.logos_revelation)),
-    sec('E', 'RHEMA — Today’s Emphasis', 'rhema', word(b.rhema_scripture_ref, b.rhema_scripture_text, b.rhema_revelation), '<a class="ddbb-more" href="/neshamah/">RHEMA archive &amp; teaching →</a>'),
-    sec('F', 'DI Executive Brief — Since Your Last Briefing', 'intel', val(S.since_last)),
-    sec('G', 'World Intelligence', 'intel', val(b.world_intel)),
-    watchSec,
-    sec('I', 'Bridge Intelligence — What Does This Mean for Dominion1st?', 'intel', val(b.bridge_intel)),
-    sec('I·2', 'Personal Intelligence', 'intel', val(b.personal_intel)),
-    sec('J', 'DOME Command Status', 'intel', val(S.command_status)),
-    sec('K', 'Teaching Continuity', 'intel', val(S.teaching_continuity), '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ →</a>'),
-    sec('L', 'OrEl™ Content Intelligence', 'intel', val(S.orel)),
-    sec('M', 'Divine Directives', 'directive', val(b.directives)),
-    sec('N', 'Today’s Priorities', 'directive', val(S.priorities)),
-    sec('O', 'Top Projects &amp; Tasks', 'intel', val(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Full records in TETELESTAI™ →</a>'),
-    sec('P', 'Calendar &amp; Commitments', 'intel', val(S.calendar)),
-    sec('Q', 'Communications', 'intel', val(S.communications)),
-    sec('R', 'Watchlist', 'intel', val(S.watchlist)),
-    sec('S', 'Dominion1st Declaration &amp; Confession', 'plain', val(b.confession)),
-    sec('S·2', 'Prayer Focus', 'plain', val(S.prayer_focus)),
-    sec('T', 'Dominion1st Oversight', 'intel', val(S.oversight) + val(b.dominion_status)),
-    sec('U', 'Today’s Bread', 'plain', val(S.todays_bread))
-  ].join('');
-}
-let published = [];
-async function loadPublished() {
-  if (!session) { published = []; return; }
-  const { data, error } = await sb.from('ddbb_briefings').select('*').order('briefing_date', { ascending: false }).limit(200);
-  published = (!error && data) ? data.filter(r => !r.status || !/draft/i.test(r.status)) : [];
-}
-// On-demand run: builds today's briefing from live module records; LOGOS/RHEMA/directives/confession
-// are carried from today's published briefing only (never invented).
-async function runDDBBNow() {
-  const t = todayISO(), pub = published.find(r => r.briefing_date === t) || {};
-  const b = { ...pub, briefing_date: t, sections: { ...(pub.sections || {}) } };
-  const notes = [];
-  if (session) {
-    const [{ data: projects }, { data: tasks }] = await Promise.all([
-      sb.from('projects').select('project_number,title,status,priority,system_rac,dea_rank_in_rac,stream').order('system_rac', { ascending: true }).order('dea_rank_in_rac', { ascending: true }).limit(80),
-      sb.from('tasks').select('task_number,title,status,system_rac,readiness,verification_status,target_date,next_action').order('system_rac', { ascending: true }).limit(400)
-    ]);
-    const openP = (projects || []).filter(p => !OPEN.includes(String(p.status).toLowerCase()));
-    const openT = (tasks || []).filter(x => !OPEN.includes(String(x.status).toLowerCase()) && x.status !== 'reported_complete');
-    const awaiting = (tasks || []).filter(x => x.status === 'reported_complete' && x.verification_status !== 'verified_closed');
-    const overdue = openT.filter(x => x.target_date && x.target_date < t);
-    b.top_tasks = openP.slice(0, 10).map(p => ({ title: p.title, number: p.project_number, status: p.status, rac: p.system_rac, stream: p.stream }));
-    b.sections.priorities = b.sections.priorities || openT.filter(x => x.readiness === 'ready').slice(0, 10).map(x => ({ title: x.title, number: x.task_number, rac: x.system_rac }));
-    b.sections.watchlist = b.sections.watchlist || awaiting.slice(0, 10).map(x => ({ title: x.title, number: x.task_number, status: 'awaiting your verification' }));
-    notes.push(`${openP.length} open projects`, `${openT.length} open tasks`, `${openT.filter(x => Number(x.system_rac) <= 2).length} at RAC 1–2`, `${overdue.length} past target date`, `${awaiting.length} awaiting your verification`);
-  } else notes.push('Sign in to include TETELESTAI™ projects and tasks');
-  const { data: teach } = await sb.from('teachings').select('title,series,published_date').eq('status', 'published').order('published_date', { ascending: false, nullsFirst: false }).limit(3);
-  if (teach && teach.length) b.sections.teaching_continuity = b.sections.teaching_continuity || teach.map(x => ({ title: x.title, stream: x.series, status: x.published_date ? 'published ' + shortDate(x.published_date) : '' }));
-  const w = await latestPeace(t);
-  if (w && w.risk_barometer) notes.push(`Peace & Safety: ${w.risk_barometer.global_risk || 'monitored'}`);
-  if (!b.sections.executive_brief) b.sections.executive_brief = 'Generated from live module records at ' + nowStamp() + ' — ' + notes.join(' · ') + '.';
-  return b;
-}
-
 /* ---------------- Views ---------------- */
 const view = $('#rcView'), menu = $('#rcMenu'), designer = $('#rcDesigner');
 function show(which) {
@@ -194,21 +129,140 @@ function viewerShell(title, sub, body, tools = '') {
   view.querySelector('[data-act=back]').onclick = () => show('menu');
   view.querySelector('[data-act=print]').onclick = () => window.print();
 }
+/* ---------------- DDBB (report #1) — written report ----------------
+   Owner direction 2026-12-04: the briefing reads like a written report with explanations —
+   prose paragraphs that say what each item is, why it matters and what it means for him —
+   not a bullet menu. Colors stay (gold Scripture, purple Rhema, blue Intelligence, green Directive). */
+const RAC_NAME = { 1: 'Extremely High', 2: 'High', 3: 'Serious', 4: 'Medium', 5: 'Low' };
+const READY = { ready: 'Nothing is blocking it, so it can move today.', scheduled: 'It is scheduled and waiting for its start date.', waiting: 'It is waiting on something else before it can move.', waiting_for_user: 'It is waiting on your decision or review.', blocked: 'It is blocked and needs the obstacle removed before work can continue.' };
+const WHY = r => r <= 2 ? 'Because it carries the highest level of risk, it belongs at the top of today’s attention.' : r === 3 ? 'It carries serious risk, so it should not be left waiting long.' : 'Its risk is moderate; it can move once the higher items are settled.';
+const ord = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const sentence = s => { s = String(s || '').trim(); return s && !/[.!?”"]$/.test(s) ? s + '.' : s; };
+const daysPast = d => Math.floor((day(todayISO()) - day(d)) / 864e5);
+const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+function prose(v) { // any stored briefing value → readable paragraphs
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
+  if (Array.isArray(v)) return v.map(x => `<p>${typeof x === 'object' ? itemSentence(x) : esc(sentence(dec(x)))}</p>`).join('');
+  if (typeof v === 'object') return '<p>' + Object.entries(v).map(([k, x]) => `<strong>${esc(k.replace(/_/g, ' '))}:</strong> ${esc(typeof x === 'object' ? JSON.stringify(x) : x)}`).join('. ') + '.</p>';
+  return String(dec(v)).split(/\n{2,}|\n(?=\S)/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(sentence(p))}</p>`).join('');
+}
+function itemSentence(o) {
+  const t = o.title || o.name || '', bits = [o.status && `status ${o.status}`, o.priority && `${String(o.priority).toLowerCase()} priority`, o.rac && `RAC ${o.rac}`, o.stream && `in the ${o.stream} stream`].filter(Boolean);
+  return `<strong>${esc(dec(t))}</strong>${bits.length ? ' — ' + esc(andList(bits)) : ''}.`;
+}
+function part(kind, title, body, extra = '') {
+  if (!body) return '';
+  const tag = { scripture: 'Scripture', rhema: 'Rhema / Prophetic', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
+  return `<section class="wr-part k-${kind || 'plain'}"><div class="wr-parthead">${tag ? `<span class="tag t-${kind}">${tag}</span>` : ''}<h3>${title}</h3></div>${body}${extra}</section>`;
+}
+function wordBlock(label, ref, text, rev) {
+  if (!ref && !text && !rev) return '';
+  return `<p class="wr-label">${label}</p>${(ref || text) ? `<blockquote class="ddbb-verse">${text ? `“${esc(String(text).replace(/^["“]|["”]$/g, ''))}”` : ''}${ref ? `<cite>${esc(ref)}</cite>` : ''}</blockquote>` : ''}${rev ? `<p>${esc(sentence(rev))}</p>` : ''}`;
+}
+function explainItem(x, kind) {
+  const rac = Number(x.system_rac) || null, head = `<strong>${esc(dec(x.title))}</strong>${x.number ? ` <span class="wr-num">${esc(x.number)}</span>` : ''}`;
+  const s = [];
+  if (rac) s.push(`It is rated RAC ${rac} — ${RAC_NAME[rac] || ''} risk${x.dea_rank_in_rac ? `, ranked ${ord(x.dea_rank_in_rac)} at that level` : ''}.`);
+  if (READY[x.readiness]) s.push(READY[x.readiness]);
+  if (x.target_date && x.target_date < todayISO()) s.push(`Its target date passed ${plural(daysPast(x.target_date), 'day')} ago (${shortDate(x.target_date)}), so it needs a decision: finish it, give it a new date, or close it.`);
+  else if (x.target_date) s.push(`It is due ${longDate(x.target_date)}.`);
+  if (x.percent_complete) s.push(`It is ${x.percent_complete}% complete.`);
+  if (x.next_action) s.push(`The recorded next step is: “${esc(String(dec(x.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, ''))}.”`);
+  if (kind !== 'verify' && rac) s.push(WHY(rac));
+  return `<div class="wr-item"><p class="wr-itemhead">${head}</p><p>${s.join(' ')}</p></div>`;
+}
+async function liveContext(dateISO) {
+  const t = todayISO(), ctx = { signedIn: !!session };
+  const [teach, peace] = await Promise.all([
+    sb.from('teachings').select('title,series,published_date').eq('status', 'published').order('published_date', { ascending: false, nullsFirst: false }).limit(2),
+    latestPeace(dateISO || t)
+  ]);
+  ctx.teachings = (teach && teach.data) || []; ctx.peace = peace;
+  if (session) {
+    const [{ data: projects }, { data: tasks }] = await Promise.all([
+      sb.from('projects').select('project_number,title,status,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true }).order('dea_rank_in_rac', { ascending: true }).limit(120),
+      sb.from('tasks').select('task_number,title,status,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true }).limit(500)
+    ]);
+    const open = s => !OPEN.includes(String(s).toLowerCase()) && s !== 'reported_complete';
+    ctx.projects = (projects || []).filter(p => open(p.status)).map(p => ({ ...p, number: p.project_number }));
+    ctx.tasks = (tasks || []).filter(x => open(x.status)).map(x => ({ ...x, number: x.task_number }));
+    ctx.awaiting = (tasks || []).filter(x => x.status === 'reported_complete' && x.verification_status !== 'verified_closed').map(x => ({ ...x, number: x.task_number }));
+    ctx.overdue = ctx.tasks.filter(x => x.target_date && x.target_date < t);
+    ctx.high = [...ctx.projects, ...ctx.tasks].filter(x => Number(x.system_rac) <= 2);
+  }
+  return ctx;
+}
+function inBrief(ctx, b) {
+  const p = [], hour = new Date().getHours(), greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  if (ctx.signedIn) {
+    p.push(`${greet}. As of ${esc(nowStamp())}, DIMS is carrying ${plural(ctx.projects.length, 'open project')} and ${plural(ctx.tasks.length, 'open task')}.`);
+    const top = ctx.projects[0];
+    p.push(ctx.high.length ? `${plural(ctx.high.length, 'item is', 'items are')} rated at the two highest risk levels (RAC 1 or 2). The most pressing is <strong>${esc(dec(top ? top.title : ctx.high[0].title))}</strong>, which is explained below.` : 'Nothing is rated at the two highest risk levels today, so the day can be given to steady progress rather than urgent correction.');
+    if (ctx.overdue.length) p.push(`${plural(ctx.overdue.length, 'task has', 'tasks have')} passed ${ctx.overdue.length === 1 ? 'its' : 'their'} target date and ${ctx.overdue.length === 1 ? 'needs' : 'need'} a decision — finish, re-date, or close.`);
+    if (ctx.awaiting.length) p.push(`${plural(ctx.awaiting.length, 'item has', 'items have')} been reported complete and ${ctx.awaiting.length === 1 ? 'is' : 'are'} waiting for your verification. These are the quickest wins of the day: a review closes them for good.`);
+  } else p.push(`${greet}. You are signed out, so this briefing cannot read your TETELESTAI™ projects and tasks. Sign in to see what requires your attention; the world watch and teaching sections below are still current.`);
+  const w = ctx.peace;
+  if (w && (w.watchpoints || []).length) p.push(`On the world watch, GRĒGOREŌ™ is tracking ${plural(w.watchpoints.length, 'ranked concern')}; the leading one is “${esc(dec(w.watchpoints[0].title))}.”`);
+  if (!(b && (b.logos_scripture_ref || b.rhema_scripture_ref))) p.push('The morning LOGOS and RHEMA have not been published for this date, so this run carries the intelligence sections only.');
+  return p.map(x => `<p>${x}</p>`).join('');
+}
+function attention(ctx) {
+  if (!ctx.signedIn) return '';
+  const items = [...ctx.projects.slice(0, 3), ...ctx.tasks.filter(x => x.readiness === 'ready').slice(0, 2)];
+  if (!items.length) return '<p>No open work is currently ranked for attention.</p>';
+  const rest = ctx.projects.slice(3, 8).map(x => `<strong>${esc(dec(x.title))}</strong>`);
+  return `<p>These are the items TETELESTAI™ ranks highest by risk and readiness. Each one is described with what it is, why it matters, and the next step on record.</p>${items.map(x => explainItem(x)).join('')}${rest.length ? `<p class="wr-also">Also open, in order of priority: ${andList(rest)}.</p>` : ''}`;
+}
+function waiting(ctx) {
+  if (!ctx.signedIn || !ctx.awaiting.length) return '';
+  const a = ctx.awaiting, shown = a.slice(0, 3);
+  return `<p>${plural(a.length, 'item was', 'items were')} reported complete and ${a.length === 1 ? 'is' : 'are'} waiting for you to confirm the work was actually done. Verifying closes ${a.length === 1 ? 'it' : 'them'} permanently and clears ${a.length === 1 ? 'it' : 'them'} from every list.</p>${shown.map(x => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong> <span class="wr-num">${esc(x.number)}</span></p><p>${x.completed_date ? `Reported complete on ${esc(longDate(x.completed_date))}. ` : ''}${x.next_action ? `What to check: “${esc(String(dec(x.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, ''))}.”` : 'Open it in TETELESTAI™ to review the evidence.'}</p></div>`).join('')}${a.length > 3 ? `<p class="wr-also">${plural(a.length - 3, 'more item is', 'more items are')} waiting in the Awaiting Verification report.</p>` : ''}`;
+}
+function worldWatch(w) {
+  if (!w) return '';
+  const pts = (w.watchpoints || []).slice(0, 2);
+  return `<p>${esc(sentence(dec(w.global_overview || '')))}${w.brief_date ? ` (Brief of ${esc(longDate(w.brief_date))}.)` : ''}</p>${pts.map((x, i) => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong>${x.priority ? ` <span class="pill">${esc(x.priority)} priority</span>` : ''}</p>${x.description ? `<p>${esc(sentence(dec(x.description).replace(/\s+/g, ' ').trim()))}</p>` : ''}</div>`).join('')}${(w.watchpoints || []).length > 2 ? `<p class="wr-also">${plural(w.watchpoints.length - 2, 'further concern is', 'further concerns are')} tracked in GRĒGOREŌ™.</p>` : ''}${w.scripture_anchor ? `<p class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</p>` : ''}`;
+}
+async function writtenDDBB(b, mode) {
+  const ctx = await liveContext(mode === 'now' || !b ? todayISO() : b.briefing_date), S = (b && b.sections) || {};
+  const teach = ctx.teachings.length ? `<p>The most recent teaching in the library is <strong>${esc(dec(ctx.teachings[0].title))}</strong>${ctx.teachings[0].series ? `, part of the ${esc(ctx.teachings[0].series)} series` : ''}${ctx.teachings[0].published_date ? `, published ${esc(longDate(ctx.teachings[0].published_date))}` : ''}. Continuing from where that teaching left off keeps the series moving.</p>` : '';
+  const live = mode === 'now' || !b;
+  return [
+    part('intel', 'In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b)),
+    part('scripture', 'The Word for Today — LOGOS', wordBlock('What has God said?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation)),
+    part('rhema', 'Today’s Emphasis — RHEMA', wordBlock('The word for this day', b && b.rhema_scripture_ref, b && b.rhema_scripture_text, b && b.rhema_revelation), '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
+    part('intel', 'What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>'),
+    part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist)),
+    part('intel', 'The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace), '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
+    part('intel', 'What This Means for Dominion1st', prose(b && b.bridge_intel) + prose(b && b.personal_intel)),
+    part('intel', 'Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>'),
+    part('directive', 'Divine Directives', b && b.directives ? (Array.isArray(b.directives) ? b.directives.map((d, i) => `<p><strong>${i + 1}.</strong> ${esc(sentence(dec(d)))}</p>`).join('') : prose(b.directives)) : ''),
+    part('plain', 'Declaration &amp; Confession', b && b.confession ? `<div class="wr-declare">${prose(b.confession)}</div>` : ''),
+    part('plain', 'Prayer Focus', Array.isArray(S.prayer_focus) ? `<p>Pray today for ${esc(andList(S.prayer_focus.map(x => String(x).toLowerCase())))}.</p>` : prose(S.prayer_focus)),
+    part('plain', 'Today’s Bread', prose(S.todays_bread))
+  ].join('');
+}
+let published = [];
+async function loadPublished() {
+  if (!session) { published = []; return; }
+  const { data, error } = await sb.from('ddbb_briefings').select('*').order('briefing_date', { ascending: false }).limit(200);
+  published = (!error && data) ? data.filter(r => !r.status || !/draft/i.test(r.status)) : [];
+}
 async function openDDBB(mode, dateISO) {
-  show('view'); view.innerHTML = '<div class="rc-note">Running the Divine Daily Bread Briefing…</div>';
-  let b, sub;
-  if (mode === 'now') { b = await runDDBBNow(); sub = `On-demand run · ${esc(nowStamp())} · not a published briefing`; }
-  else { b = dateISO ? published.find(r => r.briefing_date === dateISO) : published[0]; sub = b ? `Published briefing · ${esc(longDate(b.briefing_date))}` : ''; }
+  show('view'); view.innerHTML = '<div class="rc-note">Writing the Divine Daily Bread Briefing…</div>';
+  let b = null, sub;
+  if (mode === 'now') { b = published.find(r => r.briefing_date === todayISO()) || null; sub = `Prepared on demand · ${esc(nowStamp())}`; }
+  else { b = dateISO ? published.find(r => r.briefing_date === dateISO) : published[0]; sub = b ? `Published briefing · ${esc(longDate(b.briefing_date))}` : `Prepared on demand · ${esc(nowStamp())}`; if (!b) mode = 'now'; }
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
-  const tools = `${picker}<button type="button" class="rc-btn" data-act="now">▶ Run now</button>`;
-  const head = `<section class="ddbb-head"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="ddbb-title">DDBB</h2><div class="ddbb-date">${esc(longDate(b ? b.briefing_date : todayISO()))}</div><p class="ddbb-mission">What do I need to know? · What requires my attention? · What should I do?</p><div class="ddbb-legend"><span class="tag t-scripture">Scripture</span><span class="tag t-rhema">Rhema / Prophetic</span><span class="tag t-intel">Intelligence</span><span class="tag t-directive">Directive</span></div></section>`;
-  let body;
-  if (!b) body = head + `<div class="ddbb-empty"><strong>No published briefing ${session ? 'is available yet' : 'can be shown while signed out'}.</strong><br>The DDBB is published each morning at 6:00 AM and appears here. Use <b>▶ Run now</b> to build today’s briefing from live module records.</div>` + `<div class="ddbb-doc">${sec('H', 'Peace &amp; Safety Watch', 'intel', peaceHTML(await latestPeace(todayISO())))}</div>`;
-  else body = head + `<div class="ddbb-doc">${await ddbbHTML(b, b.briefing_date, mode === 'now')}</div>`;
-  viewerShell('Divine Daily Bread Briefing (DDBB)', sub || 'Latest published briefing', body, tools);
+  const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
+  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode)}<footer class="wr-foot">${mode === 'now' ? 'Prepared on demand from live DIMS records. LOGOS and RHEMA appear only from the published morning briefing.' : 'Published briefing.'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
+  viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn" data-act="now">▶ Run now</button>`);
+  view.querySelector('.rc-printhead').hidden = true;
   view.querySelector('[data-act=now]').onclick = () => openDDBB('now');
   const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
 }
+
 async function openPeace() {
   show('view'); view.innerHTML = '<div class="rc-note">Running the Peace &amp; Safety summary…</div>';
   const w = await latestPeace(todayISO());

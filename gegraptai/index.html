@@ -81,6 +81,30 @@ body{background:linear-gradient(180deg,#eef3ff,#f7f4ea)}
 @media(max-width:700px){.rc-report{grid-template-columns:auto minmax(0,1fr)}.rc-actions{grid-column:1/-1;justify-content:flex-start}.rc-filter{grid-template-columns:1fr 1fr}.rc-row{grid-template-columns:1fr 1fr}
 .rc-table thead{display:none}.rc-table,.rc-table tbody,.rc-table tr,.rc-table td{display:block;width:100%;box-sizing:border-box}.rc-table tr{border-top:2px solid #d7e2fb;padding:6px 0}.rc-table td{display:grid;grid-template-columns:38% minmax(0,1fr);gap:8px;border:0;overflow-wrap:anywhere}.rc-table td:before{content:attr(data-label);font:800 .66rem/1.4 Inter,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9c7416}}
 @media print{.no-print,.dome-enterprise-brand,header.dome-std-head,.rc-hero,#rcMenu,#rcDesigner,.dome-global-orb,[class*=di2],[id*=di2]{display:none!important}body{background:#fff!important}.rc-wrap{padding:0}.ddbb-sec,.rc-card{break-inside:avoid;box-shadow:none}}
+
+/* Written DDBB report — reads like a document, not a menu */
+.wr-doc{max-width:720px;margin:6px auto 0;background:#fff;border:1px solid #e3d6a8;border-radius:18px;box-shadow:0 10px 30px rgba(12,20,117,.08);overflow:hidden}
+.wr-mast{background:linear-gradient(120deg,#050b3d,#0c1475 60%,#17399a);color:#fff;padding:26px clamp(20px,5vw,40px) 22px;border-bottom:3px solid #d6b75d}
+.wr-title{margin:6px 0 4px;font:700 clamp(1.5rem,5vw,2.1rem)/1.2 Georgia,serif;color:#fff}
+.wr-date{font:600 1rem/1.4 Georgia,serif;color:#eac66b}.wr-mission{margin:12px 0 0;color:#dce8ff;font:italic .98rem/1.5 Georgia,serif}
+.wr-part{padding:26px clamp(20px,5vw,40px) 8px;border-top:1px solid #eef1f8;position:relative}
+.wr-part:before{content:"";position:absolute;left:0;top:26px;bottom:18px;width:4px;background:#9fb6e8}
+.wr-part.k-scripture:before{background:#d6b75d}.wr-part.k-rhema:before{background:#7b3fe4}.wr-part.k-directive:before{background:#1f9a57}.wr-part.k-plain:before{background:#0c1475}
+.wr-parthead{margin-bottom:10px}.wr-parthead .tag{margin-bottom:8px}
+.wr-part h3{margin:0;font:700 1.25rem/1.3 Georgia,serif;color:#0c1475}
+.wr-part p{margin:0 0 14px;font:400 1.04rem/1.75 Georgia,'Times New Roman',serif;color:#1f2a44}
+.wr-label{font:800 .72rem/1.3 Inter,Arial,sans-serif!important;letter-spacing:.1em;text-transform:uppercase;color:#9c7416!important;margin:0 0 6px!important}
+.k-rhema .wr-label{color:#6a35c7!important}
+.wr-item{margin:0 0 18px;padding:0 0 4px}.wr-item p{margin-bottom:6px}
+.wr-itemhead{font:700 1.06rem/1.45 Georgia,serif!important;color:#0c1475!important;margin-bottom:4px!important}
+.wr-num{font:700 .72rem/1 Inter,Arial,sans-serif;color:#65708a;letter-spacing:.04em;margin-left:4px;white-space:nowrap}
+.wr-also{color:#3b4a6b!important;font-style:italic}
+.wr-declare p{font-style:italic;color:#14213d;margin-bottom:6px}
+.wr-part .ddbb-more{margin:0 0 16px}
+.wr-foot{padding:18px clamp(20px,5vw,40px) 24px;border-top:1px solid #eef1f8;color:#65708a;font-size:.82rem;line-height:1.6;background:#fbfaf5}
+.wr-key{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:600px){.wr-part p{font-size:1rem;line-height:1.7}.wr-doc{border-radius:14px}}
+@media print{.wr-doc{box-shadow:none;border:0;max-width:none}.wr-part{break-inside:avoid-page}}
 </style></head><body>
 <header class="head"><div class="module-brand"><img class="module-emblem" src="/dome-cockpit/assets/gegraptai-official-emblem.jpeg" alt="GEGRAPTAI emblem"><div class="module-title"><small>01 · BRIEFINGS &amp; REPORTS</small><h1>GEGRAPTAI™</h1><p>“It is written.” · Matthew 4:4 (KJV)</p></div></div><details class="module-about"><summary>About GEGRAPTAI™</summary><div class="about-content"><p><strong>Greek:</strong> γέγραπται · <i>gegraptai</i> · “It is written”</p><p><strong>Why This Name:</strong> GEGRAPTAI was chosen because Scripture is the written authority against which teaching, intelligence, direction, and confession are tested and grounded. Jesus repeatedly answered temptation and error with the governing declaration, “It is written.”</p><p><strong>Matthew 4:4 (KJV):</strong> “But he answered and said, It is written, Man shall not live by bread alone, but by every word that proceedeth out of the mouth of God.”</p><p><strong>Function:</strong> Provides a focused daily Kingdom briefing for Scripture-grounded intelligence, directives, and confession without exposing unnecessary system machinery.</p></div></details></header>
 <main class="rc-wrap">

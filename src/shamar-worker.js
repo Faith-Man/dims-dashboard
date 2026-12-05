@@ -77,6 +77,53 @@ const DI_MODULES = [
 // Owner-approved canonical terms (decision 2026-12-03, ZK-2026-1203-01). DI² must use these exact meanings.
 const DI_CANON = 'Canonical Dominion1st terms (owner-approved; use exactly): IAM™ has two distinct meanings. DIMS IAM™ = Integrate • Align • Manifest — what the Dominion1st Integrated Management System (DIMS) is designed to do. DOME IAM™ = Identify • Assess • Mitigate — the DOME (Dominion Over My Everything) risk management process: identify what could hinder the work, assess how likely and how serious it is, and mitigate it; it sets the Risk Assessment Code (RAC) carried by every TETELESTAI™ project and task, and it serves DIMS IAM™. When asked about IAM without context, give both and say which is which. ';
 
+// GEGRAPTAI report generator — LOGOS at run time (ChatGPT design ruling, owner build order 2026-12-04).
+// The verse text is RETRIEVED word-for-word from a KJV source, never written by the model.
+// Founder-established selection (a ref passed by the caller) takes precedence; otherwise DI² selects a reference.
+const KJV_SOURCE = 'https://bible-api.com';
+const LOGOS_FALLBACK = ['Proverbs 3:5-6','Joshua 1:8','Isaiah 40:31','Psalms 1:1-3','Colossians 3:23-24','Philippians 4:6-7','Matthew 6:33','Proverbs 16:3','Romans 12:2','James 1:5','Isaiah 26:3','Galatians 6:9','2 Timothy 2:15','Psalms 37:5','Proverbs 24:3-4','Jeremiah 29:11','John 15:5','Habakkuk 2:2-3','Psalms 90:17','1 Corinthians 15:58','Hebrews 11:6','Deuteronomy 8:18','Psalms 115:16','Genesis 1:28','Micah 6:8','Ephesians 3:20','Isaiah 54:2','Proverbs 4:23','Nehemiah 8:10','2 Corinthians 9:8','Psalms 127:1'];
+async function kjvLookup(ref) {
+  const clean = String(ref || '').replace(/\(KJV\)/i, '').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length > 60) return null;
+  const res = await fetch(`${KJV_SOURCE}/${encodeURIComponent(clean)}?translation=kjv`, { headers: { accept: 'application/json' } });
+  if (!res.ok) return null;
+  const j = await res.json();
+  if (!j || !j.text || !Array.isArray(j.verses) || !j.verses.length) return null;
+  return { ref: `${j.reference} (KJV)`, text: j.text.replace(/\s+/g, ' ').trim(), source: 'King James Version via bible-api.com (public domain)' };
+}
+async function handleLogos(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const context = String(body.context || '').slice(0, 1500);
+  let verse = null, selectedBy = 'founder';
+  if (body.ref) verse = await kjvLookup(body.ref);
+  if (!verse && !body.ref) {
+    selectedBy = 'DI²';
+    if (env.AI) {
+      const pick = await diAI(env, [
+        { role: 'system', content: 'You select ONE Bible reference for a Christian ministry leader’s daily briefing. Reply with JSON only: {"ref":"Book Chapter:Verse"} or {"ref":"Book Chapter:Verse-Verse"} (at most 3 verses). Do not quote the verse.' },
+        { role: 'user', content: `Today’s context:\n${context || 'General daily briefing.'}` }
+      ], 80, 12000);
+      const m = (pick.text || '').match(/"ref"\s*:\s*"([^"]{3,40})"/);
+      if (m) verse = await kjvLookup(m[1]);
+    }
+    if (!verse) {
+      const day = Math.floor(Date.now() / 864e5);
+      verse = await kjvLookup(LOGOS_FALLBACK[day % LOGOS_FALLBACK.length]);
+      selectedBy = 'DIMS daily rotation';
+    }
+  }
+  if (!verse) return json({ error: 'KJV text could not be retrieved', ref: body.ref || null }, 502);
+  let revelation = '';
+  if (body.revelation !== false && env.AI) {
+    const r = await diAI(env, [
+      { role: 'system', content: 'Explain a Bible verse for a ministry leader’s daily briefing in 2 to 3 plain sentences: what the verse establishes and how it applies today. Do not quote other verses, do not prophesy, do not claim to speak for God, and do not rewrite the verse. Plain text only.' },
+      { role: 'user', content: `${verse.ref}: "${verse.text}"${context ? `\nToday’s context: ${context}` : ''}` }
+    ], 220, 15000);
+    revelation = (r.text || '').replace(/^["“]|["”]$/g, '').trim();
+  }
+  return json({ ref: verse.ref, text: verse.text, source: verse.source, selected_by: selectedBy, revelation, revelation_by: revelation ? 'DI² explanation of the verse' : null });
+}
+
 function json(data, status = 200) {
   return Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 }
@@ -1076,6 +1123,10 @@ export { diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindReco
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/gegraptai/logos' && request.method === 'POST') {
+      try { return await handleLogos(request, env); }
+      catch (error) { console.error(JSON.stringify({ event: 'gegraptai_logos_failed', error: String(error) })); return json({ error: 'LOGOS could not be retrieved' }, 503); }
+    }
     if (url.pathname === '/api/di/status') return json({service:'Dominion1st Intelligence™',mode:'read-only + governed teaching drafts (save on confirmation)',modules:[...DI_MODULES,...DI_SOURCES].map(([name,role,integration])=>({name,role,integration}))});
     if (url.pathname === '/api/di/acknowledge') {
       try { return await handleAcknowledge(request,env); }

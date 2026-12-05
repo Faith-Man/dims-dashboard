@@ -26,18 +26,35 @@ const SOURCES = {
   peace: { label: 'GRĒGOREŌ™ Peace & Safety Briefs', table: 'peace_safety_briefs', auth: false, order: 'brief_date',
     fields: { brief_date: 'Date', global_overview: 'Overview', generation_status: 'Generation', source_count: 'Sources', scripture_anchor: 'Scripture anchor' } },
   ddbb: { label: 'GEGRAPTAI™ Daily Briefings (DDBB)', table: 'ddbb_briefings', auth: true, order: 'briefing_date',
-    fields: { briefing_date: 'Date', status: 'Status', logos_scripture_ref: 'LOGOS', rhema_scripture_ref: 'RHEMA', world_intel: 'World intel', directives: 'Directives' } }
+    fields: { briefing_date: 'Date', status: 'Status', logos: 'LOGOS (reference + full KJV verse + revelation)', rhema: 'RHEMA (title + full word)', world_intel: 'World intel', bridge_intel: 'Bridge intel', personal_intel: 'Personal intel', directives: 'Directives', confession: 'Declaration & confession' } }
 };
+// Complete-content fields: one choice in the designer, several stored columns underneath.
+const VIRTUAL = {
+  logos: ['logos_scripture_ref', 'logos_scripture_text', 'logos_revelation'],
+  rhema: ['rhema_scripture_ref', 'rhema_scripture_text', 'rhema_revelation']
+};
+const LEGACY_FIELD = { logos_scripture_ref: 'logos', rhema_scripture_ref: 'rhema' };
+const MODES = { narrative: 'Narrative', tabular: 'Tabular', combined: 'Combined' };
+// Older saved designs used table/cards/list layouts; the ruling sets three modes with Narrative as default.
+const modeOf = d => MODES[d.mode] ? d.mode : (d.layout === 'table' && d.source !== 'ddbb' ? 'tabular' : 'narrative'); // briefing/Scripture reports default to Narrative
+function normalize(d) {
+  const x = JSON.parse(JSON.stringify(d));
+  x.fields = [...new Set((x.fields || []).map(f => LEGACY_FIELD[f] || f))];
+  x.filters = (x.filters || []).map(f => ({ ...f, f: VIRTUAL[f.f] ? VIRTUAL[f.f][0] : f.f }));
+  if (VIRTUAL[x.sort]) x.sort = VIRTUAL[x.sort][0];
+  x.mode = modeOf(x);
+  return x;
+}
 const OPS = { eq: 'equals', neq: 'does not equal', like: 'contains', gte: 'is at least', lte: 'is at most', empty: 'is empty', notempty: 'is not empty' };
 
 /* ---------------- Built-in reports (the Reports menu) ---------------- */
 const BUILTIN = [
-  { id: 'ddbb', name: 'Divine Daily Bread Briefing (DDBB)', icon: '🍞', special: 'ddbb', blurb: 'The daily Kingdom briefing — what do I need to know, what requires my attention, what should I do. Published each morning at 6:00 AM; run it on demand any time.' },
-  { id: 'priority', name: 'TETELESTAI™ Priority Report', icon: '⚔️', blurb: 'Open projects ranked by RAC and DEA rank — what matters most right now.', design: { source: 'projects', fields: ['project_number', 'title', 'system_rac', 'dea_rank_in_rac', 'readiness', 'action_owner', 'next_action', 'percent_complete'], filters: [{ f: 'status', op: 'neq', v: 'closed' }, { f: 'status', op: 'neq', v: 'complete' }], sort: 'system_rac', dir: 'asc', limit: 20, layout: 'table' } },
-  { id: 'opentasks', name: 'Open Tasks by RAC', icon: '✅', blurb: 'Every open task, highest risk first.', design: { source: 'tasks', fields: ['task_number', 'title', 'system_rac', 'readiness', 'action_owner', 'next_action', 'target_date'], filters: [], openOnly: true, sort: 'system_rac', dir: 'asc', limit: 50, layout: 'table' } },
-  { id: 'verify', name: 'Awaiting Verification', icon: '🔎', blurb: 'Work reported complete that still needs your verification.', design: { source: 'tasks', fields: ['task_number', 'title', 'completed_date', 'action_owner', 'next_action'], filters: [{ f: 'verification_status', op: 'neq', v: 'verified_closed' }, { f: 'status', op: 'eq', v: 'reported_complete' }], sort: 'completed_date', dir: 'desc', limit: 50, layout: 'table' } },
+  { id: 'ddbb', name: 'Divine Daily Bread Briefing (DDBB)', icon: '🍞', special: 'ddbb', blurb: 'The daily Kingdom briefing, written fresh from the modules each time it runs — LOGOS Scripture, RHEMA, what requires your attention, the world watch. It also runs at 6:00 AM; past briefings are kept in the archive.' },
+  { id: 'priority', name: 'TETELESTAI™ Priority Report', icon: '⚔️', blurb: 'Open projects ranked by RAC and DEA rank — what matters most right now.', design: { source: 'projects', fields: ['project_number', 'title', 'system_rac', 'dea_rank_in_rac', 'readiness', 'action_owner', 'next_action', 'percent_complete'], filters: [{ f: 'status', op: 'neq', v: 'closed' }, { f: 'status', op: 'neq', v: 'complete' }], sort: 'system_rac', dir: 'asc', limit: 20, mode: 'narrative' } },
+  { id: 'opentasks', name: 'Open Tasks by RAC', icon: '✅', blurb: 'Every open task, highest risk first.', design: { source: 'tasks', fields: ['task_number', 'title', 'system_rac', 'readiness', 'action_owner', 'next_action', 'target_date'], filters: [], openOnly: true, sort: 'system_rac', dir: 'asc', limit: 50, mode: 'combined' } },
+  { id: 'verify', name: 'Awaiting Verification', icon: '🔎', blurb: 'Work reported complete that still needs your verification.', design: { source: 'tasks', fields: ['task_number', 'title', 'completed_date', 'action_owner', 'next_action'], filters: [{ f: 'verification_status', op: 'neq', v: 'verified_closed' }, { f: 'status', op: 'eq', v: 'reported_complete' }], sort: 'completed_date', dir: 'desc', limit: 50, mode: 'narrative' } },
   { id: 'peace', name: 'Peace & Safety Daily Summary', icon: '🛡️', special: 'peace', blurb: 'The latest GRĒGOREŌ™ watch brief: overview, ranked watchpoints, and the Scripture anchor.' },
-  { id: 'catalog', name: 'Teaching Library Catalog', icon: '📚', blurb: 'Published teachings in YARATHĒKĒ™, newest first.', design: { source: 'teachings', fields: ['title', 'series', 'content_type', 'scripture', 'published_date'], filters: [{ f: 'status', op: 'eq', v: 'published' }], sort: 'published_date', dir: 'desc', limit: 100, layout: 'table' } }
+  { id: 'catalog', name: 'Teaching Library Catalog', icon: '📚', blurb: 'Published teachings in YARATHĒKĒ™, newest first.', design: { source: 'teachings', fields: ['title', 'series', 'content_type', 'scripture', 'published_date'], filters: [{ f: 'status', op: 'eq', v: 'published' }], sort: 'published_date', dir: 'desc', limit: 100, mode: 'tabular' } }
 ];
 const STORE = 'gegraptai.customReports.v1';
 const loadCustom = () => { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } };
@@ -47,11 +64,12 @@ let session = null;
 async function getSession() { try { const { data } = await sb.auth.getSession(); session = data && data.session; } catch { session = null; } return session; }
 
 /* ---------------- Query engine ---------------- */
-async function runDesign(d) {
+async function runDesign(d0) {
+  const d = normalize(d0);
   const src = SOURCES[d.source];
   if (!src) throw new Error('Unknown data source');
   if (src.auth && !session) return { needsSignIn: true, rows: [] };
-  const cols = [...new Set([...(d.fields || []), ...(d.openOnly ? ['status'] : [])])];
+  const cols = [...new Set([...(d.fields || []).flatMap(f => VIRTUAL[f] || [f]), ...(d.openOnly ? ['status'] : []), ...(d.source === 'ddbb' ? ['briefing_date'] : [])])];
   let q = sb.from(src.table).select(cols.join(','));
   for (const f of d.filters || []) {
     if (!f.f || !f.op) continue;
@@ -67,7 +85,8 @@ async function runDesign(d) {
   if (error) throw new Error(error.message);
   let rows = data || [];
   if (d.openOnly) rows = rows.filter(r => !OPEN.includes(String(r.status || '').toLowerCase()));
-  return { rows };
+  if (d.fields.includes('logos') || d.fields.includes('rhema')) await Promise.all(rows.map(resolveScripture));
+  return { rows, d };
 }
 
 function cell(v) {
@@ -75,6 +94,65 @@ function cell(v) {
   if (typeof v === 'object') return esc(Array.isArray(v) ? v.join(', ') : JSON.stringify(v));
   if (/^\d{4}-\d{2}-\d{2}/.test(String(v))) return esc(shortDate(String(v).slice(0, 10)));
   return esc(dec(v));
+}
+function scriptureCell(r, k) {
+  const [refK, textK, revK] = VIRTUAL[k], ref = r[refK], text = r[textK], rev = r[revK];
+  if (!ref && !text && !rev) return '<span class="rc-dim">—</span>';
+  const missing = ref && !text ? '<div class="rc-missing">⚠ verse text missing</div>' : '';
+  return `${ref ? `<strong>${esc(ref)}</strong>` : ''}${text ? `<div class="rc-verse">“${esc(String(text).replace(/^["“]|["”]$/g, ''))}”</div>` : ''}${missing}${rev ? `<div class="rc-rev">${esc(dec(rev)).replace(/\n+/g, '<br>')}</div>` : ''}`;
+}
+function fieldCell(r, k) { return VIRTUAL[k] ? scriptureCell(r, k) : cell(r[k]); }
+function tableHTML(d, rows) {
+  const src = SOURCES[d.source], f = d.fields;
+  return `<div class="rc-tablewrap"><table class="rc-table"><thead><tr>${f.map(k => `<th>${esc(src.fields[k] || k)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${f.map(k => `<td data-label="${esc(src.fields[k] || k)}">${fieldCell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+// Narrative: each record written out in sentences (what it is, why it matters, what to do).
+function describeRecord(d, r) {
+  const src = SOURCES[d.source], f = d.fields, head = f[0], s = [];
+  const has = k => f.includes(k) && r[k] != null && r[k] !== '';
+  const num = r.project_number || r.task_number;
+  if (has('status')) s.push(`Its status is ${esc(String(r.status).replace(/_/g, ' '))}.`);
+  if (has('system_rac')) s.push(`It is rated RAC ${r.system_rac} — ${RAC_NAME[r.system_rac] || ''} risk${has('dea_rank_in_rac') ? `, ranked ${ord(r.dea_rank_in_rac)} at that level` : ''}.`);
+  if (has('readiness') && READY[r.readiness]) s.push(READY[r.readiness]);
+  if (has('target_date')) s.push(r.target_date < todayISO() && !OPEN.includes(String(r.status || '').toLowerCase()) ? `Its target date passed ${plural(daysPast(r.target_date), 'day')} ago (${esc(shortDate(r.target_date))}), so it needs a decision: finish it, re-date it, or close it.` : `It is due ${esc(longDate(r.target_date))}.`);
+  if (has('completed_date')) s.push(`It was reported complete on ${esc(longDate(r.completed_date))}.`);
+  if (has('percent_complete')) s.push(`It is ${r.percent_complete}% complete.`);
+  if (has('action_owner')) s.push(`It is assigned to ${esc(String(r.action_owner).replace(/_/g, ' '))}.`);
+  if (has('next_action')) s.push(`The recorded next step is: “${esc(String(dec(r.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, ''))}.”`);
+  const done = new Set([head, 'project_number', 'task_number', 'title', 'status', 'system_rac', 'dea_rank_in_rac', 'readiness', 'target_date', 'completed_date', 'percent_complete', 'action_owner', 'next_action']);
+  for (const k of f) if (!done.has(k) && !VIRTUAL[k] && r[k] != null && r[k] !== '') s.push(`<strong>${esc(src.fields[k] || k)}:</strong> ${cell(r[k])}.`);
+  if (has('system_rac') && !has('completed_date')) s.push(WHY(Number(r.system_rac)));
+  const title = r.title && head !== 'title' ? `${cell(r[head])} — ${esc(dec(r.title))}` : cell(r[head]);
+  return `<div class="wr-item"><p class="wr-itemhead">${title}${num && head !== 'project_number' && head !== 'task_number' ? ` <span class="wr-num">${esc(num)}</span>` : ''}</p>${s.length ? `<p>${s.join(' ')}</p>` : ''}</div>`;
+}
+function briefingRecord(r) { // a stored briefing written out in full (used by Narrative reports on the DDBB source)
+  const dirs = r.directives ? `<p class="wr-label">Divine Directives</p>${prose(r.directives)}` : '';
+  return `<section class="wr-part k-plain"><div class="wr-parthead"><h3>${esc(longDate(r.briefing_date))}</h3></div>
+    ${r.logos_scripture_ref || r.logos_scripture_text ? `<div class="wr-sub k-scripture">${wordBlock('LOGOS — What has God said?', r.logos_scripture_ref, r.logos_scripture_text, r.logos_revelation)}${r.logos_scripture_ref && !r.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : ''}</div>` : ''}
+    ${r.rhema_scripture_ref || r.rhema_revelation || r.rhema_scripture_text ? `<div class="wr-sub k-rhema">${wordBlock('RHEMA — Today’s emphasis', r.rhema_scripture_ref, r.rhema_scripture_text, r.rhema_revelation)}</div>` : ''}
+    ${r.world_intel ? `<p class="wr-label">World intelligence</p>${prose(r.world_intel)}` : ''}${r.bridge_intel ? `<p class="wr-label">What this means for Dominion1st</p>${prose(r.bridge_intel)}` : ''}${r.personal_intel ? `<p class="wr-label">Personal intelligence</p>${prose(r.personal_intel)}` : ''}
+    ${dirs}${r.confession ? `<p class="wr-label">Declaration &amp; confession</p><div class="wr-declare">${prose(r.confession)}</div>` : ''}</section>`;
+}
+function statsHTML(d, rows) {
+  const key = rows.some(r => r.system_rac != null) ? 'system_rac' : rows.some(r => r.status) ? 'status' : null;
+  if (!key) return '';
+  const counts = {}; rows.forEach(r => { const v = r[key] == null ? 'unrated' : String(r[key]).replace(/_/g, ' '); counts[v] = (counts[v] || 0) + 1; });
+  const entries = Object.entries(counts).sort((a, b) => key === 'system_rac' ? a[0] - b[0] : b[1] - a[1]), max = Math.max(...entries.map(e => e[1]));
+  const label = v => key === 'system_rac' && RAC_NAME[v] ? `RAC ${v} · ${RAC_NAME[v]}` : v;
+  return `<div class="rc-stats"><p class="wr-label">${key === 'system_rac' ? 'By risk level (RAC)' : 'By status'}</p>${entries.map(([v, n]) => `<div class="rc-bar"><span>${esc(label(v))}</span><i style="width:${Math.max(6, Math.round(n / max * 100))}%" class="rac-${esc(v)}"></i><b>${n}</b></div>`).join('')}</div>`;
+}
+function introHTML(d, rows) {
+  const src = SOURCES[d.source], sortLabel = d.sort ? (src.fields[d.sort] || Object.keys(VIRTUAL).find(k => VIRTUAL[k][0] === d.sort) || d.sort) : null;
+  const hi = rows.filter(r => Number(r.system_rac) <= 2).length;
+  return `<p>This report covers ${plural(rows.length, 'record')} from ${esc(src.label)}${sortLabel ? `, ordered by ${esc(String(sortLabel).toLowerCase())}` : ''}.${hi ? ` ${plural(hi, 'of them is', 'of them are')} rated at the two highest risk levels (RAC 1 or 2) and should be read first.` : ''}</p>`;
+}
+function renderReport(d, rows) {
+  if (!rows.length) return '<div class="rc-note">No records match this report.</div>';
+  const mode = modeOf(d);
+  if (mode === 'tabular') return tableHTML(d, rows);
+  const narrative = d.source === 'ddbb' ? rows.map(briefingRecord).join('') : `<section class="wr-part k-intel">${introHTML(d, rows)}${rows.map(r => describeRecord(d, r)).join('')}</section>`;
+  if (mode === 'combined') return `<article class="wr-doc rc-doc"><section class="wr-part k-intel">${introHTML(d, rows)}${statsHTML(d, rows)}</section></article>${tableHTML(d, rows)}`;
+  return `<article class="wr-doc rc-doc">${narrative}</article>`;
 }
 function renderRows(d, rows) {
   const src = SOURCES[d.source], f = d.fields;
@@ -85,7 +163,22 @@ function renderRows(d, rows) {
 }
 function toCSV(d, rows) {
   const src = SOURCES[d.source], q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  return [d.fields.map(k => q(src.fields[k] || k)).join(','), ...rows.map(r => d.fields.map(k => q(typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k])).join(','))].join('\n');
+  const val = (r, k) => VIRTUAL[k] ? VIRTUAL[k].map(c => r[c]).filter(Boolean).join(' — ') : (typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k]);
+  return [d.fields.map(k => q(src.fields[k] || k)).join(','), ...rows.map(r => d.fields.map(k => q(val(r, k))).join(','))].join('\n');
+}
+/* ---------------- Content resolution (a reference is not the content) ---------------- */
+async function logosService(body) {
+  try {
+    const res = await fetch('/api/gegraptai/logos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) return null; const j = await res.json(); return j && j.text ? j : null;
+  } catch { return null; }
+}
+async function resolveScripture(r) {
+  for (const k of ['logos', 'rhema']) {
+    const [refK, textK] = VIRTUAL[k];
+    if (r[refK] && !r[textK]) { const v = await logosService({ ref: r[refK], revelation: false }); if (v) { r[textK] = v.text; r['_' + k + '_retrieved'] = true; } }
+  }
+  return r;
 }
 
 function val(v) {
@@ -204,7 +297,7 @@ function inBrief(ctx, b) {
   } else p.push(`${greet}. You are signed out, so this briefing cannot read your TETELESTAI™ projects and tasks. Sign in to see what requires your attention; the world watch and teaching sections below are still current.`);
   const w = ctx.peace;
   if (w && (w.watchpoints || []).length) p.push(`On the world watch, GRĒGOREŌ™ is tracking ${plural(w.watchpoints.length, 'ranked concern')}; the leading one is “${esc(dec(w.watchpoints[0].title))}.”`);
-  if (!(b && (b.logos_scripture_ref || b.rhema_scripture_ref))) p.push('The morning LOGOS and RHEMA have not been published for this date, so this run carries the intelligence sections only.');
+  if (b && b.logos_scripture_ref) p.push(`Today’s LOGOS is <strong>${esc(b.logos_scripture_ref)}</strong>, written out in full below${b.rhema_revelation || b.rhema_scripture_text ? ', followed by the RHEMA word' : ''}.`);
   return p.map(x => `<p>${x}</p>`).join('');
 }
 function attention(ctx) {
@@ -224,14 +317,19 @@ function worldWatch(w) {
   const pts = (w.watchpoints || []).slice(0, 2);
   return `<p>${esc(sentence(dec(w.global_overview || '')))}${w.brief_date ? ` (Brief of ${esc(longDate(w.brief_date))}.)` : ''}</p>${pts.map((x, i) => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong>${x.priority ? ` <span class="pill">${esc(x.priority)} priority</span>` : ''}</p>${x.description ? `<p>${esc(sentence(dec(x.description).replace(/\s+/g, ' ').trim()))}</p>` : ''}</div>`).join('')}${(w.watchpoints || []).length > 2 ? `<p class="wr-also">${plural(w.watchpoints.length - 2, 'further concern is', 'further concerns are')} tracked in GRĒGOREŌ™.</p>` : ''}${w.scripture_anchor ? `<p class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</p>` : ''}`;
 }
-async function writtenDDBB(b, mode) {
-  const ctx = await liveContext(mode === 'now' || !b ? todayISO() : b.briefing_date), S = (b && b.sections) || {};
+async function writtenDDBB(b, mode, ctx0) {
+  const ctx = ctx0 || await liveContext(mode === 'now' || !b ? todayISO() : b.briefing_date), S = (b && b.sections) || {};
+  const L = (b && b._logos) || {};
+  const logosNote = L.selected_by ? `<p class="wr-source">Verse ${L.selected_by === 'founder' ? 'from the Founder’s established selection' : `selected by ${esc(L.selected_by)}`} · text retrieved word-for-word from the ${esc(L.source || 'King James Version')}${L.revelation_by ? ` · revelation: ${esc(L.revelation_by)}` : ''}.</p>` : '';
+  const rhemaBody = b && (b.rhema_scripture_ref || b.rhema_scripture_text || b.rhema_revelation)
+    ? wordBlock('The word for this day', b.rhema_scripture_ref, b.rhema_scripture_text, b.rhema_revelation)
+    : (mode === 'now' ? '<p>No RHEMA word has been supplied or approved for today. A RHEMA reflection composed on demand awaits the Founder’s ruling, so none is shown rather than one being invented.</p>' : '');
   const teach = ctx.teachings.length ? `<p>The most recent teaching in the library is <strong>${esc(dec(ctx.teachings[0].title))}</strong>${ctx.teachings[0].series ? `, part of the ${esc(ctx.teachings[0].series)} series` : ''}${ctx.teachings[0].published_date ? `, published ${esc(longDate(ctx.teachings[0].published_date))}` : ''}. Continuing from where that teaching left off keeps the series moving.</p>` : '';
   const live = mode === 'now' || !b;
   return [
     part('intel', 'In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b)),
-    part('scripture', 'The Word for Today — LOGOS', wordBlock('What has God said?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation)),
-    part('rhema', 'Today’s Emphasis — RHEMA', wordBlock('The word for this day', b && b.rhema_scripture_ref, b && b.rhema_scripture_text, b && b.rhema_revelation), '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
+    part('scripture', 'The Word for Today — LOGOS', wordBlock('What has God said?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
+    part('rhema', 'Today’s Emphasis — RHEMA', rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
     part('intel', 'What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>'),
     part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist)),
     part('intel', 'The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace), '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
@@ -251,13 +349,30 @@ async function loadPublished() {
 }
 async function openDDBB(mode, dateISO) {
   show('view'); view.innerHTML = '<div class="rc-note">Writing the Divine Daily Bread Briefing…</div>';
-  let b = null, sub;
-  if (mode === 'now') { b = published.find(r => r.briefing_date === todayISO()) || null; sub = `Prepared on demand · ${esc(nowStamp())}`; }
-  else { b = dateISO ? published.find(r => r.briefing_date === dateISO) : published[0]; sub = b ? `Published briefing · ${esc(longDate(b.briefing_date))}` : `Prepared on demand · ${esc(nowStamp())}`; if (!b) mode = 'now'; }
+  let b = null, sub, ctx = null;
+  if (mode !== 'now') { b = dateISO ? published.find(r => r.briefing_date === dateISO) : published[0]; if (!b) mode = 'now'; }
+  if (mode === 'now') {
+    // Report Generator: gathers from the modules at run time. A published briefing is NOT required.
+    // Founder-established content for today (if any) takes precedence; LOGOS is otherwise selected and the KJV text retrieved.
+    const t = todayISO(), founder = published.find(r => r.briefing_date === t);
+    b = { ...(founder || {}), briefing_date: t, sections: { ...((founder && founder.sections) || {}) } };
+    ctx = await liveContext(t);
+    if (b.logos_scripture_ref && b.logos_scripture_text) b._logos = { selected_by: 'founder', source: 'King James Version' };
+    else {
+      const context = [ctx.projects && ctx.projects.slice(0, 3).map(p => p.title).join('; '), ctx.peace && ctx.peace.watchpoints && ctx.peace.watchpoints[0] && dec(ctx.peace.watchpoints[0].title)].filter(Boolean).join(' | ');
+      view.innerHTML = '<div class="rc-note">Retrieving today’s LOGOS from the King James Version…</div>';
+      const v = await logosService(b.logos_scripture_ref ? { ref: b.logos_scripture_ref, revelation: !b.logos_revelation } : { context });
+      if (v) { b.logos_scripture_ref = v.ref; b.logos_scripture_text = v.text; if (!b.logos_revelation) b.logos_revelation = v.revelation; b._logos = { selected_by: b.logos_scripture_ref && founder && founder.logos_scripture_ref ? 'founder' : v.selected_by, source: v.source, revelation_by: !founder || !founder.logos_revelation ? v.revelation_by : null }; }
+    }
+    sub = `Generated ${esc(nowStamp())} from live module records${founder ? ' and today’s Founder-established content' : ''}`;
+  } else {
+    await resolveScripture(b);
+    sub = `Published archive · ${esc(longDate(b.briefing_date))}`;
+  }
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
   const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
-  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode)}<footer class="wr-foot">${mode === 'now' ? 'Prepared on demand from live DIMS records. LOGOS and RHEMA appear only from the published morning briefing.' : 'Published briefing.'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
-  viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn" data-act="now">▶ Run now</button>`);
+  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system; revelations marked DI² are explanations, not prophecy.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
+  viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`);
   view.querySelector('.rc-printhead').hidden = true;
   view.querySelector('[data-act=now]').onclick = () => openDDBB('now');
   const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
@@ -273,9 +388,9 @@ async function openDesign(d, name) {
   show('view'); view.innerHTML = '<div class="rc-note">Running report…</div>';
   const src = SOURCES[d.source];
   try {
-    const { rows, needsSignIn } = await runDesign(d);
+    const out = await runDesign(d), { rows, needsSignIn } = out; d = out.d || normalize(d);
     if (needsSignIn) { viewerShell(name, esc(src.label), `<div class="rc-note">This report reads ${esc(src.label)}, which requires signing in. <button type="button" class="rc-btn" data-act="signin">Sign in</button></div>`); view.querySelector('[data-act=signin]').onclick = signIn; return; }
-    viewerShell(name, `${esc(src.label)} · ${rows.length} record${rows.length === 1 ? '' : 's'} · run ${esc(nowStamp())}`, renderRows(d, rows), '<button type="button" class="rc-btn ghost" data-act="csv">⬇ CSV</button>');
+    viewerShell(name, `${esc(src.label)} · ${rows.length} record${rows.length === 1 ? '' : 's'} · ${esc(MODES[modeOf(d)])} · run ${esc(nowStamp())}`, renderReport(d, rows), '<button type="button" class="rc-btn ghost" data-act="csv">⬇ CSV</button>');
     view.querySelector('[data-act=csv]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCSV(d, rows)], { type: 'text/csv' })); a.download = name.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '_') + '.csv'; a.click(); };
   } catch (e) { viewerShell(name, esc(src.label), `<div class="rc-note">The report could not run: ${esc(e.message)}</div>`); }
 }
@@ -285,7 +400,7 @@ function card(r, custom) {
   const src = r.design ? SOURCES[r.design.source] : null;
   const lock = src && src.auth && !session ? '<span class="rc-lock">Sign-in required</span>' : '';
   const actions = r.special === 'ddbb'
-    ? `<button type="button" class="rc-btn" data-run="${r.id}" data-mode="published">Open latest</button><button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">▶ Run now</button>`
+    ? `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">▶ Generate now</button><button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="published">Published archive</button>`
     : `<button type="button" class="rc-btn" data-run="${r.id}">▶ Run</button>${r.design ? `<button type="button" class="rc-btn ghost" data-edit="${r.id}">${custom ? 'Edit' : 'Copy to designer'}</button>` : ''}${custom ? `<button type="button" class="rc-btn ghost danger" data-del="${r.id}">Delete</button>` : ''}`;
   return `<article class="rc-report${r.special === 'ddbb' ? ' featured' : ''}"><div class="rc-icon" aria-hidden="true">${r.icon || '📄'}</div><div class="rc-meta"><h3>${esc(r.name)}</h3><p>${esc(r.blurb || (src ? src.label : ''))}</p><div class="rc-tags">${src ? `<span class="rc-src">${esc(src.label)}</span>` : ''}${lock}</div></div><div class="rc-actions">${actions}</div></article>`;
 }
@@ -308,7 +423,7 @@ function renderMenu() {
 let editing = null;
 function openDesigner(r, asCopy) {
   editing = r && !asCopy ? r.id : null;
-  const d = r && r.design ? JSON.parse(JSON.stringify(r.design)) : { source: 'projects', fields: ['project_number', 'title', 'system_rac', 'action_owner'], filters: [], sort: 'system_rac', dir: 'asc', limit: 25, layout: 'table' };
+  const d = r && r.design ? normalize(r.design) : { source: 'projects', fields: ['project_number', 'title', 'system_rac', 'action_owner'], filters: [], sort: 'system_rac', dir: 'asc', limit: 25, mode: 'narrative' };
   const name = r ? (asCopy ? r.name + ' (copy)' : r.name) : '';
   designer.innerHTML = `<div class="rc-designer">
     <div class="rc-step"><span>1</span><label>Report name<input class="rc-input" id="dzName" value="${esc(name)}" placeholder="e.g. RAC 1–2 projects for this week"></label></div>
@@ -316,7 +431,7 @@ function openDesigner(r, asCopy) {
     <div class="rc-step"><span>3</span><div class="rc-grow"><div class="rc-lbl">Fields to show <small>(first field is the headline)</small></div><div id="dzFields" class="rc-fieldgrid"></div></div></div>
     <div class="rc-step"><span>4</span><div class="rc-grow"><div class="rc-lbl">Filters</div><div id="dzFilters"></div><button type="button" class="rc-btn ghost" id="dzAddFilter">＋ Add filter</button><label class="rc-check"><input type="checkbox" id="dzOpen"${d.openOnly ? ' checked' : ''}> Open items only (hide completed / closed)</label></div></div>
     <div class="rc-step"><span>5</span><div class="rc-grow rc-row"><label>Sort by<select class="rc-input" id="dzSort"></select></label><label>Order<select class="rc-input" id="dzDir"><option value="asc"${d.dir !== 'desc' ? ' selected' : ''}>Ascending</option><option value="desc"${d.dir === 'desc' ? ' selected' : ''}>Descending</option></select></label><label>Limit<input class="rc-input" id="dzLimit" type="number" min="1" max="500" value="${Number(d.limit) || 25}"></label></div></div>
-    <div class="rc-step"><span>6</span><div class="rc-grow"><div class="rc-lbl">Layout</div><div class="rc-layouts">${[['table', '▦ Table'], ['cards', '▤ Cards'], ['list', '☰ List']].map(([k, l]) => `<label class="rc-layout"><input type="radio" name="dzLayout" value="${k}"${(d.layout || 'table') === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div></div>
+    <div class="rc-step"><span>6</span><div class="rc-grow"><div class="rc-lbl">Presentation <small>(Narrative is a written report; Tabular is rows and columns; Combined is a written summary with a chart and table)</small></div><div class="rc-layouts">${Object.entries(MODES).map(([k, l]) => `<label class="rc-layout"><input type="radio" name="dzMode" value="${k}"${modeOf(d) === k ? ' checked' : ''}><span>${k === 'narrative' ? '✍ ' : k === 'tabular' ? '▦ ' : '◧ '}${l}</span></label>`).join('')}</div></div></div>
     <div class="rc-designbar"><span id="dzErr" class="rc-err" role="alert"></span><button type="button" class="rc-btn ghost" id="dzCancel">Cancel</button><button type="button" class="rc-btn" id="dzRun">▶ Run</button><button type="button" class="rc-btn gold" id="dzSave">💾 Save report</button></div>
     <p class="rc-fine">Saved reports are kept in this browser for now. Saving them to DIMS for every device needs database approval.</p></div>`;
   const srcSel = $('#dzSource', designer);
@@ -343,7 +458,7 @@ function openDesigner(r, asCopy) {
     openOnly: $('#dzOpen', designer).checked,
     sort: $('#dzSort', designer).value, dir: $('#dzDir', designer).value,
     limit: Number($('#dzLimit', designer).value) || 25,
-    layout: (designer.querySelector('input[name=dzLayout]:checked') || {}).value || 'table'
+    mode: (designer.querySelector('input[name=dzMode]:checked') || {}).value || 'narrative'
   });
   const err = $('#dzErr', designer);
   designer.addEventListener('input', () => { err.textContent = ''; });
@@ -352,7 +467,7 @@ function openDesigner(r, asCopy) {
   $('#dzSave', designer).onclick = () => {
     const x = check(true); if (!x) return;
     const list = loadCustom(), nm = $('#dzName', designer).value.trim(), src = SOURCES[x.source];
-    const rec = { id: editing || 'c' + Date.now(), name: nm, icon: '🧩', blurb: `${src.label} · ${x.fields.length} fields · ${x.layout}`, design: x };
+    const rec = { id: editing || 'c' + Date.now(), name: nm, icon: '🧩', blurb: `${src.label} · ${x.fields.length} fields · ${MODES[x.mode]}`, design: x };
     const i = list.findIndex(z => z.id === rec.id); if (i >= 0) list[i] = rec; else list.push(rec);
     if (!saveCustom(list)) { err.textContent = 'This browser would not save the report.'; return; }
     renderMenu(); show('menu');

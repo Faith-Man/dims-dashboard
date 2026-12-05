@@ -356,7 +356,7 @@ async function statusRows(ctx, b, run) { // DOME System Status: live checks firs
   if (ctx._status) return ctx._status;
   const rows = [];
   rows.push(['KJV Scripture service', run.kjv ? 'Verified this run' : 'Unavailable this run', run.kjv ? 'ok' : 'bad']);
-  rows.push(['DI² composition', run.di === true ? (b && b._composeReason ? `Partly available this run — ${b._composeReason}` : 'Available this run') : run.di === false ? `Unavailable this run — record-based fallbacks used${b && b._composeReason ? `. Reason: ${b._composeReason}` : ''}` : 'Not needed this run', run.di === false || (b && b._composeReason) ? 'bad' : 'ok']);
+  rows.push(['DI² composition', run.di === true ? (b && b._composeReason ? `Partly available this run — ${b._composeReason}` : 'Available this run') + (b && b._composeInfo ? ` · ${b._composeInfo}` : '') : run.di === false ? `Unavailable this run — record-based fallbacks used${b && b._composeReason ? `. Reason: ${b._composeReason}` : ''}${b && b._composeInfo ? ` · ${b._composeInfo}` : ''}` : 'Not needed this run', run.di === false || (b && b._composeReason) ? 'bad' : 'ok']);
   rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(riskTotals(ctx).projects, 'open project')}, ${plural(riskTotals(ctx).tasks, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
   rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
   if (ctx.signedIn) {
@@ -460,9 +460,11 @@ async function composeLive(b, ctx) {
   if (ctx.teachings && ctx.teachings[0]) lines.push(`Latest teaching: ${dec(ctx.teachings[0].title)}`);
   if (b._rhemaDraft && b._rhemaDraft.title) lines.push(`RHEMA draft title: ${b._rhemaDraft.title}`);
   const w = ctx.peace, world = [b.world_intel, w && dec(w.global_overview), w && (w.watchpoints || []).slice(0, 3).map(x => dec(x.title)).join('; ')].filter(Boolean).join('\n');
+  const t0 = performance.now();
   try {
     const res = await fetch('/api/gegraptai/compose', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: lines.join('\n'), world }) });
     const j = await res.json().catch(() => null);
+    b._composeInfo = `${j && j.model ? `answered by ${String(j.model).split(' + ').map(m => m.split('/').pop()).filter((m, i, a) => a.indexOf(m) === i).join(' + ')} · ` : ''}${(Math.round((performance.now() - t0) / 100) / 10).toLocaleString('en-US')} s`;
     if (res.ok && j && (j.directives || j.confession || j.bridge)) { if (j.partial) b._composeReason = j.partial; return j; }
     b._composeReason = (j && (j.reason || j.error)) || `HTTP ${res.status}`;
     return null;

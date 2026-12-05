@@ -356,7 +356,7 @@ async function statusRows(ctx, b, run) { // DOME System Status: live checks firs
   if (ctx._status) return ctx._status;
   const rows = [];
   rows.push(['KJV Scripture service', run.kjv ? 'Verified this run' : 'Unavailable this run', run.kjv ? 'ok' : 'bad']);
-  rows.push(['DI² composition', run.di === true ? 'Available this run' : run.di === false ? 'Unavailable this run — record-based fallbacks used' : 'Not needed this run', run.di === false ? 'bad' : 'ok']);
+  rows.push(['DI² composition', run.di === true ? (b && b._composeReason ? `Partly available this run — ${b._composeReason}` : 'Available this run') : run.di === false ? `Unavailable this run — record-based fallbacks used${b && b._composeReason ? `. Reason: ${b._composeReason}` : ''}` : 'Not needed this run', run.di === false || (b && b._composeReason) ? 'bad' : 'ok']);
   rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(riskTotals(ctx).projects, 'open project')}, ${plural(riskTotals(ctx).tasks, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
   rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
   if (ctx.signedIn) {
@@ -395,7 +395,7 @@ function criticalAlerts(ctx, b, rows) {
   if (b && !b.logos_scripture_text) add({ id: 'DDBB-LOGOS', severity: 'Critical', title: 'Today’s LOGOS not retrieved', why: 'The King James Version text could not be retrieved for this run.', consequence: 'The briefing’s Scripture foundation for the day is missing.', action: 'Start a new run; if it persists, check the KJV service.', owner: 'Claude (Technical Lead)', link: '#sec-01' });
   const st = Object.fromEntries((rows || []).map(r => [r[0], r]));
   if (ALERT_POLICY.kjvDown && st['KJV Scripture service'] && st['KJV Scripture service'][2] === 'bad') add({ id: 'SYS-KJV', severity: 'Critical', title: 'KJV Scripture service unavailable', why: 'Verse text could not be retrieved.', consequence: 'Scripture in the briefing may be missing.', action: 'Check the KJV lookup on the test site worker.', owner: 'Claude (Technical Lead)', link: '#sec-10' });
-  if (ALERT_POLICY.diDown && st['DI² composition'] && st['DI² composition'][2] === 'bad') add({ id: 'SYS-DI2', severity: 'Critical', title: 'DI² composition unavailable', why: 'Recommendation, Revelation lines and today’s directives fell back to the records.', consequence: 'Ministry intelligence and reporting are materially impaired for this run.', action: 'Check the dome-dashboard worker logs for Workers AI errors.', owner: 'Claude (Technical Lead)', link: '#sec-10' });
+  if (ALERT_POLICY.diDown && st['DI² composition'] && st['DI² composition'][2] === 'bad') add({ id: 'SYS-DI2', severity: 'Critical', title: /^Partly/.test(st['DI² composition'][1]) ? 'DI² composition partly unavailable' : 'DI² composition unavailable', why: `${st['DI² composition'][1]}.`, consequence: 'Ministry intelligence and reporting are materially impaired for this run.', action: 'Check the dome-dashboard worker logs for Workers AI errors.', owner: 'Claude (Technical Lead)', link: '#sec-10' });
   const w = ctx.peace, age = w && w.brief_date ? Math.floor((day(t) - day(w.brief_date)) / 864e5) : Infinity;
   if (age > ALERT_POLICY.watchStaleDays) add({ id: 'SYS-GREGOREO', severity: 'Critical', title: 'GRĒGOREŌ™ watch not current', why: w ? `The latest Peace & Safety brief is ${plural(age, 'day')} old.` : 'No Peace & Safety brief was found.', consequence: 'Protective monitoring is unavailable or out of date.', action: 'Check SHAMAR’s collection job.', owner: '', link: '/gregoreo/' });
   for (const x of (w && w.watchpoints) || []) if (/critical/i.test(String(x.priority || ''))) add({ id: `WATCH-${dec(x.title).slice(0, 24)}`, severity: 'Critical · world watch', title: dec(x.title), why: 'GRĒGOREŌ™ rates it critical.', consequence: 'A material development for the people of God.', action: 'Read the full analysis in GRĒGOREŌ™ and pray.', owner: '', link: '/gregoreo/' });
@@ -462,9 +462,11 @@ async function composeLive(b, ctx) {
   const w = ctx.peace, world = [b.world_intel, w && dec(w.global_overview), w && (w.watchpoints || []).slice(0, 3).map(x => dec(x.title)).join('; ')].filter(Boolean).join('\n');
   try {
     const res = await fetch('/api/gegraptai/compose', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: lines.join('\n'), world }) });
-    const j = res.ok ? await res.json() : null;
-    return j && (j.directives || j.confession) ? j : null;
-  } catch { return null; }
+    const j = await res.json().catch(() => null);
+    if (res.ok && j && (j.directives || j.confession || j.bridge)) { if (j.partial) b._composeReason = j.partial; return j; }
+    b._composeReason = (j && (j.reason || j.error)) || `HTTP ${res.status}`;
+    return null;
+  } catch (e) { b._composeReason = 'the request did not complete (' + (e.message || e) + ')'; return null; }
 }
 async function liveContext(dateISO) {
   const t = todayISO(), ctx = { signedIn: !!session, stamp: nowStamp(), hour: new Date().getHours() };

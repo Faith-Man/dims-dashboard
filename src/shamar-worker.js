@@ -46,7 +46,7 @@ function diWithin(promise, ms, label) {
 }
 
 async function diAI(env, messages, maxTokens = 1200, budgetMs = maxTokens > 2500 ? DI_AI_DRAFT_BUDGET_MS : DI_AI_BUDGET_MS) {
-  const deadline = Date.now() + budgetMs;
+  const deadline = Date.now() + budgetMs, attempts = [];
   for (const [index, model] of DI_MODELS.entries()) {
     const left = deadline - Date.now();
     if (left < DI_AI_MIN_ATTEMPT_MS) { console.error(JSON.stringify({ event: 'di_ai_budget_spent', model, budget_ms: budgetMs })); break; }
@@ -57,10 +57,12 @@ async function diAI(env, messages, maxTokens = 1200, budgetMs = maxTokens > 2500
       const big = model !== AI_MODEL;
       const result = await diWithin(env.AI.run(model, { messages, max_tokens: big ? Math.max(maxTokens, 2500) : maxTokens, temperature: 0.2, ...(model.includes('gpt-oss') ? { reasoning: { effort: 'low' } } : {}) }), attemptMs, model);
       const text = diText(result).trim();
-      if (text) return { text, model };
-    } catch (error) { console.error(JSON.stringify({ event: 'di_model_fallback', model, error: String(error).slice(0, 300) })); }
+      if (text) return { text, model, attempts };
+      attempts.push({ model, error: 'empty response' });
+    } catch (error) { attempts.push({ model, error: String(error).slice(0, 160) }); console.error(JSON.stringify({ event: 'di_model_fallback', model, error: String(error).slice(0, 300) })); }
   }
-  return { text: '', model: null };
+  if (Date.now() + DI_AI_MIN_ATTEMPT_MS > deadline) attempts.push({ model: null, error: `time budget of ${Math.round(budgetMs / 1000)} s used up` });
+  return { text: '', model: null, attempts };
 }
 
 const DI_MODULES = [
@@ -159,14 +161,29 @@ async function handleCompose(request, env) {
   const body = await request.json().catch(() => ({}));
   const ref = String(body.logos_ref || '').slice(0, 80), text = String(body.logos_text || '').slice(0, 900);
   const context = String(body.context || '').slice(0, 3500), world = String(body.world || '').slice(0, 1500);
-  const r = await diAI(env, [
-    { role: 'system', content: DI_CANON + 'You compose parts of the Divine Daily Bread Briefing for H. Michael Daniels, Founder of Dominion1st Ministries, from today’s KJV verse and the live records given. Ground every line in the verse and the records; do not invent projects, people, numbers or events that are not in the records. Do not predict specific events, dates, deaths or disasters; give no medical, legal or financial instructions; do not quote other Bible verses; never use the word "fall" for Adam’s sin (say "man’s rebellion"). Every field must say something different: never repeat a sentence, phrase or idea across fields, and avoid stock phrases such as "a sense of urgency and importance". Name the specific projects, tasks and world concerns from the records rather than speaking generally. Each revelation is its own complete 1 to 2 sentence spiritual insight, not a restatement of the paragraph before it. Finish every sentence. Reply with JSON only: {"world_revelation":"1-2 sentences: the spiritual meaning of the world watch for a believer","bridge":["2-3 short paragraphs: what today’s records and world watch mean for Dominion1st as a ministry and system"],"bridge_revelation":"1 sentence","personal":["2-3 short paragraphs: what this means for H personally today — his attention, verification, teaching"],"personal_revelation":"1 sentence","directives":["4 or 5 imperative directives for today, each one sentence, tied to the verse and the records"],"confession":["5 to 7 first-person declarations beginning with I, consistent with Scripture and the verse"]}' },
-    { role: 'user', content: `LOGOS for today — ${ref || '(none retrieved)'}${text ? `: "${text}"` : ''}\n\nWORLD WATCH:\n${world || '(none)'}\n\nLIVE RECORDS:\n${context || '(signed out — no project records)'}` }
-  ], 1800, 30000);
-  const raw = (r.text || '').replace(/```json|```/g, '').trim();
-  let o = null;
-  try { o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { o = null; }
-  if (!o) return json({ error: 'DI² did not return a usable composition' }, 502);
+  // Live finding 2026-12-05 (DI² unavailable 3:01, 3:06, 4:02): one large JSON answer in a 30 s budget made the
+  // models time out or return cut-off JSON. It is now two smaller requests in parallel, each with its own budget,
+  // and a cut-off answer is salvaged field by field. Every failure carries its reason back to the page.
+  const RULES = DI_CANON + 'You compose part of the Divine Daily Bread Briefing for H. Michael Daniels, Founder of Dominion1st Ministries, from today’s KJV verse and the live records given. Ground every line in the verse and the records; do not invent projects, people, numbers or events that are not in the records. Do not predict specific events, dates, deaths or disasters; give no medical, legal or financial instructions; do not quote other Bible verses; never use the word "fall" for Adam’s sin (say "man’s rebellion"). Every field must say something different: never repeat a sentence, phrase or idea across fields, and avoid stock phrases such as "a sense of urgency and importance". Name the specific projects, tasks and world concerns from the records rather than speaking generally. Finish every sentence. Reply with JSON only.';
+  const userMsg = `LOGOS for today — ${ref || '(none retrieved)'}${text ? `: "${text}"` : ''}\n\nWORLD WATCH:\n${world || '(none)'}\n\nLIVE RECORDS:\n${context || '(signed out — no project records)'}`;
+  const salvage = raw => { // full JSON first; otherwise rescue every complete string field and array from a cut-off answer
+    raw = String(raw || '').replace(/```json|```/g, '').trim();
+    try { return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { /* salvage below */ }
+    const out = {};
+    for (const m of raw.matchAll(/"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) out[m[1]] = m[2].replace(/\\"/g, '"').replace(/\\n/g, ' ');
+    for (const m of raw.matchAll(/"(\w+)"\s*:\s*\[((?:\s*"(?:[^"\\]|\\.)*"\s*,?)*)/g)) out[m[1]] = [...m[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1].replace(/\\"/g, '"'));
+    return Object.keys(out).length ? out : null;
+  };
+  const why = r => r.text ? 'the answer could not be read as JSON' : (r.attempts || []).map(a => `${a.model ? a.model.split('/').pop() : 'budget'}: ${a.error}`).join('; ') || 'no answer';
+  const [ra, rb] = await Promise.all([
+    diAI(env, [{ role: 'system', content: RULES + ' {"world_revelation":"1-2 sentences: the spiritual meaning of the world watch for a believer","bridge":["2 short paragraphs: what today’s records and world watch mean for Dominion1st"],"bridge_revelation":"1 sentence","personal":["2 short paragraphs: what this means for H personally today"],"personal_revelation":"1 sentence"}' }, { role: 'user', content: userMsg }], 1000, 50000),
+    diAI(env, [{ role: 'system', content: RULES + ' {"directives":["4 or 5 imperative directives for today, one sentence each, tied to the verse and the records"],"confession":["5 to 7 first-person declarations beginning with I, consistent with Scripture and the verse"]}' }, { role: 'user', content: userMsg }], 600, 50000)
+  ]);
+  const oa = salvage(ra.text), ob = salvage(rb.text);
+  if (!oa && !ob) { console.error(JSON.stringify({ event: 'gegraptai_compose_unavailable', intel: why(ra), direction: why(rb) })); return json({ error: 'DI² did not return a usable composition', reason: `Intelligence: ${why(ra)}. Directives: ${why(rb)}.` }, 502); }
+  const o = { ...(oa || {}), ...(ob || {}) };
+  const partial = [!oa && `Recommendation and Revelations not returned (${why(ra)})`, !ob && `Directives and Confession not returned (${why(rb)})`].filter(Boolean).join('; ');
+  const r = { model: [ra.model, rb.model].filter(Boolean).join(' + ') };
   // Never cut mid-word (live defect 2026-12-05 02:39: a 400-character cap ended the World Watch revelation "…calls us to e.").
   // Over-long text is trimmed back to its last complete sentence; repeated sentences across fields are removed.
   const clip = (t, max) => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('.” ')); return end > max * 0.4 ? cut.slice(0, end + 1).trim() : cut.replace(/\s+\S*$/, '') + '…'; };
@@ -188,10 +205,12 @@ async function handleCompose(request, env) {
     ], 160, 12000);
     return line(String(x.text || '').replace(/^["“]|["”]$/g, '').replace(/^revelation\s*:\s*/i, ''), 600);
   };
-  if (!world_revelation && world) world_revelation = await revFor('World watch', [world]);
-  if (!bridge_revelation) bridge_revelation = await revFor('What this means for Dominion1st', bridge);
-  if (!personal_revelation) personal_revelation = await revFor('What this means personally', personal);
-  return json({ world_revelation, bridge, bridge_revelation, personal, personal_revelation, directives: list(o.directives, 5, 400), confession: list(o.confession, 7, 300), composed_by: 'DI²', grounded_in: ref || null, model: r.model });
+  [world_revelation, bridge_revelation, personal_revelation] = await Promise.all([ // missing ones re-requested in parallel
+    world_revelation || !world ? world_revelation : revFor('World watch', [world]),
+    bridge_revelation || revFor('What this means for Dominion1st', bridge),
+    personal_revelation || revFor('What this means personally', personal)
+  ]);
+  return json({ world_revelation, bridge, bridge_revelation, personal, personal_revelation, directives: list(o.directives, 5, 400), confession: list(o.confession, 7, 300), composed_by: 'DI²', grounded_in: ref || null, model: r.model, partial: partial || null });
 }
 
 function json(data, status = 200) {

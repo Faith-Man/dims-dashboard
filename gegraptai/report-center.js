@@ -143,7 +143,7 @@ function statsHTML(d, rows) {
 }
 function introHTML(d, rows) {
   const src = SOURCES[d.source], sortLabel = d.sort ? (src.fields[d.sort] || Object.keys(VIRTUAL).find(k => VIRTUAL[k][0] === d.sort) || d.sort) : null;
-  const hi = rows.filter(r => Number(r.system_rac) <= 2).length;
+  const hi = rows.filter(r => { const n = Number(r.system_rac); return n >= 1 && n <= 2; }).length;
   return `<p>This report covers ${plural(rows.length, 'record')} from ${esc(src.label)}${sortLabel ? `, ordered by ${esc(String(sortLabel).toLowerCase())}` : ''}.${hi ? ` ${plural(hi, 'of them is', 'of them are')} rated at the two highest risk levels (RAC 1 or 2) and should be read first.` : ''}</p>`;
 }
 function renderReport(d, rows) {
@@ -312,7 +312,7 @@ function oversight(ctx) {
   const rows = names.map(name => ({ name, items: [] }));
   if (ctx.signedIn) for (const p of ctx.projects) { const area = AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0]; rows[names.indexOf(area)].items.push(p); }
   const body = rows.map(r => {
-    const top = r.items[0], rac = r.items.reduce((m, x) => Math.min(m, Number(x.system_rac) || 9), 9), hi = r.items.filter(x => Number(x.system_rac) <= 2).length;
+    const top = r.items[0], rac = r.items.reduce((m, x) => Math.min(m, Number(x.system_rac) || 9), 9), hi = r.items.filter(isHigh).length;
     const known = ctx.signedIn && r.items.length;
     const status = !ctx.signedIn ? 'Unverified — sign in to read' : !r.items.length ? 'Unverified — no open project on record' : `${plural(r.items.length, 'open project')}${hi ? ` · ${hi} at RAC 1–2` : ''}`;
     return `<tr${known ? '' : ' class="wr-unv"'}><td data-label="Area"><strong>${esc(r.name)}</strong></td><td data-label="Status">${esc(status)}</td><td data-label="Priority">${esc(known && rac < 9 ? PRI(rac) : 'Unverified')}</td><td data-label="Leading item">${top ? esc(dec(top.title)) : '—'}</td></tr>`;
@@ -321,7 +321,7 @@ function oversight(ctx) {
 }
 function oversightExceptions(ctx) {
   if (!ctx.signedIn) return '<p>Oversight exceptions unverified — sign in to read TETELESTAI™.</p>';
-  const ex = ctx.projects.filter(p => Number(p.system_rac) <= 2).map(p => [AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0], p]);
+  const ex = ctx.projects.filter(isHigh).map(p => [AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0], p]);
   return ex.length ? `<p>Exceptions (RAC 1–2): ${ex.slice(0, 6).map(([a, p]) => `<strong>${esc(a)}</strong> — ${esc(dec(p.title))}`).join('; ')}${ex.length > 6 ? `; and ${ex.length - 6} more` : ''}.</p>` : '<p>No oversight area carries a RAC 1–2 exception.</p>';
 }
 function oversightRecorded(ds) { // published briefings: the status as recorded that day
@@ -332,19 +332,22 @@ function oversightRecorded(ds) { // published briefings: the status as recorded 
   return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Stream</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-label="${['Area', 'Status', 'Priority', 'Stream'][i]}">${i ? esc(dec(c)) || '—' : `<strong>${esc(dec(c))}</strong>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="wr-source">As recorded in the published briefing${ds.source ? ` (${esc(ds.source)})` : ''}.</p>`;
 }
 // Risk totals are computed ONCE per run and printed from this one object in every mode (they must reconcile).
+const RAC = x => { const n = Number(x && x.system_rac); return n >= 1 && n <= 5 ? n : null; }; // unscored → null, never 0
+const isHigh = x => { const n = RAC(x); return n !== null && n <= 2; };
 const V = (m, h) => h ? `<div data-modes="${m}">${h}</div>` : ''; // a block shown only in the listed modes (s/m/l)
 function riskTotals(ctx) {
   if (!ctx.signedIn) return null;
   if (ctx._risk) return ctx._risk;
-  const all = [...new Map([...ctx.projects, ...ctx.tasks].map(x => [x.number, x])).values()], by = {}; // one count per authoritative identifier
-  for (const n of [1, 2, 3, 4, 5]) by[n] = all.filter(x => Number(x.system_rac) === n).length;
-  return (ctx._risk = { projects: all.filter(x => /^PROJ/.test(x.number)).length, tasks: all.filter(x => !/^PROJ/.test(x.number)).length, total: all.length, by, unscored: all.filter(x => !Number(x.system_rac)).length, high: ctx.high.length, overdue: ctx.overdue.length, awaiting: ctx.awaiting.length });
+  const all = [...new Map([...ctx.projects, ...ctx.tasks].map(x => [`${x._kind}:${x.number || x.id || x.title}`, x])).values()], by = {}; // one count per authoritative identifier
+  for (const n of [1, 2, 3, 4, 5]) by[n] = all.filter(x => RAC(x) === n).length;
+  return (ctx._risk = { projects: all.filter(x => x._kind === 'project').length, tasks: all.filter(x => x._kind === 'task').length, total: all.length, by, unscored: all.filter(x => !Number(x.system_rac)).length, high: ctx.high.length, overdue: ctx.overdue.length, awaiting: ctx.awaiting.length });
 }
 function riskLine(T) { return T ? `${plural(T.projects, 'open project')} and ${plural(T.tasks, 'open task')} (${T.total} in all). By risk level: ${[1, 2, 3, 4, 5].map(n => `RAC ${n} — ${T.by[n]}`).join(', ')}${T.unscored ? `; ${T.unscored} not yet scored` : ''}.` : 'Risk totals unverified — sign in to read TETELESTAI™.'; }
 function governanceAssessment(ctx) { // written executive assessment, from live records only
   if (!ctx.signedIn) return '<p>The executive assessment reads TETELESTAI™, which requires signing in. Until then the state of governance is unverified.</p>';
   const p = [`Governance stands on ${riskLine(riskTotals(ctx))}`];
-  p.push(ctx.high.length ? `${plural(ctx.high.length, 'item carries', 'items carry')} the two highest risk levels and ${ctx.high.length === 1 ? 'governs' : 'govern'} the order of the day.` : 'Nothing is rated at the two highest risk levels, so governance can favor steady progress.');
+  const hi = riskTotals(ctx).by[1] + riskTotals(ctx).by[2];
+  p.push(hi ? `${plural(hi, 'item carries', 'items carry')} the two highest risk levels and ${hi === 1 ? 'governs' : 'govern'} the order of the day.` : 'Nothing is rated at the two highest risk levels, so governance can favor steady progress.');
   if (ctx.overdue.length || ctx.awaiting.length) p.push(`Oversight gaps: ${[ctx.overdue.length && plural(ctx.overdue.length, 'overdue task'), ctx.awaiting.length && plural(ctx.awaiting.length, 'item') + ' awaiting verification'].filter(Boolean).join(' and ')}. Closing these keeps the record honest.`);
   else p.push('No task is overdue and nothing is awaiting verification.');
   return p.map(x => `<p>${esc(x)}</p>`).join('');
@@ -354,7 +357,7 @@ async function statusRows(ctx, b, run) { // DOME System Status: live checks firs
   const rows = [];
   rows.push(['KJV Scripture service', run.kjv ? 'Verified this run' : 'Unavailable this run', run.kjv ? 'ok' : 'bad']);
   rows.push(['DI² composition', run.di === true ? 'Available this run' : run.di === false ? 'Unavailable this run — record-based fallbacks used' : 'Not needed this run', run.di === false ? 'bad' : 'ok']);
-  rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(ctx.projects.length, 'open project')}, ${plural(ctx.tasks.length, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
+  rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(riskTotals(ctx).projects, 'open project')}, ${plural(riskTotals(ctx).tasks, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
   rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
   if (ctx.signedIn) {
     try {
@@ -386,8 +389,8 @@ function criticalAlerts(ctx, b, rows) {
   const nx = x => x.next_action ? String(dec(x.next_action)).replace(/\s+/g, ' ').trim() : '';
   if (ctx.signedIn) {
     const all = [...ctx.projects, ...ctx.tasks];
-    if (ALERT_POLICY.rac1) for (const x of all.filter(x => Number(x.system_rac) === 1)) add({ id: x.number, severity: 'Critical · RAC 1', title: dec(x.title), why: 'Rated RAC 1 — Extremely High risk.', consequence: 'Extremely high risk to the mission while it stays open.', action: nx(x) || 'Assign it and act on it today.', owner: x.action_owner || '', link: '/tetelestai/' });
-    if (ALERT_POLICY.rac2Overdue) for (const x of all.filter(x => Number(x.system_rac) <= ALERT_POLICY.overdueRac && x.target_date && x.target_date < t)) add({ id: x.number, severity: `Critical · RAC ${x.system_rac} overdue`, title: dec(x.title), why: `High-risk work past its target date (${shortDate(x.target_date)}).`, consequence: 'The delay threatens the commitment this work supports.', action: nx(x) || 'Finish it, give it a new date, or close it.', owner: x.action_owner || '', link: '/tetelestai/' });
+    if (ALERT_POLICY.rac1) for (const x of all.filter(x => RAC(x) === 1)) add({ id: x.number, severity: 'Critical · RAC 1', title: dec(x.title), why: 'Rated RAC 1 — Extremely High risk.', consequence: 'Extremely high risk to the mission while it stays open.', action: nx(x) || 'Assign it and act on it today.', owner: x.action_owner || '', link: '/tetelestai/' });
+    if (ALERT_POLICY.rac2Overdue) for (const x of all.filter(x => RAC(x) !== null && RAC(x) <= ALERT_POLICY.overdueRac && x.target_date && x.target_date < t)) add({ id: x.number, severity: `Critical · RAC ${x.system_rac} overdue`, title: dec(x.title), why: `High-risk work past its target date (${shortDate(x.target_date)}).`, consequence: 'The delay threatens the commitment this work supports.', action: nx(x) || 'Finish it, give it a new date, or close it.', owner: x.action_owner || '', link: '/tetelestai/' });
   }
   if (b && !b.logos_scripture_text) add({ id: 'DDBB-LOGOS', severity: 'Critical', title: 'Today’s LOGOS not retrieved', why: 'The King James Version text could not be retrieved for this run.', consequence: 'The briefing’s Scripture foundation for the day is missing.', action: 'Start a new run; if it persists, check the KJV service.', owner: 'Claude (Technical Lead)', link: '#sec-01' });
   const st = Object.fromEntries((rows || []).map(r => [r[0], r]));
@@ -476,20 +479,21 @@ async function liveContext(dateISO) {
       sb.from('tasks').select('task_number,title,status,action_owner,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('task_number', { ascending: true }).limit(500)
     ]);
     const open = s => !OPEN.includes(String(s).toLowerCase()) && s !== 'reported_complete';
-    ctx.projects = (projects || []).filter(p => open(p.status)).map(p => ({ ...p, number: p.project_number }));
-    ctx.tasks = (tasks || []).filter(x => open(x.status)).map(x => ({ ...x, number: x.task_number }));
+    ctx.projects = (projects || []).filter(p => open(p.status)).map(p => ({ ...p, number: p.project_number, _kind: 'project' }));
+    ctx.tasks = (tasks || []).filter(x => open(x.status)).map(x => ({ ...x, number: x.task_number, _kind: 'task' }));
     ctx.awaiting = (tasks || []).filter(x => x.status === 'reported_complete' && x.verification_status !== 'verified_closed').map(x => ({ ...x, number: x.task_number }));
     ctx.overdue = ctx.tasks.filter(x => x.target_date && x.target_date < t);
-    ctx.high = [...ctx.projects, ...ctx.tasks].filter(x => Number(x.system_rac) <= 2);
+    ctx.high = [...ctx.projects, ...ctx.tasks].filter(isHigh);
   }
   return ctx;
 }
 function inBrief(ctx, b) {
   const p = [], hour = ctx.hour ?? new Date().getHours(), greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   if (ctx.signedIn) {
-    p.push(`${greet}. As of ${esc(ctx.stamp || nowStamp())}, DIMS is carrying ${plural(ctx.projects.length, 'open project')} and ${plural(ctx.tasks.length, 'open task')}.`);
+    const T = riskTotals(ctx), hi = T.by[1] + T.by[2]; // narrative numbers come from the same snapshot as Risk Totals
+    p.push(`${greet}. As of ${esc(ctx.stamp || nowStamp())}, DIMS is carrying ${plural(T.projects, 'open project')} and ${plural(T.tasks, 'open task')}${T.unscored ? `; ${T.unscored} of them ${T.unscored === 1 ? 'is' : 'are'} not yet scored` : ''}.`);
     const top = ctx.projects[0];
-    p.push(ctx.high.length ? `${plural(ctx.high.length, 'item is', 'items are')} rated at the two highest risk levels (RAC 1 or 2). The most pressing is <strong>${esc(dec(top ? top.title : ctx.high[0].title))}</strong>, which is explained below.` : 'Nothing is rated at the two highest risk levels today, so the day can be given to steady progress rather than urgent correction.');
+    p.push(hi ? `${plural(hi, 'item is', 'items are')} rated at the two highest risk levels (RAC 1 or 2). The most pressing is <strong>${esc(dec(top ? top.title : ctx.high[0].title))}</strong>, which is explained below.` : 'Nothing is rated at the two highest risk levels today, so the day can be given to steady progress rather than urgent correction.');
     if (ctx.overdue.length) p.push(`${plural(ctx.overdue.length, 'task has', 'tasks have')} passed ${ctx.overdue.length === 1 ? 'its' : 'their'} target date and ${ctx.overdue.length === 1 ? 'needs' : 'need'} a decision — finish, re-date, or close.`);
     if (ctx.awaiting.length) p.push(`${plural(ctx.awaiting.length, 'item has', 'items have')} been reported complete and ${ctx.awaiting.length === 1 ? 'is' : 'are'} waiting for your verification. These are the quickest wins of the day: a review closes them for good.`);
   } else p.push(`${greet}. You are signed out, so this briefing cannot read your TETELESTAI™ projects and tasks. Sign in to see what requires your attention; the world watch and teaching sections below are still current.`);

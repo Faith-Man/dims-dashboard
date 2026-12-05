@@ -326,16 +326,25 @@ function oversightRecorded(ds) { // published briefings: the status as recorded 
   if (!rows.length) return '';
   return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Stream</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-label="${['Area', 'Status', 'Priority', 'Stream'][i]}">${i ? esc(dec(c)) || '—' : `<strong>${esc(dec(c))}</strong>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="wr-source">As recorded in the published briefing${ds.source ? ` (${esc(ds.source)})` : ''}.</p>`;
 }
+// Risk totals are computed ONCE per run and printed from this one object in every mode (they must reconcile).
+function riskTotals(ctx) {
+  if (!ctx.signedIn) return null;
+  if (ctx._risk) return ctx._risk;
+  const all = [...ctx.projects, ...ctx.tasks], by = {};
+  for (const n of [1, 2, 3, 4, 5]) by[n] = all.filter(x => Number(x.system_rac) === n).length;
+  return (ctx._risk = { projects: ctx.projects.length, tasks: ctx.tasks.length, total: all.length, by, unscored: all.filter(x => !Number(x.system_rac)).length, high: ctx.high.length, overdue: ctx.overdue.length, awaiting: ctx.awaiting.length });
+}
+function riskLine(T) { return T ? `${plural(T.projects, 'open project')} and ${plural(T.tasks, 'open task')} (${T.total} in all). By risk level: ${[1, 2, 3, 4, 5].map(n => `RAC ${n} — ${T.by[n]}`).join(', ')}${T.unscored ? `; ${T.unscored} not yet scored` : ''}.` : 'Risk totals unverified — sign in to read TETELESTAI™.'; }
 function governanceAssessment(ctx) { // written executive assessment, from live records only
   if (!ctx.signedIn) return '<p>The executive assessment reads TETELESTAI™, which requires signing in. Until then the state of governance is unverified.</p>';
-  const all = [...ctx.projects, ...ctx.tasks], by = n => all.filter(x => Number(x.system_rac) === n).length, unscored = all.filter(x => !Number(x.system_rac)).length;
-  const p = [`Governance stands on ${plural(ctx.projects.length, 'open project')} and ${plural(ctx.tasks.length, 'open task')}. By risk level: ${[1, 2, 3, 4, 5].map(n => `RAC ${n} — ${by(n)}`).join(', ')}${unscored ? `; ${unscored} not yet scored` : ''}.`];
+  const p = [`Governance stands on ${riskLine(riskTotals(ctx))}`];
   p.push(ctx.high.length ? `${plural(ctx.high.length, 'item carries', 'items carry')} the two highest risk levels and ${ctx.high.length === 1 ? 'governs' : 'govern'} the order of the day.` : 'Nothing is rated at the two highest risk levels, so governance can favor steady progress.');
   if (ctx.overdue.length || ctx.awaiting.length) p.push(`Oversight gaps: ${[ctx.overdue.length && plural(ctx.overdue.length, 'overdue task'), ctx.awaiting.length && plural(ctx.awaiting.length, 'item') + ' awaiting verification'].filter(Boolean).join(' and ')}. Closing these keeps the record honest.`);
   else p.push('No task is overdue and nothing is awaiting verification.');
   return p.map(x => `<p>${esc(x)}</p>`).join('');
 }
-async function systemStatus(ctx, b, run) { // DOME System Status: live checks first; anything not re-checked today is marked unverified
+async function statusRows(ctx, b, run) { // DOME System Status: live checks first; anything not re-checked today is marked unverified
+  if (ctx._status) return ctx._status;
   const rows = [];
   rows.push(['KJV Scripture service', run.kjv ? 'Verified this run' : 'Unavailable this run', run.kjv ? 'ok' : 'bad']);
   rows.push(['DI² composition', run.di === true ? 'Available this run' : run.di === false ? 'Unavailable this run — record-based fallbacks used' : 'Not needed this run', run.di === false ? 'bad' : 'ok']);
@@ -356,7 +365,40 @@ async function systemStatus(ctx, b, run) { // DOME System Status: live checks fi
     if (k === 'source' || typeof v === 'object') continue;
     rows.push([k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Ddbb|Dims|Dome|Pr|Di|V\d)\b/g, w => w.toUpperCase()), `${dec(String(v))} — as recorded ${shortDate(last.r.briefing_date)}; not re-checked today (unverified)`, 'unv']);
   }
+  return (ctx._status = rows);
+}
+function statusTable(rows) {
   return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>System</th><th>Status</th></tr></thead><tbody>${rows.map(([n, st, k]) => `<tr class="${k === 'unv' ? 'wr-unv' : k === 'bad' ? 'wr-bad' : ''}"><td data-label="System"><strong>${esc(n)}</strong></td><td data-label="Status">${esc(st)}</td></tr>`).join('')}</tbody></table></div><p class="wr-source">Checked when this briefing was generated. Systems not re-checked today show their last recorded status, marked unverified.</p>`;
+}
+// Critical alerts (three-mode design, 2026-12-05): computed once per run from the records and checks; shown in EVERY mode.
+function criticalAlerts(ctx, b, rows) {
+  const a = [], t = todayISO();
+  if (ctx.signedIn) {
+    for (const x of [...ctx.projects, ...ctx.tasks].filter(x => Number(x.system_rac) === 1)) a.push([`RAC 1 — Extremely High risk: ${dec(x.title)} (${x.number})`, '/tetelestai/']);
+    for (const x of [...ctx.projects, ...ctx.tasks].filter(x => Number(x.system_rac) <= 2 && x.target_date && x.target_date < t)) a.push([`Overdue at RAC ${x.system_rac}: ${dec(x.title)} (${x.number}) — due ${shortDate(x.target_date)}`, '/tetelestai/']);
+  }
+  if (b && !b.logos_scripture_text) a.push(['Today’s LOGOS could not be retrieved from the King James Version', '#sec-01']);
+  for (const [n, st, k] of rows || []) if (k === 'bad') a.push([`${n}: ${st}`, '#sec-10']);
+  const w = ctx.peace; for (const x of (w && w.watchpoints) || []) if (/critical/i.test(String(x.priority || ''))) a.push([`World watch — critical: ${dec(x.title)}`, '/gregoreo/']);
+  return a;
+}
+function commandBlock(ctx, b, rows, alerts) {
+  const T = riskTotals(ctx), top = ctx.signedIn ? ctx.projects.slice(0, 3) : [], D = b && b._rhemaDraft;
+  const owned = b && (b.rhema_revelation || b.rhema_scripture_text);
+  const rhemaStatus = owned ? `Owned — discerned by H. Michael Daniels${String(b.rhema_revelation || '').split('\n')[0].length <= 90 ? `: “${esc(String(b.rhema_revelation || '').split('\n')[0])}”` : ''}` : D ? `Draft awaiting your discernment (drafted by DI², not yet a word from the Lord)${D.title ? `: “${esc(D.title)}”` : ''}` : 'None discerned or drafted today';
+  const lead = ctx.peace && (ctx.peace.watchpoints || [])[0];
+  const intent = ctx.signedIn ? `${b && b.logos_scripture_ref ? `${esc(b.logos_scripture_ref)} governs the day. ` : ''}${top[0] ? `Advance <strong>${esc(dec(top[0].title))}</strong> (RAC ${top[0].system_rac || '?'}) first` : 'No open project is ranked'}${T.awaiting ? `, verify the ${plural(T.awaiting, 'item')} reported complete` : ''}${T.overdue ? `, and decide the ${plural(T.overdue, 'overdue task')}` : ''}. End of day: the highest-risk work moved forward and every critical alert answered.` : 'Sign in to read TETELESTAI™; until then the day’s intent cannot be set from the records.';
+  return `<section class="wr-command" id="sec-command" data-modes="s m l">
+    <div class="wr-cmd-row"><span class="tag t-cmd">Commander’s Intent</span></div><p class="wr-intent">${intent}</p>
+    <div class="wr-cmd-grid">
+      <div><p class="wr-label">Risk totals</p><p class="wr-risk">${esc(riskLine(T))}</p></div>
+      <div><p class="wr-label">RHEMA status</p><p>${rhemaStatus}</p></div>
+      ${top.length ? `<div><p class="wr-label">Top priorities</p><ol class="wr-top">${top.map(x => `<li><a href="/tetelestai/">${esc(dec(x.title))}</a> <span class="wr-num">${esc(x.number)} · RAC ${esc(x.system_rac || '?')}</span></li>`).join('')}</ol></div>` : ''}
+      ${lead ? `<div><p class="wr-label">Intelligence</p><p>Leading world concern: <a href="/gregoreo/">${esc(dec(lead.title))}</a>${lead.priority ? ` (${esc(lead.priority)} priority)` : ''} — GRĒGOREŌ™ brief of ${esc(shortDate(ctx.peace.brief_date))}.</p></div>` : ''}
+    </div>
+    <div class="wr-alerts${alerts.length ? ' has' : ''}"><p class="wr-label">Critical alerts · ${alerts.length}</p>${alerts.length ? `<ul>${alerts.map(([t, h]) => `<li><a href="${h}">${esc(t)}</a></li>`).join('')}</ul>` : '<p>No critical alerts in this run.</p>'}</div>
+    <p class="wr-source">Composed from today’s records and checks when this run was generated. The same figures appear in every mode.</p>
+  </section>`;
 }
 // Fallbacks when DI² cannot compose: built only from live records, never invented.
 function directivesFallback(ctx) {
@@ -492,29 +534,34 @@ async function writtenDDBB(b, mode, ctx0) {
   const kub = `<p>KUBERNĒSIS is the governing gift — oversight that keeps every member of the body working in its place.</p>${KUB.map(kjvVerse).join('')}<p class="wr-label">Executive assessment</p>${live ? governanceAssessment(ctx) : '<p>As recorded in the published briefing below.</p>'}`;
   const ds = b && b.dominion_status, dsList = ds && Array.isArray(ds['DIMS System Status']);
   const run = { kjv: Object.keys(KJV).length > 0, di: C ? true : (b && b._composeTried ? false : undefined) };
-  const grp = (n, t) => `<div class="wr-group"><span>${n}</span>${t}</div>`;
+  const grp = (n, t, m) => `<div class="wr-group" data-modes="${m}"><span>${n}</span>${t}</div>`;
+  // Three-mode design: every section is written once; data-modes says which presentations show it (s=Short, m=Medium, l=Long).
+  const M = (html, m, id) => html ? html.replace(/^<section /, `<section data-modes="${m}" id="sec-${id}" `) : '';
+  const rows = live ? await statusRows(ctx, b, run) : [];
+  const alerts = live ? criticalAlerts(ctx, b, rows) : [];
   return [
-    grp('I', 'Spiritual Orientation'),
-    part('scripture', '01 · The Word for Today — LOGOS', anchorBlock(ANCHOR.logos) + (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said today?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote),
-    part('rhema', '02 · Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'),
-    grp('II', 'Executive &amp; Ministry Intelligence'),
-    part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'),
-    part('intel', '04 · What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'),
-    part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist), '', 'Verification'),
-    part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace, /ddbb-rev/.test(worldRev)) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'),
-    part('intel', '06 · What This Means for Dominion1st', recHTML, '', 'Recommendation'),
-    part('intel', '07 · Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'),
-    grp('III', 'Governance &amp; Oversight'),
-    part('gov', '08 · KUBERNĒSIS™ — Oversight Console', kub, '', 'Governance'),
-    part('gov', '09 · Dominion1st Oversight', live ? oversight(ctx) : dsList ? oversightRecorded(ds) : '', '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Oversight'),
-    part('gov', '10 · DOME System Status', live ? await systemStatus(ctx, b, run) : (!dsList ? oversightRecorded(ds) : ''), '', 'Status'),
-    grp('IV', 'Direction &amp; Declaration'),
-    part('directive', '11 · Divine Directives', dirHTML),
-    part('plain', '12 · Declaration &amp; Confession', conHTML, '', 'Declaration'),
-    grp('V', 'Institutional Identity &amp; Foundation'),
-    part('scripture', '13 · Everyday Everything™', everyday, '', 'Identity'),
-    part('scripture', '14 · Scripture Foundation', foundation, '', 'Scripture'),
-    '<div class="wr-close">YOU HAVE DOMINION!</div>'
+    live ? commandBlock(ctx, b, rows, alerts) : '',
+    grp('I', 'Spiritual Orientation', 's m l'),
+    M(part('scripture', '01 · The Word for Today — LOGOS', anchorBlock(ANCHOR.logos) + (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said today?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote), 's m l', '01'),
+    M(part('rhema', '02 · Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + rhemaBody, '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>'), 's m l', '02'),
+    grp('II', 'Executive &amp; Ministry Intelligence', 'm l'),
+    M(part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : inBrief(ctx, b), '', 'Status'), 'm l', '03'),
+    M(part('intel', '04 · What Requires Your Attention', live ? attention(ctx) : prose(S.priorities) + prose(b.top_tasks), '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Priorities'), 'm l', '04'),
+    M(part('intel', 'Waiting on You', live ? waiting(ctx) : prose(S.watchlist), '', 'Verification'), 'm l', 'verification'),
+    M(part('intel', '05 · The World Watch', prose(b && b.world_intel) + worldWatch(ctx.peace, /ddbb-rev/.test(worldRev)) + worldRev, '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>'), 'm l', '05'),
+    M(part('intel', '06 · What This Means for Dominion1st', recHTML, '', 'Recommendation'), 'm l', '06'),
+    M(part('intel', '07 · Teaching Continuity', prose(S.teaching_continuity) || teach, '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>', 'Teaching'), 'm l', '07'),
+    grp('III', 'Governance &amp; Oversight', 'm l'),
+    M(part('gov', '08 · KUBERNĒSIS™ — Oversight Console', kub, '', 'Governance'), 'm l', '08'),
+    M(part('gov', '09 · Dominion1st Oversight', live ? oversight(ctx) : dsList ? oversightRecorded(ds) : '', '<a class="ddbb-more" href="/tetelestai/">Open TETELESTAI™ →</a>', 'Oversight'), 'l', '09'),
+    M(part('gov', '10 · DOME System Status', live ? statusTable(rows) : (!dsList ? oversightRecorded(ds) : ''), '', 'Status'), 'l', '10'),
+    grp('IV', 'Direction &amp; Declaration', 's m l'),
+    M(part('directive', '11 · Divine Directives', dirHTML), 's m l', '11'),
+    M(part('plain', '12 · Declaration &amp; Confession', conHTML, '', 'Declaration'), 's m l', '12'),
+    grp('V', 'Institutional Identity &amp; Foundation', 'l'),
+    M(part('scripture', '13 · Everyday Everything™', everyday, '', 'Identity'), 'l', '13'),
+    M(part('scripture', '14 · Scripture Foundation', foundation, '', 'Scripture'), 'l', '14'),
+    '<div class="wr-close" data-modes="s m l">YOU HAVE DOMINION!</div>'
   ].join('');
 }
 let published = [];
@@ -526,14 +573,46 @@ async function loadPublished() {
 // A generated run is a document: once written it reads the same on every re-read (live finding 2026-12-05 02:44).
 // It is held in this browser until someone deliberately starts a new run. Publishing (a database write) is what
 // makes one copy everyone reads — that needs the Founder's approval and is not done here.
-const RUN_KEY = 'gegraptai-ddbb-run-v1';
+const RUN_KEY = 'gegraptai-ddbb-run-v2'; // v2: three-mode briefing (runs saved before it lack the mode markup)
+// Three presentation modes of ONE briefing. Switching modes only changes what is shown — it never regenerates.
+const MODE_KEY = 'gegraptai-ddbb-mode', MODE_NAMES = { short: 'Short Command Brief', medium: 'Medium', long: 'Long — full briefing' };
+function prefMode() { const u = new URLSearchParams(location.search).get('mode'); if (MODE_NAMES[u]) return u; try { const m = localStorage.getItem(MODE_KEY); if (MODE_NAMES[m]) return m; } catch { /* default */ } return 'short'; }
+function setPrefMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch { /* this session only */ } }
+function modeBar() {
+  return `<div class="wr-modes no-print" role="group" aria-label="Briefing length">${Object.entries({ short: 'Short', medium: 'Medium', long: 'Long' }).map(([k, l]) => `<button type="button" class="wr-mode" data-mode-pick="${k}" aria-pressed="false">${l}</button>`).join('')}<button type="button" class="wr-mode wr-listen" data-act="listen" aria-pressed="false">🔊 Listen</button></div>
+  <div class="wr-prefs no-print"><label>Open briefings in <select data-act="prefmode">${Object.entries(MODE_NAMES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><span>6:00 AM delivery: Short Command Brief · <strong>not active</strong> (awaiting the Founder’s decision)</span></div>`;
+}
+function applyMode(m, save) {
+  const doc = view.querySelector('.wr-doc'); if (!doc) return;
+  for (const k of Object.keys(MODE_NAMES)) doc.classList.toggle('mode-' + k, k === m);
+  doc.dataset.mode = m;
+  view.querySelectorAll('[data-mode-pick]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.modePick === m)));
+  if (save) setPrefMode(m);
+}
+function listen(btn) { // written AND audio: reads aloud exactly what the current mode shows
+  const synth = window.speechSynthesis;
+  if (!synth) { btn.textContent = '🔇 Audio not supported here'; return; }
+  if (synth.speaking) { synth.cancel(); btn.setAttribute('aria-pressed', 'false'); btn.textContent = '🔊 Listen'; return; }
+  const doc = view.querySelector('.wr-doc'), clone = doc.cloneNode(true);
+  clone.querySelectorAll('.no-print, .wr-key, .rh-actions, .ddbb-more').forEach(x => x.remove());
+  const live = document.createElement('div'); live.style.cssText = 'position:absolute;left:-9999px;width:600px'; live.className = doc.className; live.appendChild(clone); document.body.appendChild(live);
+  const text = clone.innerText.replace(/\s+\n/g, '\n').trim(); live.remove();
+  const parts = text.split(/\n+/).filter(Boolean); btn.setAttribute('aria-pressed', 'true'); btn.textContent = '⏹ Stop';
+  parts.forEach((t, i) => { const u = new SpeechSynthesisUtterance(t); u.rate = 1; if (i === parts.length - 1) u.onend = () => { btn.setAttribute('aria-pressed', 'false'); btn.textContent = '🔊 Listen'; }; synth.speak(u); });
+}
 let heldMem = null;
 function loadRun() { let r = heldMem; try { r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null') || heldMem; } catch { /* storage off: memory only */ } return r && r.date === todayISO() ? r : null; }
 function saveRun(r) { heldMem = r; try { localStorage.setItem(RUN_KEY, JSON.stringify(r)); } catch { /* memory only */ } }
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
-  view.querySelector('[data-act=back]').onclick = () => { renderMenu(); show('menu'); };
+  applyMode(prefMode());
+  view.querySelectorAll('[data-mode-pick]').forEach(x => x.onclick = () => applyMode(x.dataset.modePick, false));
+  const pm = view.querySelector('[data-act=prefmode]'); if (pm) { pm.value = prefMode(); pm.onchange = () => { setPrefMode(pm.value); applyMode(pm.value); }; }
+  const ls = view.querySelector('[data-act=listen]'); if (ls) ls.onclick = () => listen(ls);
+  // An alert or link pointing at a section this mode hides opens the Long briefing there.
+  view.querySelectorAll('.wr-doc a[href^="#sec-"]').forEach(a => a.onclick = e => { const t = view.querySelector(a.getAttribute('href')); if (t && !t.offsetParent) applyMode('long'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth' }); } });
+  view.querySelector('[data-act=back]').onclick = () => { try { speechSynthesis.cancel(); } catch { /* none */ } renderMenu(); show('menu'); };
   view.querySelector('[data-act=now]').onclick = () => openDDBB('now', null, { fresh: true });
   const rd = view.querySelector('[data-act=redraft]'); if (rd) rd.onclick = () => openDDBB('now', null, { fresh: true });
   const own = view.querySelector('[data-act=own]'); if (own && b && b._rhemaDraft) own.onclick = () => ownRhema(b, own, held);
@@ -582,7 +661,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
     sub = `Published archive · ${esc(longDate(b.briefing_date))}`;
   }
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
-  const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div>${mode === 'now' && b._runId ? `<div class="wr-runid">Run ID ${esc(b._runId)} · generated ${esc(b._runAt)}</div>` : ''}<p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p></header>`;
+  const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div>${mode === 'now' && b._runId ? `<div class="wr-runid">Run ID ${esc(b._runId)} · generated ${esc(b._runAt)}</div>` : ''}<p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p>${modeBar()}</header>`;
   const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
   viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">${mode === 'now' ? '↻ New run' : '▶ Generate now'}</button>`);
   let run = null;
@@ -718,4 +797,4 @@ async function start() {
   renderMenu();
 }
 document.querySelectorAll('.rc-tab').forEach(t => t.onclick = () => t.dataset.tab === 'designer' ? openDesigner(null) : show('menu'));
-start();
+start().then(() => { if (new URLSearchParams(location.search).get('ddbb') === 'today') openDDBB('now'); });

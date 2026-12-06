@@ -4,8 +4,7 @@
 // reads straight through; printing prints the version shown. The full daily LOGOS verse and the RHEMA word are
 // written out in every version. DESIGN ONLY: this reshapes what writtenDDBB() rendered and selects which of its
 // own sentences each version carries. It never changes a word, a number, a score or a record.
-// Kept from the approved five-screen design: the five divisions, royal blue and gold, the sticky
-// Short / Medium / Long selector with return-to-top, the bottom division navigator, the DI² slot.
+// Dec 5 review: no bottom bar; one sticky top bar carries Short / Medium / Long, Listen, DI² and return-to-top.
 
 const ICON = {
   book: '<path d="M2 5.5C4.5 4 8 4 12 6c4-2 7.5-2 10-.5V19c-2.5-1.5-6-1.5-10 .5-4-2-7.5-2-10-.5z"/><path d="M12 6v13.5"/>',
@@ -40,7 +39,7 @@ export function present(view, opts = {}) {
     mast.prepend(brand);
     mname = el('div', 'dp-modename');
     const date = mast.querySelector('.wr-date'); (date || brand).after(mname);
-    for (const s of ['.wr-runid', '.wr-mission', '.wr-prefs']) { const x = mast.querySelector(s); if (x) about.push(x); }
+    for (const s of ['.wr-runid', '.wr-mission']) { const x = mast.querySelector(s); if (x) about.push(x); }
   }
 
   /* ---------- Commander's Intent: written once, in every version ---------- */
@@ -66,18 +65,19 @@ export function present(view, opts = {}) {
       ps.forEach((p, i) => { if (i === 1) only('m l', p); else if (i > 1) only('l', p); }); // Short: the alert itself; Medium: + why and action; Long: + source
     });
     const note = alertsBox.querySelector(':scope > .wr-source'); if (note) only('m l', note);
-    const after = doc.querySelector('#sec-03'); if (after) after.after(s); else doc.querySelector('#sec-04')?.before(s);
+    const after = doc.querySelector('#sec-12') || doc.querySelector('#sec-03'); if (after) after.after(s); else doc.querySelector('#sec-04')?.before(s); // after the Declaration
   }
 
   /* ---------- 04 and Waiting on You: each item written at three depths ---------- */
   doc.querySelectorAll('#sec-04 .wr-item, #sec-verification .wr-item').forEach(it => {
-    const head = it.querySelector('.wr-itemhead'), body = [...it.querySelectorAll(':scope > p')].filter(p => p !== head);
+    const head = it.querySelector('.wr-itemhead'), body = [...it.querySelectorAll(':scope > p')].filter(p => p !== head && !p.classList.contains('wr-needed'));
     for (const p of body) {
       const parts = sentences(p.innerHTML);
       if (parts.length < 2) continue;
       const nextIdx = parts.findIndex(x => /recorded next step|What to check/i.test(x));
       const rateIdx = parts.findIndex(x => /rated RAC/i.test(x));
-      const keepShort = nextIdx >= 0 ? nextIdx : rateIdx >= 0 ? rateIdx : 0;
+      const hasNeed = !!it.querySelector('.wr-needed'); // Short carries the "Needed from you" line; the explanation is for Medium/Long
+      const keepShort = hasNeed ? -1 : nextIdx >= 0 ? nextIdx : rateIdx >= 0 ? rateIdx : 0;
       p.innerHTML = parts.map((x, i) => {
         const why = /^(Because it carries|It carries serious risk|Its risk is moderate)/.test(x.replace(/<[^>]+>/g, '').trim());
         return `<span data-modes="${i === keepShort ? 's m l' : why ? 'l' : 'm l'}">${x}</span>`;
@@ -89,26 +89,13 @@ export function present(view, opts = {}) {
     }
   });
 
-  /* ---------- Short condenses: it carries the day's word in full and leaves the standing material to Medium/Long ---------- */
-  doc.querySelectorAll('#sec-01 .wr-anchor, #sec-02 .wr-anchor').forEach(a => only('m l', a)); // the sections' fixed defining verses (John 1:1, Matthew 4:4)
-  const rhIntro = doc.querySelector('#sec-02 .rh-draft'); // the explanatory paragraph before the draft; the draft's own tag already says it is a draft
+  /* ---------- Short condenses by keeping each paragraph's first sentence (World Intelligence, What This Means) ---------- */
+  const rhIntro = doc.querySelector('#sec-02 .rh-draft'); // the explanatory paragraph before the draft; the draft's own tag says it is a draft
   if (rhIntro && rhIntro.previousElementSibling && rhIntro.previousElementSibling.tagName === 'P') only('m l', rhIntro.previousElementSibling);
-  const std = [...doc.querySelectorAll('#sec-11 .wr-label')].find(l => /standing/i.test(l.textContent));
-  if (std) { only('m l', std); for (let n = std.nextElementSibling; n && n.tagName === 'P' && !n.classList.contains('wr-label'); n = n.nextElementSibling) only('m l', n); }
-
-  // 09: Medium carries the written summary (totals + exceptions); the area-by-area table is for the complete version.
-  doc.querySelectorAll('#sec-09 > [data-modes="s"]').forEach(d => only('s m', d));
-  doc.querySelectorAll('#sec-09 > [data-modes="m l"]').forEach(d => only('l', d));
-
-  /* ---------- 13 and 14: Short and Medium name the Scriptures; Long writes each one out ---------- */
-  for (const key of ['13', '14']) {
-    const s = doc.querySelector(`#sec-${key}`); if (!s) continue;
-    s.querySelectorAll('.wr-golink').forEach(a => { const w = a.closest('[data-modes]'); (w && w !== s ? w : a.closest('p') || a).remove(); });
-    const longDiv = s.querySelector('[data-modes="l"]');
-    const refs = [...s.querySelectorAll('blockquote.ddbb-verse cite')].map(c => c.textContent.trim());
-    if (longDiv) { const intro = longDiv.querySelector(':scope > p:not(.rc-missing)'); if (intro) { const d = only('m l', el('div')); d.appendChild(intro); longDiv.before(d); } }
-    if (refs.length) { const r = only('s m', el('p', 'dp-refs', refs.map(r => `<span>${txt(r)}</span>`).join(' · '))); if (longDiv) longDiv.before(r); else s.appendChild(r); }
-  }
+  doc.querySelectorAll('#sec-05 .wr-intel > p, #sec-06 > p:not(.wr-label):not(.wr-source)').forEach(p => {
+    const parts = sentences(p.innerHTML); if (parts.length < 2) return;
+    p.innerHTML = parts.map((x, i) => `<span data-modes="${i === 0 ? 's m l' : 'm l'}">${x}</span>`).join(' ');
+  });
 
   /* ---------- Five divisions ---------- */
   const groups = [...doc.querySelectorAll(':scope > .wr-group')], divs = [];
@@ -132,28 +119,29 @@ export function present(view, opts = {}) {
     last.appendChild(box);
   }
 
-  /* ---------- Sticky selector + return to top ---------- */
-  const bar = el('div', 'dp-sticky no-print');
-  const dateTxt = mast && mast.querySelector('.wr-date') ? mast.querySelector('.wr-date').textContent.replace(/^\w+,\s*/, '').replace(/,\s*\d{4}$/, '') : '';
-  bar.innerHTML = `<span class="dp-st-title">DDBB${dateTxt ? ` · ${txt(dateTxt)}` : ''}</span><div class="dp-seg" role="group" aria-label="Briefing length"></div><button type="button" class="dp-top" aria-label="Return to top">${svg('up')}</button>`;
-  (mast ? [...mast.querySelectorAll('[data-mode-pick]')] : []).forEach(b => { const c = b.cloneNode(true); c.classList.add('dp-segbtn'); bar.querySelector('.dp-seg').appendChild(c); });
-  doc.prepend(bar);
+  /* ---------- One sticky top bar: Short / Medium / Long, Listen, DI², return to top ---------- */
+  const bar = el('div', 'dp-bar no-print');
+  bar.innerHTML = `<div class="dp-seg" role="group" aria-label="Briefing length"></div><span class="dp-tools"></span><button type="button" class="dp-top" aria-label="Return to top">${svg('up')}</button>`;
+  const modes = mast && mast.querySelector('.wr-modes');
+  if (modes) { modes.querySelectorAll('[data-mode-pick]').forEach(b => { b.classList.add('dp-segbtn'); bar.querySelector('.dp-seg').appendChild(b); }); const ls = modes.querySelector('[data-act=listen]'); if (ls) bar.querySelector('.dp-tools').appendChild(ls); modes.remove(); }
+  const note = mast && mast.querySelector('#ddbbListenNote');
+  (mast || doc).after(bar); if (note) bar.after(note);
   bar.querySelector('.dp-top').onclick = () => (mast || doc).scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  /* ---------- Bottom division navigator (DI² keeps its own slot beside it) ---------- */
-  const nav = el('nav', 'dp-nav no-print'); nav.setAttribute('aria-label', 'Briefing divisions');
-  nav.innerHTML = divs.map((d, i) => `<button type="button" data-div="${i}">${svg((DIVS.find(x => x[1] === d.dataset.nav) || DIVS[i] || ['', '', 'book'])[2])}<span>${txt(d.dataset.nav)}</span></button>`).join('');
-  doc.appendChild(nav);
-  nav.querySelectorAll('button').forEach(b => b.onclick = () => divs[+b.dataset.div].scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  // DI² sits in the bar next to Listen while the briefing is open, and goes back to its usual place when it is not.
+  const slot = bar.querySelector('.dp-tools');
+  let orb = null;
+  const dock = () => { const o = document.querySelector('.di-launch'); if (o && o.parentElement !== slot && doc.isConnected && !view.hidden) { orb = o; o.classList.add('dp-docked'); slot.appendChild(o); } };
+  const undock = () => { if (orb && orb.parentElement === slot || orb && !orb.isConnected) { orb.classList.remove('dp-docked'); document.body.appendChild(orb); } };
+  dock();
+  const watch = new MutationObserver(() => { if (!doc.isConnected) { undock(); watch.disconnect(); return; } if (view.hidden) undock(); else dock(); });
+  watch.observe(document.body, { childList: true }); // the orb is added by the DI² companion when it loads
+  watch.observe(view, { childList: true, attributes: true, attributeFilter: ['hidden'] }); // the briefing is replaced or hidden
 
   let current = 0;
   const onScroll = () => {
     if (!doc.isConnected) { window.removeEventListener('scroll', onScroll); return; }
-    const mr = mast ? mast.getBoundingClientRect() : { bottom: 0 };
-    bar.classList.toggle('dp-show', !view.hidden && mr.bottom < 0);
     let c = 0; divs.forEach((d, i) => { if (d.getBoundingClientRect().top < window.innerHeight * 0.35) c = i; });
     current = c;
-    nav.querySelectorAll('button').forEach((b, i) => b.toggleAttribute('aria-current', i === current));
   };
   window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -179,6 +167,7 @@ function sentences(html) {
     else if (!inTag && ch === '“') depth++; else if (!inTag && ch === '”') depth = Math.max(0, depth - 1);
     if (!inTag && depth === 0 && /[.!?”]/.test(ch) && html[i + 1] === ' ' && /[A-Z“<]/.test(html[i + 2] || '')) {
       if (ch === '”' && !/[.!?]”$/.test(cur)) continue;
+      if (/^(\d+|[A-Z])\.$/.test(cur.replace(/<[^>]+>/g, '').trim())) continue; // a list number ("1.") is not a sentence
       out.push(cur.trim()); cur = ''; i++;
     }
   }

@@ -148,6 +148,14 @@ body{background:linear-gradient(180deg,#eef3ff,#f7f4ea)}
 .wr-bad td{color:#8a1c1c;background:#fff1f1}
 .wr-close{margin:26px 0 8px;padding:18px;text-align:center;border-radius:14px;background:linear-gradient(135deg,#0b1f5c,#2a0f5c);color:#f3d77a;font:900 1.5rem/1.2 Georgia,serif;letter-spacing:.12em;box-shadow:0 6px 18px rgba(11,31,92,.25)}
 </style>
+<style id="rc-simple">
+.rc-signin{margin:10px 0;padding:10px 14px;border-radius:12px;background:#fff6d6;color:#6b4d05;font:600 .92rem/1.4 Inter,Arial,sans-serif}
+.rc-menuwrap{position:relative}.rc-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:9100;display:flex;flex-direction:column;min-width:210px;padding:6px;border:1px solid #c8d8ff;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(6,17,63,.2)}
+.rc-pop[hidden]{display:none}.rc-pop button{min-height:44px;text-align:left;padding:8px 12px;border:0;border-radius:8px;background:transparent;font:700 .92rem Inter,Arial,sans-serif;color:#0c1475;cursor:pointer}.rc-pop button:hover{background:#eef3ff}
+.gg-about-scripture{margin-top:10px}.gg-about-scripture .ddbb-verse{color:#3a2a03}.gg-about-scripture .wr-source{color:#dce8ff;font-size:.85rem}
+#ggAboutPrefs .wr-prefs select{font:inherit;padding:4px 8px;border-radius:8px}
+@media print{.rc-signin,.dome-global-orb,.di-launch,.module-about,html body .dome-enterprise-brand,html body.dome-module-page header.dome-std-head.head,html body header.dome-std-head,html body .dome-global-drawer,html body .dome-global-backdrop,html body .dome-global-bar{display:none!important}}
+</style>
 <style id="ddbb-runid">.wr-runid{margin-top:4px;font:700 .78rem/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;color:#f3d77a;opacity:.9}</style>
 
 <style id="ddbb-modes">
@@ -179,20 +187,14 @@ body{background:linear-gradient(180deg,#eef3ff,#f7f4ea)}
 @media (max-width:600px){.wr-mode{flex:1 1 auto;padding:9px 10px}.wr-listen{margin-left:0;flex-basis:100%}}
 </style>
 </head><body>
-<header class="head"><div class="module-brand"><img class="module-emblem" src="/dome-cockpit/assets/gegraptai-official-emblem.jpeg" alt="GEGRAPTAI emblem"><div class="module-title"><small>01 · BRIEFINGS &amp; REPORTS</small><h1>GEGRAPTAI™</h1><p>“It is written.” · Matthew 4:4 (KJV)</p></div></div><details class="module-about"><summary>About GEGRAPTAI™</summary><div class="about-content"><p><strong>Greek:</strong> γέγραπται · <i>gegraptai</i> · “It is written”</p><p><strong>Why This Name:</strong> GEGRAPTAI was chosen because Scripture is the written authority against which teaching, intelligence, direction, and confession are tested and grounded. Jesus repeatedly answered temptation and error with the governing declaration, “It is written.”</p><p><strong>Matthew 4:4 (KJV):</strong> “But he answered and said, It is written, Man shall not live by bread alone, but by every word that proceedeth out of the mouth of God.”</p><p><strong>Function:</strong> Provides a focused daily Kingdom briefing for Scripture-grounded intelligence, directives, and confession without exposing unnecessary system machinery.</p></div></details></header>
+<header class="head"><div class="module-brand"><img class="module-emblem" src="/dome-cockpit/assets/gegraptai-official-emblem.jpeg" alt="GEGRAPTAI emblem"><div class="module-title"><small>01 · BRIEFINGS &amp; REPORTS</small><h1>GEGRAPTAI™</h1><p>“It is written.” · Matthew 4:4 (KJV)</p></div></div><details class="module-about"><summary>About GEGRAPTAI™</summary><div class="about-content"><p><strong>Greek:</strong> γέγραπται · <i>gegraptai</i> · “It is written”</p><p><strong>Why This Name:</strong> GEGRAPTAI was chosen because Scripture is the written authority against which teaching, intelligence, direction, and confession are tested and grounded. Jesus repeatedly answered temptation and error with the governing declaration, “It is written.”</p><p><strong>Matthew 4:4 (KJV):</strong> “But he answered and said, It is written, Man shall not live by bread alone, but by every word that proceedeth out of the mouth of God.”</p><p><strong>Function:</strong> Provides a focused daily Kingdom briefing for Scripture-grounded intelligence, directives, and confession without exposing unnecessary system machinery.</p><div id="ggAboutPrefs"></div><div id="ggAboutScripture" class="gg-about-scripture"><p class="muted">Loading the standing Scriptures…</p></div></div></details></header>
 <main class="rc-wrap">
-<section class="rc-hero">
-  <div class="ddbb-kicker">GEGRAPTAI™ · REPORT CENTER</div>
-  <h2>Briefings &amp; Reports</h2>
-  <p>Choose a report and run it, or design your own. The Divine Daily Bread Briefing publishes each morning at 6:00 AM and can be run on demand any time.</p>
-  <div class="rc-tabs" role="tablist"><button type="button" class="rc-tab" data-tab="menu" aria-selected="true">📋 Reports</button><button type="button" class="rc-tab" data-tab="designer" aria-selected="false">🛠 Report Designer</button></div>
-  <div id="rcStatus">Checking sign-in…</div>
-</section>
+<div id="rcStatus" class="rc-signin" hidden></div>
 <section id="rcMenu" aria-label="Reports"></section>
 <section id="rcView" hidden aria-live="polite"></section>
 <section id="rcDesigner" hidden aria-label="Report designer"></section>
 </main>
-<link rel="stylesheet" href="./ddbb-present.css?v=20261205b">
-<script type="module" src="./report-center.js?v=20261205b"></script>
+<link rel="stylesheet" href="./ddbb-present.css?v=20261205e">
+<script type="module" src="./report-center.js?v=20261205e"></script>
 <script src="../dome-global-nav.js" defer></script>
 </body></html>

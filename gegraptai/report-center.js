@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261205e'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261206a'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -218,7 +218,7 @@ function show(which) {
 }
 function viewerShell(title, sub, body, tools = '', opts = {}) {
   const back = opts.ddbb ? '' : '<button type="button" class="rc-btn ghost" data-act="back">← Back</button>';
-  const menuBtn = '<span class="rc-menuwrap"><button type="button" class="rc-btn ghost" data-act="menu" aria-haspopup="true" aria-expanded="false">☰ Menu</button><span class="rc-pop" hidden><button type="button" data-go="designer">🛠 Report Designer</button><button type="button" data-go="reports">📋 Other reports</button>' + (opts.ddbb ? '' : '<button type="button" data-go="ddbb">🍞 Today’s briefing</button>') + '</span></span>';
+  const menuBtn = '<span class="rc-menuwrap"><button type="button" class="rc-btn ghost" data-act="menu" aria-haspopup="true" aria-expanded="false">☰ Briefing menu</button><span class="rc-pop" hidden>' + (opts.ddbb ? `<span class="rc-popset">${prefsSelect()}</span>` : '') + '<button type="button" data-go="designer">🛠 Report Designer</button><button type="button" data-go="reports">📋 Other reports</button>' + (opts.ddbb ? '' : '<button type="button" data-go="ddbb">🍞 Today’s briefing</button>') + '</span></span>';
   view.innerHTML = `<div class="rc-viewbar no-print">${back}${tools}<button type="button" class="rc-btn ghost" data-act="print">🖨 Print</button><span class="rc-spacer"></span>${menuBtn}</div>
   <div class="rc-printhead"><div class="rc-kicker">GEGRAPTAI™ · REPORT</div><h2>${esc(title)}</h2><div class="rc-sub">${sub}</div></div>${body}`;
   const bk = view.querySelector('[data-act=back]'); if (bk) bk.onclick = () => openDDBB('now');
@@ -775,16 +775,26 @@ function modeBar() {
   return `<div class="wr-modes no-print" role="group" aria-label="Briefing length">${Object.entries({ short: 'Short', medium: 'Medium', long: 'Long' }).map(([k, l]) => `<button type="button" class="wr-mode" data-mode-pick="${k}" aria-pressed="false">${l}</button>`).join('')}<button type="button" class="wr-mode wr-listen" data-act="listen" aria-pressed="false">🔊 Listen</button></div><p id="ddbbListenNote" class="wr-listennote no-print" role="status" hidden></p>`;
 }
 // Briefing preferences live in About GEGRAPTAI™ (Dec 5 review), not in the briefing.
+function prefsSelect() { return `<label class="gg-prefmode">Open briefings in <select data-act="prefmode">${Object.entries(MODE_NAMES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>`; }
 function prefsHTML() {
-  return `<p><strong>Briefing settings</strong></p><div class="wr-prefs"><label>Open briefings in <select data-act="prefmode">${Object.entries(MODE_NAMES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div><p>6:00 AM delivery: Short Command Brief · <strong>not active</strong> (awaiting the Founder’s decision on where it runs).</p>`;
+  return `<p><span class="label">Briefing settings</span></p><div class="wr-prefs">${prefsSelect()}</div><p>6:00 AM delivery: Short Command Brief · <strong>not active</strong> (awaiting the Founder’s decision on where it runs).</p>`;
 }
-async function fillAbout() { // the permanent Scriptures that left the daily report (Everyday Everything, Scripture Foundation, KUBERNĒSIS)
-  const box = document.getElementById('ggAboutScripture'); if (!box || box.dataset.filled) return;
-  await ensureKJV(); box.dataset.filled = '1';
+function wirePrefs() { // every "Open briefings in" control on the page (Menu and About) reads and writes the same setting
+  document.querySelectorAll('[data-act=prefmode]').forEach(pm => { pm.value = prefMode(); pm.onchange = () => { setPrefMode(pm.value); document.querySelectorAll('[data-act=prefmode]').forEach(o => { o.value = pm.value; }); applyMode(pm.value); }; });
+}
+// About GEGRAPTAI™ (Menu › ⓘ About): the permanent Scriptures that left the daily report. Verse text is retrieved
+// word-for-word from the King James Version, never written by the system. Genesis 1:26–28 is written out once.
+async function fillAbout() {
+  document.querySelectorAll('[data-gg-prefs]').forEach(x => { if (!x.dataset.filled) { x.innerHTML = prefsHTML(); x.dataset.filled = '1'; } });
+  wirePrefs();
+  const boxes = [...document.querySelectorAll('[data-gg-about-scripture]')].filter(x => !x.dataset.filled); if (!boxes.length) return;
+  boxes.forEach(x => { x.dataset.filled = 'loading'; });
+  await ensureKJV();
   const ev = EVERYDAY.filter(r => !FOUNDATION.includes(r));
-  box.innerHTML = `<p><strong>Everyday Everything™</strong> — Christ holds all things together, and in Him we have been given all things that pertain to life and godliness. Everyday Everything™ is dominion over all of it.</p>${ev.map(kjvVerse).join('')}<p class="wr-source">Genesis 1:26–28 belongs here too; it is written out once, under Scripture Foundation.</p>
-  <p><strong>Scripture Foundation</strong> — the permanent foundation of the briefing. Matthew 4:4 (written out above): man lives by every word that proceeds out of the mouth of God. Genesis 1:26–28 is the governing LOGOS of the Dominion1st assignment — made in God’s image to have dominion — distinct from each day’s LOGOS.</p>${kjvVerse('Genesis 1:26-28')}
-  <p><strong>KUBERNĒSIS™</strong> — the governing gift: oversight that keeps every member of the body working in its place.</p>${KUB.map(kjvVerse).join('')}`;
+  const html = `<div class="gg-about-block"><p><span class="label">Scripture Foundation</span></p><p>The permanent foundation of the briefing. Matthew 4:4 (written out above): man lives by every word that proceeds out of the mouth of God. Genesis 1:26–28 is the governing LOGOS of the Dominion1st assignment — made in God’s image to have dominion — distinct from each day’s LOGOS.</p>${kjvVerse('Genesis 1:26-28')}</div>
+  <div class="gg-about-block"><p><span class="label">Everyday Everything™</span></p><p>Christ holds all things together, and in Him we have been given all things that pertain to life and godliness. Everyday Everything™ is dominion over all of it.</p>${ev.map(kjvVerse).join('')}<p class="gg-note">The fifth Everyday Everything™ Scripture, Genesis 1:26–28, is written out once, under Scripture Foundation above.</p></div>
+  <div class="gg-about-block"><p><span class="label">KUBERNĒSIS™</span></p><p>KUBERNĒSIS is the governing gift — oversight that keeps every member of the body working in its place.</p>${KUB.map(kjvVerse).join('')}</div>`;
+  boxes.forEach(x => { x.innerHTML = html; x.dataset.filled = '1'; });
 }
 function applyMode(m, save) {
   const doc = view.querySelector('.wr-doc'); if (!doc) return;
@@ -833,18 +843,33 @@ function listen(btn) { // reads aloud exactly what the current version shows
   setTimeout(() => { if (listenState === st && !st.started && !synth.speaking) listenReset(btn, 'No audio started. On iPhone, check that the side Ring/Silent switch is not on silent and the volume is up, then tap Listen again.'); }, 4000);
 }
 let heldMem = null;
-function loadRun() { let r = heldMem; try { r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null') || heldMem; } catch { /* storage off: memory only */ } return r && r.date === todayISO() ? r : null; }
-function saveRun(r) { heldMem = r; try { localStorage.setItem(RUN_KEY, JSON.stringify(r)); } catch { /* memory only */ } }
+function loadLocalRun() { let r = heldMem; try { r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null') || heldMem; } catch { /* storage off: memory only */ } return r || null; }
+// Opening the briefing shows the latest existing run — on any device — and never writes a new one (Dec 6 review).
+// A new run is written only by "Generate now" (or the scheduled delivery), and is stored so every device sees it.
+async function loadRun() {
+  const local = loadLocalRun();
+  if (!session) return local;
+  try {
+    const { data } = await sb.from('ddbb_runs').select('run_id,run_date,generated_at,sub,html,meta').order('generated_at', { ascending: false }).limit(1);
+    const r = data && data[0];
+    if (r && (!local || !local.at || new Date(r.generated_at) >= new Date(local.at))) return { date: r.run_date, id: r.run_id, sub: r.sub, html: r.html, b: (r.meta && r.meta.b) || null, at: r.generated_at };
+  } catch { /* fall back to this device's last run */ }
+  return local;
+}
+function saveRun(r) {
+  r.at = r.at || new Date().toISOString(); heldMem = r;
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(r)); } catch { /* memory only */ }
+  if (session) sb.from('ddbb_runs').insert({ run_id: r.id, run_date: r.date, generated_at: r.at, sub: r.sub, html: r.html, meta: { b: r.b } }).then(() => {}, () => {});
+}
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
   present(view, { modeNames: MODE_NAMES }); // five-division layout; reshapes what was written, never rewrites it
   const urlMode = new URLSearchParams(location.search).get('mode');
   applyMode(MODE_NAMES[urlMode] ? urlMode : prefMode()); // the "Open briefings in" setting decides how a briefing opens
-  const ap = document.getElementById('ggAboutPrefs'); if (ap && !ap.dataset.filled) { ap.innerHTML = prefsHTML(); ap.dataset.filled = '1'; }
   fillAbout();
-  view.querySelectorAll('[data-mode-pick]').forEach(x => x.onclick = () => { applyMode(x.dataset.modePick, false); if (held) { held.lastMode = x.dataset.modePick; saveRun(held); } });
-  const pm = document.querySelector('[data-act=prefmode]'); if (pm) { pm.value = prefMode(); pm.onchange = () => { setPrefMode(pm.value); applyMode(pm.value); }; }
+  view.querySelectorAll('[data-mode-pick]').forEach(x => x.onclick = () => applyMode(x.dataset.modePick, false)); // changes this reading only; the default is the setting
+  wirePrefs();
   listenReset(); view.querySelectorAll('[data-act=listen]').forEach(ls => ls.onclick = () => listen(ls));
   // An alert or link pointing at a section this mode hides opens the Long briefing there.
   view.querySelectorAll('.wr-doc a[href^="#sec-"]').forEach(a => a.onclick = e => { const t = view.querySelector(a.getAttribute('href')); if (t && (a.dataset.golong || !t.offsetParent)) applyMode('long'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth' }); } });
@@ -854,9 +879,16 @@ function wireDDBB(b, held) {
   const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
 }
 async function openDDBB(mode, dateISO, opts = {}) {
-  const held = mode === 'now' && !opts.fresh ? loadRun() : null;
-  if (held) { // re-read: the same run, word for word
+  const held = mode === 'now' && !opts.fresh ? await loadRun() : null;
+  if (mode === 'now' && !opts.fresh && !held) { // nothing has been generated yet: say so — do not generate on open
     show('view');
+    viewerShell('Divine Daily Bread Briefing', 'No briefing has been generated yet', '<div class="rc-note">No briefing run exists yet. Tap <strong>▶ Generate now</strong> to write today’s briefing.</div>', '<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>', { ddbb: true });
+    view.querySelector('[data-act=now]').onclick = () => openDDBB('now', null, { fresh: true });
+    return;
+  }
+  if (held) { // re-read: the latest run, word for word
+    show('view');
+    if (held.date !== todayISO()) held.sub = `${held.sub} · <strong>latest run (${esc(longDate(held.date))})</strong> — tap ▶ Generate now for today`;
     const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
     viewerShell('Divine Daily Bread Briefing', held.sub, held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
     wireDDBB(held.b, held); return;
@@ -963,7 +995,7 @@ function card(r, custom) {
   const src = r.design ? SOURCES[r.design.source] : null;
   const lock = src && src.auth && !session ? '<span class="rc-lock">Sign-in required</span>' : '';
   const actions = r.special === 'ddbb'
-    ? `${loadRun() ? `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">📄 Today’s run (${esc(loadRun().id.slice(-6, -4))}:${esc(loadRun().id.slice(-4, -2))})</button><button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="fresh">↻ New run</button>` : `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">▶ Generate now</button>`}<button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="published">Published archive</button>`
+    ? `${loadLocalRun() ? `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">📄 Today’s run (${esc(loadLocalRun().id.slice(-6, -4))}:${esc(loadLocalRun().id.slice(-4, -2))})</button><button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="fresh">↻ New run</button>` : `<button type="button" class="rc-btn gold" data-run="${r.id}" data-mode="now">▶ Generate now</button>`}<button type="button" class="rc-btn ghost" data-run="${r.id}" data-mode="published">Published archive</button>`
     : `<button type="button" class="rc-btn" data-run="${r.id}">▶ Run</button>${r.design ? `<button type="button" class="rc-btn ghost" data-edit="${r.id}">${custom ? 'Edit' : 'Copy to designer'}</button>` : ''}${custom ? `<button type="button" class="rc-btn ghost danger" data-del="${r.id}">Delete</button>` : ''}`;
   return `<article class="rc-report${r.special === 'ddbb' ? ' featured' : ''}"><div class="rc-icon" aria-hidden="true">${r.icon || '📄'}</div><div class="rc-meta"><h3>${esc(r.name)}</h3><p>${esc(r.blurb || (src ? src.label : ''))}</p><div class="rc-tags">${src ? `<span class="rc-src">${esc(src.label)}</span>` : ''}${lock}</div></div><div class="rc-actions">${actions}</div></article>`;
 }
@@ -1049,6 +1081,10 @@ async function start() {
   // A status line appears only when something needs doing (signing in).
   if (session) { st.hidden = true; st.innerHTML = ''; }
   else { st.hidden = false; st.innerHTML = '<span class="rc-warn">● Signed out — sign in to read TETELESTAI™ and the briefing archive.</span> <button type="button" class="rc-btn ghost" id="rcSignIn">Sign in</button>'; const si = $('#rcSignIn'); if (si) si.onclick = signIn; }
-  renderMenu();
+  renderMenu(); fillAbout();
+  // The DOME menu builds "About GEGRAPTAI™" from its template when the page frame is ready — fill it as soon as it appears.
+  const aboutWatch = new MutationObserver(() => { if (document.querySelector('[data-gg-about-scripture]:not([data-filled]), [data-gg-prefs]:not([data-filled])')) fillAbout(); });
+  aboutWatch.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('load', fillAbout);
 }
 start().then(() => { const q = new URLSearchParams(location.search); if (q.get('report') === 'menu') show('menu'); else if (q.get('designer')) openDesigner(null); else openDDBB('now'); });

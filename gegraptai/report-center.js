@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207d'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207e'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -973,6 +973,8 @@ const fingerprint = html => { let h = 5381; for (let i = 0; i < html.length; i++
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
+  // The content code is shown on the visible revision line (added on display — the stored text itself is not changed).
+  if (held && held.html) view.querySelectorAll('.wr-runid').forEach(x => { if (!x.querySelector('.wr-fp')) x.insertAdjacentHTML('beforeend', ` · <span class="wr-fp">Content ${fingerprint(held.html)}</span>`); });
   present(view, { modeNames: MODE_NAMES }); // five-division layout; reshapes what was written, never rewrites it
   const urlMode = new URLSearchParams(location.search).get('mode');
   applyMode(MODE_NAMES[urlMode] ? urlMode : prefMode()); // the "Open briefings in" setting decides how a briefing opens

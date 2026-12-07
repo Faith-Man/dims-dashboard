@@ -237,3 +237,25 @@
 .dp.dv-notrend.dv-nostatus .ch-status-rule{display:none}
 .dp:not(.dv-notrend) .ch-status-rule,.dp:not(.dv-nostatus) .ch-status-rule{display:block}
 @media print{.dp .ch-status{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* Section 05 visual-first heatmap (Dec 7) — the dominant element; rows below are detail */
+.dp .ch-heat{margin:4px 0 14px;padding:12px;border:1px solid #e6dcc0;border-radius:14px;background:#fffdf7}
+.dp .ch-heat-h{margin:0 0 10px!important;font:800 1.05rem/1.3 var(--serif)!important;color:var(--blue)!important}
+.dp .ch-heat-grid{display:grid;grid-template-columns:minmax(58px,.9fr) repeat(6,minmax(0,1fr));gap:3px}
+.dp .ch-heat-corner{font:700 .62rem/1.2 var(--sans);color:#667085;align-self:end;padding-bottom:3px}
+.dp .ch-heat-x{font:700 .62rem/1.15 var(--sans);color:#475467;text-align:center;align-self:end;padding-bottom:3px;overflow-wrap:anywhere}
+.dp .ch-heat-y{display:flex;flex-direction:column;justify-content:center;padding:4px 6px;border-left:5px solid var(--tc);background:#fff;border-radius:6px}
+.dp .ch-heat-y b{font:800 .78rem/1.1 var(--sans);color:var(--tc)}.dp .ch-heat-y span{font:600 .6rem/1.15 var(--sans);color:#667085}
+.dp .ch-heat-c{min-height:48px;border-radius:6px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:3px;padding:3px}
+.dp .ch-h1{background:#eef4ef}.dp .ch-h2{background:#fdf3d7}.dp .ch-h3{background:#fbdcb4}.dp .ch-h4{background:#f6b38c}.dp .ch-h5{background:#ec8a7c}
+.dp .ch-heat-c:not(.ch-heat-on){opacity:.55}
+.dp .ch-heat-on{outline:2px solid #1b2a4a;outline-offset:-2px;opacity:1}
+.dp .ch-heat-chip{display:inline-flex;flex-direction:column;align-items:center;min-width:26px;padding:2px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);text-decoration:none;color:#1b2a4a}
+.dp .ch-heat-chip b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1b2a4a;color:#fff;font:800 .8rem/1 var(--sans)}
+.dp .ch-heat-chip span{font:700 .52rem/1.2 var(--sans);margin-top:2px;white-space:nowrap}.dp .ch-heat-chip i{font:700 .55rem/1.1 var(--sans);color:#B42318;font-style:normal}
+.dp .ch-heat-key{margin:10px 0 6px;padding:0;list-style:none;display:grid;gap:4px;font:600 .8rem/1.35 var(--sans);color:#344054}
+.dp .ch-heat-key a{text-decoration:none;color:var(--blue);font-weight:800}.dp .ch-heat-key b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1b2a4a;color:#fff;font-size:.72rem;margin-right:3px}
+.dp .ch-heat-n{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:6px;border-radius:50%;background:#1b2a4a;color:#fff;font:800 .78rem/1 var(--sans);vertical-align:1px}
+.dp .ch-heat-detail{margin-top:6px}
+@media(min-width:640px){.dp .ch-heat-c{min-height:64px}.dp .ch-heat-x,.dp .ch-heat-corner{font-size:.72rem}.dp .ch-heat-chip span{font-size:.6rem}}
+@media print{.dp .ch-heat-c,.dp .ch-heat-chip b,.dp .ch-heat-n,.dp .ch-heat-key b{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

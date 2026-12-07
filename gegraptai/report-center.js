@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207f'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207g'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -1027,12 +1027,55 @@ async function enhanceKPIs(held) {
   const grid = view.querySelector('.ch-kpis');
   if (grid && !view.querySelector('.ch-status-rule')) grid.insertAdjacentHTML('afterend', `<p class="ch-scale ch-status-rule">Trends: each stored run of this briefing up to this one (${hist.length} ${hist.length === 1 ? 'run' : 'runs'}). Status words — projects and tasks: On Track if not above the first run shown, Watch if up by 5% or less, At Risk if up by more. Overdue: On Track at 0, Watch up to 10% of open tasks, At Risk above that. RAC 1–2: On Track at 0, At Risk if any item is RAC 1 or RAC 1–2 is over 10% of open items, otherwise Watch.</p>`);
 }
+// ---- Section 05 visual-first: RAC × days-overdue heatmap (Founder, Dec 7 9:13 AM) ----
+// Built on display from the five rows already written in the stored run — RAC from each row's badge, days overdue
+// from its "N days overdue" mark, "due" / "no target date" from its own sentence. Nothing is invented and the stored
+// text is not changed. Shown in every length; length only decides how much is written under it.
+const HM_COLS = [['none', 'No target date'], ['due', 'Not yet due'], ['d30', '1–30 days'], ['d90', '31–90 days'], ['d180', '91–180 days'], ['d181', 'Over 180 days']];
+function heatmap05() {
+  const sec = [...view.querySelectorAll('.wr-doc section')].find(x => /^05\b/.test((x.querySelector('h3') || {}).textContent || ''));
+  if (!sec || sec.querySelector('.ch-heat')) return;
+  const rows = [...sec.querySelectorAll('.ch-row')]; if (!rows.length) return;
+  const items = rows.map((row, i) => {
+    const badge = (row.querySelector('.ch-badge') || {}).textContent || '', m = badge.match(/RAC (\d)/), rac = m ? Number(m[1]) : null;
+    const od = Number(((row.querySelector('.ch-over') || {}).textContent || '').replace(/[^\d]/g, '')) || 0, txt = row.textContent;
+    const col = od ? (od <= 30 ? 'd30' : od <= 90 ? 'd90' : od <= 180 ? 'd180' : 'd181') : /It is due /.test(txt) ? 'due' : 'none';
+    const pct = (row.querySelector('.ch-pct-n') || {}).textContent || '% complete not recorded';
+    const num = (row.querySelector('.wr-num') || {}).textContent || '', title = (row.querySelector('.wr-itemhead strong') || {}).textContent || '';
+    row.id = row.id || `att-${i + 1}`;
+    return { i: i + 1, id: row.id, rac, od, col, pct, num, title, badge };
+  });
+  const racs = [1, 2, 3, 4, 5], heat = (rac, ci) => { // 0 (calm) … 9 (worst): severity and lateness together
+    const sev = 5 - rac, late = [0, 0, 1, 2, 3, 4][ci]; return Math.min(9, sev * 1.5 + late * 1.1);
+  };
+  const shade = h => h >= 7 ? 'h5' : h >= 5.5 ? 'h4' : h >= 4 ? 'h3' : h >= 2.5 ? 'h2' : 'h1';
+  const cell = (rac, ci) => {
+    const here = items.filter(x => x.rac === rac && x.col === HM_COLS[ci][0]);
+    const chips = here.map(x => `<a class="ch-heat-chip" href="#${x.id}" title="${esc(`${x.title} — ${x.badge}${x.od ? `, ${x.od} days overdue` : ''}, ${x.pct}`)}"><b>${x.i}</b>${x.od ? `<i>${x.od}d</i>` : ''}</a>`).join('');
+    return `<div class="ch-heat-c ch-${shade(heat(rac, ci))}${here.length ? ' ch-heat-on' : ''}" role="cell" aria-label="${esc(`RAC ${rac}, ${HM_COLS[ci][1]}${HM_COLS[ci][0].startsWith('d') ? ' overdue' : ''}: ${here.length ? here.map(x => `${x.num} ${x.title}`).join('; ') : 'none'}`)}">${chips}</div>`;
+  };
+  const unscored = items.filter(x => !x.rac);
+  const grid = `<div class="ch-heat" role="table" aria-label="What requires your attention: ${items.length} items by risk level and days overdue">
+    <p class="ch-heat-h">Risk × lateness — the ${items.length} items that need you now</p>
+    <div class="ch-heat-grid" role="rowgroup">
+      <div class="ch-heat-corner" role="columnheader">RAC ↓ · Overdue →</div>${HM_COLS.map(([, l]) => `<div class="ch-heat-x" role="columnheader">${l}</div>`).join('')}
+      ${racs.map(rac => `<div class="ch-heat-y ch-t-${RAC_TONE[rac]}" role="rowheader"><b>RAC ${rac}</b><span>${esc(RAC_NAME[rac])}</span></div>${HM_COLS.map((_, ci) => cell(rac, ci)).join('')}`).join('')}
+    </div>
+    ${unscored.length ? `<p class="ch-scale">Not yet scored (no RAC, so not placed): ${unscored.map(x => esc(x.num || x.title)).join(', ')}.</p>` : ''}
+    <ol class="ch-heat-key">${items.map(x => `<li><a href="#${x.id}"><b>${x.i}</b> ${esc(x.num)}</a> <span>${esc(x.badge || 'Unscored')} · ${x.od ? `${x.od} days overdue` : x.col === 'due' ? 'not yet due' : 'no target date'} · ${esc(x.pct)}</span></li>`).join('')}</ol>
+    <p class="ch-scale">Up is more severe (RAC 1 at the top); right is later. The redder the square, the higher the risk and the longer it has waited. Each number is one item — tap it for its detail below.</p>
+  </div>`;
+  const first = sec.querySelector('.wr-parthead');
+  (first || sec.firstElementChild).insertAdjacentHTML('afterend', grid + '<p class="wr-label ch-heat-detail">Detail — each item</p>');
+  rows.forEach((row, i) => { const h = row.querySelector('.wr-itemhead'); if (h && !h.querySelector('.ch-heat-n')) h.insertAdjacentHTML('afterbegin', `<span class="ch-heat-n">${i + 1}</span>`); });
+}
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
   // The content code is shown on the visible revision line (added on display — the stored text itself is not changed).
   if (held && held.html) view.querySelectorAll('.wr-runid').forEach(x => { if (!x.querySelector('.wr-fp')) x.insertAdjacentHTML('beforeend', ` · <span class="wr-fp">Content ${fingerprint(held.html)}</span>`); });
   present(view, { modeNames: MODE_NAMES }); // five-division layout; reshapes what was written, never rewrites it
+  if (held && held.html) heatmap05(); // runs only — a published edition (e.g. Dec 4) is left exactly as it was
   const urlMode = new URLSearchParams(location.search).get('mode');
   applyMode(MODE_NAMES[urlMode] ? urlMode : prefMode()); // the "Open briefings in" setting decides how a briefing opens
   fillAbout();

@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207b'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207c'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -868,7 +868,7 @@ async function loadPublished() {
 // A generated run is a document: once written it reads the same on every re-read (live finding 2026-12-05 02:44).
 // It is held in this browser until someone deliberately starts a new run. Publishing (a database write) is what
 // makes one copy everyone reads — that needs the Founder's approval and is not done here.
-const RUN_KEY = 'gegraptai-ddbb-run-v4'; // v4: Dec 5 review structure (12 sections, renamed divisions) // v2: three-mode briefing (runs saved before it lack the mode markup)
+const RUN_KEY = 'gegraptai-ddbb-run-v5'; // v5: Dec 7 chart build — a run saved on a device before it has no chart markup and is not shown; // v4: Dec 5 review structure (12 sections, renamed divisions) // v2: three-mode briefing (runs saved before it lack the mode markup)
 // Three presentation modes of ONE briefing. Switching modes only changes what is shown — it never regenerates.
 const MODE_KEY = 'gegraptai-ddbb-mode', MODE_NAMES = { short: 'Short Command Brief', medium: 'Medium', long: 'Long — full briefing' };
 function prefMode() { const u = new URLSearchParams(location.search).get('mode'); if (MODE_NAMES[u]) return u; try { const m = localStorage.getItem(MODE_KEY); if (MODE_NAMES[m]) return m; } catch { /* default */ } return 'short'; }
@@ -950,7 +950,7 @@ function loadLocalRun() { let r = heldMem; try { r = JSON.parse(localStorage.get
 // A new run is written only by "Generate now" (or the scheduled delivery), and is stored so every device sees it.
 async function loadRun() {
   const local = loadLocalRun();
-  if (!session) return local;
+  if (!session) return null; // signed out: show nothing rather than an older copy held on this device
   try {
     const { data } = await sb.from('ddbb_runs').select('run_id,run_date,generated_at,sub,html,meta').order('generated_at', { ascending: false }).limit(1);
     const r = data && data[0];
@@ -986,6 +986,10 @@ async function openDDBB(mode, dateISO, opts = {}) {
     show('view');
     viewerShell('Divine Daily Bread Briefing', 'No briefing has been generated yet', '<div class="rc-note">No briefing run exists yet. Tap <strong>▶ Generate now</strong> to write today’s briefing.</div>', '<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>', { ddbb: true });
     view.querySelector('[data-act=now]').onclick = () => openDDBB('now', null, { fresh: true });
+    if (!session) { // the latest run is kept in DIMS and read only when signed in — never fall back to an old copy on this device
+      view.querySelector('.rc-note').innerHTML = 'You are signed out. The latest briefing run is kept in DIMS and opens once you sign in. <button type="button" class="rc-btn gold" data-act="signin-run">Sign in</button>';
+      view.querySelector('[data-act=signin-run]').onclick = signIn;
+    }
     return;
   }
   if (held) { // re-read: the latest run, word for word

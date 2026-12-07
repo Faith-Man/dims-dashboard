@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207c'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207d'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -342,18 +342,23 @@ function oversight(ctx) {
   }).join('');
   return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Leading item</th></tr></thead><tbody>${body}</tbody></table></div><p class="wr-source">Read live from TETELESTAI™ open projects; each project is placed in an area by its stream and title (anything not matched sits under Core). Priority is the highest risk level (RAC) in the area. Where a status or priority cannot be established it is marked Unverified, never assumed.</p>`;
 }
-function oversightBars(ctx) { // the eight areas on one shared scale: open projects, with the RAC 1–2 share marked
-  const names = ['Core', 'Teaching Archives', 'Admin/Legal', 'Branding/Design', 'Prophetic Systems', 'Finance (DTS)', 'Media', 'Legacy'];
-  const by = Object.fromEntries(names.map(n => [n, []]));
-  for (const p of ctx.projects) by[AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0]].push(p);
-  const rows = names.map(n => { const it = by[n], top = it[0]; return { label: n, n: it.length, hi: it.filter(isHigh).length, note: top ? `Leading: ${esc(dec(top.title))}${RAC(top) ? ` (RAC ${RAC(top)})` : ''}.` : 'No open project on record — unverified, not assumed healthy.' }; });
-  const lead = [...rows].sort((a, c) => c.n - a.n)[0], hiAreas = rows.filter(r => r.hi).map(r => r.label);
-  return `${hbars(rows, { label: 'Open projects by oversight area', noteModes: 'm l', unit: n => n === 1 ? 'open project' : 'open projects', scale: 'Bars: open projects per area, on one shared scale, longest first. The red part is the share at RAC 1–2.' })}<p class="ch-explain">${esc(`Most open work sits in ${lead.label} (${plural(lead.n, 'open project')}). ${hiAreas.length ? `RAC 1–2 exceptions are in ${andList(hiAreas)}.` : 'No area carries a RAC 1–2 exception.'}`)}</p>`;
+function oversightBars(ctx) { // the eight areas on one shared scale: open projects AND tasks (the same items Section 03 counts), RAC 1–2 share marked
+  const names = ['Core', 'Teaching Archives', 'Admin/Legal', 'Branding/Design', 'Prophetic Systems', 'Finance (DTS)', 'Media', 'Legacy'], NONE = 'No open project linked';
+  const areaOf = p => AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0];
+  const projArea = new Map(ctx.projects.map(p => [p.id, areaOf(p)]));
+  const by = Object.fromEntries([...names, NONE].map(n => [n, { p: [], t: [] }]));
+  for (const p of ctx.projects) by[areaOf(p)].p.push(p);
+  for (const t of ctx.tasks) by[projArea.get(t.project_id) || NONE].t.push(t); // a task sits in its project's area
+  const T = riskTotals(ctx);
+  const rows = [...names, NONE].filter(n => n !== NONE || by[n].t.length).map(n => { const { p, t } = by[n], all = [...p, ...t], top = p[0] || t[0]; return { label: n, n: all.length, hi: all.filter(isHigh).length, note: top ? `${plural(p.length, 'project')}, ${plural(t.length, 'task')}. Leading: ${esc(dec(top.title))}${RAC(top) ? ` (RAC ${RAC(top)})` : ''}.` : 'No open item on record — unverified, not assumed healthy.' }; });
+  const sumN = rows.reduce((a, r) => a + r.n, 0), sumHi = rows.reduce((a, r) => a + r.hi, 0);
+  const lead = [...rows].sort((a, c) => c.n - a.n)[0], hiAreas = rows.filter(r => r.hi).map(r => `${r.label} (${r.hi})`);
+  return `${hbars(rows, { label: 'Open items by oversight area', noteModes: 'm l', unit: n => n === 1 ? 'open item' : 'open items', scale: `Bars: open projects and tasks per area, on one shared scale, longest first; a task counts in its project's area. The red part is the share at RAC 1–2. Totals: ${sumN} open items, ${sumHi} at RAC 1–2 — the same count as Section 03.` })}<p class="ch-explain">${esc(`Most open work sits in ${lead.label} (${plural(lead.n, 'open item')}). ${hiAreas.length ? `RAC 1–2 items: ${andList(hiAreas)}.` : 'No area carries a RAC 1–2 item.'}`)}</p>${sumN !== T.total || sumHi !== T.by[1] + T.by[2] ? '<p class="ch-note">Count check failed: the area totals do not match Section 03. Report this to Claude.</p>' : ''}`;
 }
 function oversightExceptions(ctx) {
   if (!ctx.signedIn) return '<p>Oversight exceptions unverified — sign in to read TETELESTAI™.</p>';
   const ex = ctx.projects.filter(isHigh).map(p => [AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0], p]);
-  return ex.length ? `<p>Exceptions (RAC 1–2): ${ex.slice(0, 6).map(([a, p]) => `<strong>${esc(a)}</strong> — ${esc(dec(p.title))}`).join('; ')}${ex.length > 6 ? `; and ${ex.length - 6} more` : ''}.</p>` : '<p>No oversight area carries a RAC 1–2 exception.</p>';
+  return ex.length ? `<p>Projects at RAC 1–2: ${ex.slice(0, 6).map(([a, p]) => `<strong>${esc(a)}</strong> — ${esc(dec(p.title))}`).join('; ')}${ex.length > 6 ? `; and ${ex.length - 6} more` : ''}.</p>` : '<p>No oversight area carries a RAC 1–2 exception.</p>';
 }
 function oversightRecorded(ds) { // published briefings: the status as recorded that day
   if (!ds || typeof ds !== 'object') return '';
@@ -512,8 +517,8 @@ async function liveContext(dateISO) {
   ctx.tcount = await teachingCounts();
   if (session) {
     const [{ data: projects }, { data: tasks }] = await Promise.all([
-      sb.from('projects').select('project_number,title,stream,status,action_owner,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('project_number', { ascending: true }).limit(120),
-      sb.from('tasks').select('task_number,title,status,action_owner,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('task_number', { ascending: true }).limit(500)
+      sb.from('projects').select('id,project_number,title,stream,status,action_owner,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('project_number', { ascending: true }).limit(120),
+      sb.from('tasks').select('task_number,project_id,title,status,action_owner,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('task_number', { ascending: true }).limit(500)
     ]);
     const open = s => !OPEN.includes(String(s).toLowerCase()) && s !== 'reported_complete';
     ctx.projects = (projects || []).filter(p => open(p.status)).map(p => ({ ...p, number: p.project_number, _kind: 'project' }));
@@ -954,7 +959,7 @@ async function loadRun() {
   try {
     const { data } = await sb.from('ddbb_runs').select('run_id,run_date,generated_at,sub,html,meta').order('generated_at', { ascending: false }).limit(1);
     const r = data && data[0];
-    if (r && (!local || !local.at || new Date(r.generated_at) >= new Date(local.at))) return { date: r.run_date, id: r.run_id, sub: r.sub, html: r.html, b: (r.meta && r.meta.b) || null, at: r.generated_at };
+    if (r && (!local || !local.at || local.id === r.run_id || new Date(r.generated_at) >= new Date(local.at))) return { date: r.run_date, id: r.run_id, sub: r.sub, html: r.html, b: (r.meta && r.meta.b) || null, at: r.generated_at };
   } catch { /* fall back to this device's last run */ }
   return local;
 }
@@ -963,6 +968,8 @@ function saveRun(r) {
   try { localStorage.setItem(RUN_KEY, JSON.stringify(r)); } catch { /* memory only */ }
   if (session) sb.from('ddbb_runs').insert({ run_id: r.id, run_date: r.date, generated_at: r.at, sub: r.sub, html: r.html, meta: { b: r.b } }).then(() => {}, () => {});
 }
+// A short fingerprint of the stored run's text: the same revision shows the same fingerprint on every load and device.
+const fingerprint = html => { let h = 5381; for (let i = 0; i < html.length; i++) h = ((h << 5) + h + html.charCodeAt(i)) >>> 0; return h.toString(16).toUpperCase().padStart(8, '0'); };
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
@@ -996,7 +1003,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
     show('view');
     if (held.date !== todayISO()) held.sub = `${held.sub} · <strong>latest run (${esc(longDate(held.date))})</strong> — tap ▶ Generate now for today`;
     const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
-    viewerShell('Divine Daily Bread Briefing', held.sub, held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
+    viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
     wireDDBB(held.b, held); return;
   }
   show('view'); view.innerHTML = '<div class="rc-note">Writing the Divine Daily Bread Briefing…</div>';
@@ -1042,7 +1049,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${mode === 'now' ? '<option value="" selected disabled>Published archive…</option>' : ''}${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
   const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div>${mode === 'now' && b._runId ? `<div class="wr-runid">Edition ${esc(todayISO())} · Revision ${esc(b._runId)} · generated ${esc(b._runAt)}</div>` : ''}<p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p>${modeBar()}</header>`;
   const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
-  viewerShell('Divine Daily Bread Briefing', sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
+  viewerShell('Divine Daily Bread Briefing', mode === 'now' ? `${sub} · content ${fingerprint(body)}` : sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
   let run = null;
   if (mode === 'now') { run = { date: todayISO(), id: b._runId, sub, html: body, b: { logos_scripture_ref: b.logos_scripture_ref, logos_scripture_text: b.logos_scripture_text, logos_revelation: b.logos_revelation, _rhemaDraft: b._rhemaDraft || null } }; saveRun(run); }
   wireDDBB(b, run);

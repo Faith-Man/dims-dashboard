@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207e'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207f'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -970,6 +970,63 @@ function saveRun(r) {
 }
 // A short fingerprint of the stored run's text: the same revision shows the same fingerprint on every load and device.
 const fingerprint = html => { let h = 5381; for (let i = 0; i < html.length; i++) h = ((h << 5) + h + html.charCodeAt(i)) >>> 0; return h.toString(16).toUpperCase().padStart(8, '0'); };
+// ---- Section 03 trends + status words (Founder approval, Dec 7 8:48 AM) ----
+// Added on display from the STORED runs in DIMS (ddbb_runs) — never invented, and the stored text is not changed.
+// The history for a run is that run and the runs stored before it, so the same revision always shows the same trend.
+function runMetrics(html) {
+  const num = re => { const m = html.match(re); return m ? Number(m[1]) : null; };
+  const card = l => num(new RegExp(`<b>(\\d+)</b><span class="ch-kpi-l">${l}<`));
+  const carry = html.match(/carrying (\d+) open projects? and (\d+) open tasks?/);
+  return {
+    projects: card('Open projects') ?? (carry ? Number(carry[1]) : null),
+    tasks: card('Open tasks') ?? (carry ? Number(carry[2]) : null),
+    overdue: card('Overdue') ?? num(/(\d+) tasks? ha(?:ve|s) passed/),
+    hi: card('RAC 1–2') ?? num(/(\d+) items? (?:are|is) rated at the two highest/) ?? (/Nothing is rated at the two highest/.test(html) ? 0 : null),
+    rac1: num(/RAC 1 · Extremely High <b>(\d+)<\/b>/)
+  };
+}
+const STATUS = { ok: ['On Track', 'green'], watch: ['Watch', 'amber'], risk: ['At Risk', 'red'] };
+function statusWord(key, m, first) { // the rule is stated on the page under the cards and in the build report
+  const v = m[key]; if (v == null) return null;
+  if (key === 'projects' || key === 'tasks') { // growth across the stored runs shown
+    if (!first || first[key] == null) return null;
+    return v <= first[key] ? 'ok' : (v - first[key]) / first[key] <= 0.05 ? 'watch' : 'risk';
+  }
+  if (key === 'overdue') { if (!v) return 'ok'; return m.tasks && v / m.tasks > 0.10 ? 'risk' : 'watch'; }
+  if (key === 'hi') { if (!v) return 'ok'; const all = (m.projects || 0) + (m.tasks || 0); return (m.rac1 || 0) > 0 || (all && v / all > 0.10) ? 'risk' : 'watch'; }
+  return null;
+}
+function sparkline(vals, label) {
+  const W = 120, H = 30, P = 3, lo = Math.min(...vals), hi = Math.max(...vals), n = vals.length;
+  const x = i => P + (n === 1 ? (W - 2 * P) / 2 : i * (W - 2 * P) / (n - 1)), y = v => hi === lo ? H / 2 : H - P - (v - lo) / (hi - lo) * (H - 2 * P);
+  const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  return `<svg class="ch-spark-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(n - 1).toFixed(1)}" cy="${y(vals[n - 1]).toFixed(1)}" r="3" fill="currentColor"/></svg>`;
+}
+async function enhanceKPIs(held) {
+  const cards = view.querySelectorAll('.ch-kpis .ch-kpi'); if (!cards.length || !held || !held.html || !session) return;
+  let rows = [];
+  try {
+    const q = sb.from('ddbb_runs').select('run_id,generated_at,html').order('generated_at', { ascending: false }).limit(12);
+    const { data } = held.at ? await q.lte('generated_at', held.at) : await q;
+    rows = (data || []).filter(r => r.run_id !== held.id);
+  } catch { /* no history: cards stay as written */ }
+  const hist = [...rows.reverse().map(r => ({ id: r.run_id, at: r.generated_at, m: runMetrics(r.html || '') })), { id: held.id, at: held.at, m: runMetrics(held.html) }];
+  const keys = { 'Open projects': 'projects', 'Open tasks': 'tasks', 'Overdue': 'overdue', 'RAC 1–2': 'hi' };
+  const cur = hist[hist.length - 1].m;
+  const day = a => a ? new Date(a).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  cards.forEach(c => {
+    const key = keys[(c.querySelector('.ch-kpi-l') || {}).textContent]; if (!key || c.querySelector('.ch-spark, .ch-status')) return;
+    const pts = hist.filter(h => h.m[key] != null), first = pts.length > 1 ? pts[0].m : null;
+    const st = statusWord(key, cur, first);
+    if (st) c.querySelector('b').insertAdjacentHTML('afterend', `<span class="ch-status ch-st-${STATUS[st][1]}">${STATUS[st][0]}</span>`);
+    if (pts.length >= 2) {
+      const vals = pts.map(h => h.m[key]), d = vals[vals.length - 1] - vals[0];
+      c.insertAdjacentHTML('beforeend', `<span class="ch-spark">${sparkline(vals, `${c.querySelector('.ch-kpi-l').textContent} over ${pts.length} stored runs, oldest to newest: ${vals.join(', ')}`)}<span class="ch-spark-n">${pts.length} runs · ${esc(day(pts[0].at))}–${esc(day(pts[pts.length - 1].at))} · ${d === 0 ? 'no change' : d > 0 ? `up ${d}` : `down ${-d}`}</span></span>`);
+    }
+  });
+  const grid = view.querySelector('.ch-kpis');
+  if (grid && !view.querySelector('.ch-status-rule')) grid.insertAdjacentHTML('afterend', `<p class="ch-scale ch-status-rule">Trends: each stored run of this briefing up to this one (${hist.length} ${hist.length === 1 ? 'run' : 'runs'}). Status words — projects and tasks: On Track if not above the first run shown, Watch if up by 5% or less, At Risk if up by more. Overdue: On Track at 0, Watch up to 10% of open tasks, At Risk above that. RAC 1–2: On Track at 0, At Risk if any item is RAC 1 or RAC 1–2 is over 10% of open items, otherwise Watch.</p>`);
+}
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
   view.querySelector('.rc-printhead').hidden = true;
@@ -1006,7 +1063,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
     if (held.date !== todayISO()) held.sub = `${held.sub} · <strong>latest run (${esc(longDate(held.date))})</strong> — tap ▶ Generate now for today`;
     const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
     viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
-    wireDDBB(held.b, held); return;
+    wireDDBB(held.b, held); enhanceKPIs(held); return;
   }
   show('view'); view.innerHTML = '<div class="rc-note">Writing the Divine Daily Bread Briefing…</div>';
   let b = null, sub, ctx = null;
@@ -1054,7 +1111,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
   viewerShell('Divine Daily Bread Briefing', mode === 'now' ? `${sub} · content ${fingerprint(body)}` : sub, body, `${picker}<button type="button" class="rc-btn gold" data-act="now">▶ Generate now</button>`, { ddbb: true });
   let run = null;
   if (mode === 'now') { run = { date: todayISO(), id: b._runId, sub, html: body, b: { logos_scripture_ref: b.logos_scripture_ref, logos_scripture_text: b.logos_scripture_text, logos_revelation: b.logos_revelation, _rhemaDraft: b._rhemaDraft || null } }; saveRun(run); }
-  wireDDBB(b, run);
+  wireDDBB(b, run); if (run) enhanceKPIs(run);
   if (opts.freeze && mode === 'now') freezeEdition(body, b); // the edition written to the record is frozen as it reads now
 }
 

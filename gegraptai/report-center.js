@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207g'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207h'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -1027,47 +1027,62 @@ async function enhanceKPIs(held) {
   const grid = view.querySelector('.ch-kpis');
   if (grid && !view.querySelector('.ch-status-rule')) grid.insertAdjacentHTML('afterend', `<p class="ch-scale ch-status-rule">Trends: each stored run of this briefing up to this one (${hist.length} ${hist.length === 1 ? 'run' : 'runs'}). Status words — projects and tasks: On Track if not above the first run shown, Watch if up by 5% or less, At Risk if up by more. Overdue: On Track at 0, Watch up to 10% of open tasks, At Risk above that. RAC 1–2: On Track at 0, At Risk if any item is RAC 1 or RAC 1–2 is over 10% of open items, otherwise Watch.</p>`);
 }
-// ---- Section 05 visual-first: RAC × days-overdue heatmap (Founder, Dec 7 9:13 AM) ----
-// Built on display from the five rows already written in the stored run — RAC from each row's badge, days overdue
-// from its "N days overdue" mark, "due" / "no target date" from its own sentence. Nothing is invented and the stored
-// text is not changed. Shown in every length; length only decides how much is written under it.
-const HM_COLS = [['none', 'No target date'], ['due', 'Not yet due'], ['d30', '1–30 days'], ['d90', '31–90 days'], ['d180', '91–180 days'], ['d181', 'Over 180 days']];
-function heatmap05() {
-  const sec = [...view.querySelectorAll('.wr-doc section')].find(x => /^05\b/.test((x.querySelector('h3') || {}).textContent || ''));
-  if (!sec || sec.querySelector('.ch-heat')) return;
-  const rows = [...sec.querySelectorAll('.ch-row')]; if (!rows.length) return;
-  const items = rows.map((row, i) => {
-    const badge = (row.querySelector('.ch-badge') || {}).textContent || '', m = badge.match(/RAC (\d)/), rac = m ? Number(m[1]) : null;
-    const od = Number(((row.querySelector('.ch-over') || {}).textContent || '').replace(/[^\d]/g, '')) || 0, txt = row.textContent;
-    const col = od ? (od <= 30 ? 'd30' : od <= 90 ? 'd90' : od <= 180 ? 'd180' : 'd181') : /It is due /.test(txt) ? 'due' : 'none';
-    const pct = (row.querySelector('.ch-pct-n') || {}).textContent || '% complete not recorded';
-    const num = (row.querySelector('.wr-num') || {}).textContent || '', title = (row.querySelector('.wr-itemhead strong') || {}).textContent || '';
-    row.id = row.id || `att-${i + 1}`;
-    return { i: i + 1, id: row.id, rac, od, col, pct, num, title, badge };
+// ---- Visual-first presentation (Nikao lead, Dec 7 10:43 AM) — reshapes the STORED run on display; the stored text is not changed ----
+const secByNum = n => [...view.querySelectorAll('.wr-doc section')].find(x => new RegExp(`^${n}\\b`).test((x.querySelector('h3') || {}).textContent || ''));
+// 05: five full-width bars, one per item — the bar is the item's face (RAC badge, % complete as the fill, days overdue prominent).
+function bars05() {
+  const sec = secByNum('05'); if (!sec || sec.querySelector('.ch-face')) return;
+  sec.querySelectorAll('.ch-row').forEach(row => {
+    const badge = row.querySelector('.wr-itemhead .ch-badge'), tone = badge ? ([...badge.classList].find(c => /^ch-t-/.test(c)) || 'ch-t-gray') : 'ch-t-gray';
+    const pctTxt = (row.querySelector('.ch-pct-n') || {}).textContent || '', pct = Number((pctTxt.match(/(\d+)%/) || [])[1]);
+    const od = Number(((row.querySelector('.ch-over') || {}).textContent || '').replace(/[^\d]/g, '')) || 0;
+    const due = (row.textContent.match(/It is due ([^.]+)\./) || [])[1];
+    const late = od ? `<b>${od}</b><span>days overdue</span>` : due ? `<b class="ch-face-ok">Due</b><span>${esc(due)}</span>` : `<b class="ch-face-ok">—</b><span>no target date</span>`;
+    const w = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
+    const face = `<div class="ch-face ${tone}" role="img" aria-label="${esc(`${badge ? badge.textContent : 'Unscored'}; ${Number.isFinite(pct) ? `${pct}% complete` : 'percent complete not recorded'}; ${od ? `${od} days overdue` : due ? `due ${due}` : 'no target date'}`)}"><span class="ch-face-fill" style="width:${w}%"></span><span class="ch-face-l">${badge ? badge.outerHTML : '<span class="ch-badge ch-t-gray">Unscored</span>'}<span class="ch-face-pct">${Number.isFinite(pct) ? `${pct}% complete` : '% complete not recorded'}</span></span><span class="ch-face-r">${late}</span></div>`;
+    row.classList.add('ch-row-face');
+    if (badge) badge.remove();
+    const meta = row.querySelector('.ch-meta'); if (meta) meta.remove();
+    row.querySelector('.wr-itemhead').insertAdjacentHTML('afterend', face);
   });
-  const racs = [1, 2, 3, 4, 5], heat = (rac, ci) => { // 0 (calm) … 9 (worst): severity and lateness together
-    const sev = 5 - rac, late = [0, 0, 1, 2, 3, 4][ci]; return Math.min(9, sev * 1.5 + late * 1.1);
-  };
-  const shade = h => h >= 7 ? 'h5' : h >= 5.5 ? 'h4' : h >= 4 ? 'h3' : h >= 2.5 ? 'h2' : 'h1';
-  const cell = (rac, ci) => {
-    const here = items.filter(x => x.rac === rac && x.col === HM_COLS[ci][0]);
-    const chips = here.map(x => `<a class="ch-heat-chip" href="#${x.id}" title="${esc(`${x.title} — ${x.badge}${x.od ? `, ${x.od} days overdue` : ''}, ${x.pct}`)}"><b>${x.i}</b>${x.od ? `<i>${x.od}d</i>` : ''}</a>`).join('');
-    return `<div class="ch-heat-c ch-${shade(heat(rac, ci))}${here.length ? ' ch-heat-on' : ''}" role="cell" aria-label="${esc(`RAC ${rac}, ${HM_COLS[ci][1]}${HM_COLS[ci][0].startsWith('d') ? ' overdue' : ''}: ${here.length ? here.map(x => `${x.num} ${x.title}`).join('; ') : 'none'}`)}">${chips}</div>`;
-  };
-  const unscored = items.filter(x => !x.rac);
-  const grid = `<div class="ch-heat" role="table" aria-label="What requires your attention: ${items.length} items by risk level and days overdue">
-    <p class="ch-heat-h">Risk × lateness — the ${items.length} items that need you now</p>
-    <div class="ch-heat-grid" role="rowgroup">
-      <div class="ch-heat-corner" role="columnheader">RAC ↓ · Overdue →</div>${HM_COLS.map(([, l]) => `<div class="ch-heat-x" role="columnheader">${l}</div>`).join('')}
-      ${racs.map(rac => `<div class="ch-heat-y ch-t-${RAC_TONE[rac]}" role="rowheader"><b>RAC ${rac}</b><span>${esc(RAC_NAME[rac])}</span></div>${HM_COLS.map((_, ci) => cell(rac, ci)).join('')}`).join('')}
-    </div>
-    ${unscored.length ? `<p class="ch-scale">Not yet scored (no RAC, so not placed): ${unscored.map(x => esc(x.num || x.title)).join(', ')}.</p>` : ''}
-    <ol class="ch-heat-key">${items.map(x => `<li><a href="#${x.id}"><b>${x.i}</b> ${esc(x.num)}</a> <span>${esc(x.badge || 'Unscored')} · ${x.od ? `${x.od} days overdue` : x.col === 'due' ? 'not yet due' : 'no target date'} · ${esc(x.pct)}</span></li>`).join('')}</ol>
-    <p class="ch-scale">Up is more severe (RAC 1 at the top); right is later. The redder the square, the higher the risk and the longer it has waited. Each number is one item — tap it for its detail below.</p>
-  </div>`;
-  const first = sec.querySelector('.wr-parthead');
-  (first || sec.firstElementChild).insertAdjacentHTML('afterend', grid + '<p class="wr-label ch-heat-detail">Detail — each item</p>');
-  rows.forEach((row, i) => { const h = row.querySelector('.wr-itemhead'); if (h && !h.querySelector('.ch-heat-n')) h.insertAdjacentHTML('afterbegin', `<span class="ch-heat-n">${i + 1}</span>`); });
+  const sc = sec.querySelector('.ch-scale'); if (sc) sc.textContent = 'Most severe first. Each bar is one item: the color is its risk level (RAC), the fill is how much of the work is done, and the number on the right is how many days it is overdue.';
+}
+// 08: the teaching chart is a proportional donut (one ring, segment size = share of the total). The pipeline is retired.
+function donut08() {
+  const sec = secByNum('08'); if (!sec || sec.querySelector('.ch-tdonut')) return;
+  const steps = [...sec.querySelectorAll('.dv-pipe-line .ch-pipe-step')].map(x => [x.querySelector('span').textContent, Number(x.querySelector('b').textContent), ([...x.classList].find(c => /^ch-t-/.test(c)) || 'ch-t-gray').slice(5)]);
+  if (!steps.length) return;
+  const total = steps.reduce((a, x) => a + x[1], 0);
+  const html = `<div class="ch-tdonut">${donut(steps.map(([l, n, t]) => [l, n, TONE[t] || '#98A2B3']), String(total), 'in the pipeline', `${total} teachings by stage`)}</div>`;
+  const line = sec.querySelector('.dv-pipe-line'), circ = sec.querySelector('.dv-pipe-circle');
+  line.insertAdjacentHTML('beforebegin', html); line.remove(); if (circ) circ.remove();
+}
+// 09: horizontal bars by RAC level, most severe first, each with its count and share of all open items.
+function racBars09() {
+  const sec = secByNum('09'); if (!sec || sec.querySelector('.ch-racbars')) return;
+  const fig = [...sec.querySelectorAll('.wr-donut')].find(f => /RAC 1/.test(f.textContent)); if (!fig) return;
+  const segs = [...fig.querySelectorAll('figcaption span')].map(x => [x.childNodes[1] ? x.childNodes[1].textContent.trim() : x.textContent.replace(/\d+$/, '').trim(), Number((x.querySelector('b') || {}).textContent)]);
+  const by = l => (segs.find(([k]) => k.startsWith(l)) || [l, 0])[1];
+  const total = segs.reduce((a, x) => a + x[1], 0);
+  const levels = [[1, 'Extremely High', 'red'], [2, 'High', 'amber'], [3, 'Serious', 'gold'], [4, 'Medium', 'blue'], [5, 'Low', 'green']];
+  const rows = [...levels.map(([n, name, t]) => ({ label: `RAC ${n} · ${name}`, n: by(`RAC ${n}`), t })), { label: 'Not yet scored', n: by('Not yet scored'), t: 'gray' }];
+  const max = Math.max(1, ...rows.map(r => r.n)), pc = n => total ? (n / total * 100) : 0;
+  const html = `<div class="ch-racbars" role="list" aria-label="${esc(`${total} open items by risk level, most severe first: ${rows.map(r => `${r.label}, ${r.n} (${pc(r.n).toFixed(0)}%)`).join('; ')}.`)}"><p class="ch-racbars-h"><b>${total}</b> open items by risk level</p>${rows.map(r => `<div class="ch-racbar ch-t-${r.t}" role="listitem"><div class="ch-racbar-top"><span class="ch-racbar-l">${esc(r.label)}</span><span class="ch-racbar-n"><b>${r.n}</b> · ${pc(r.n) < 1 && r.n ? '<1' : pc(r.n).toFixed(0)}%</span></div><span class="ch-racbar-track">${r.n ? `<span class="ch-racbar-fill" style="width:${Math.round(r.n / max * 100)}%"></span>` : ''}</span></div>`).join('')}<p class="ch-scale">Most severe first. Bar length is the number of items on one shared scale; the percentage is each level's share of the ${total} open items.</p></div>`;
+  fig.insertAdjacentHTML('beforebegin', html); fig.remove();
+}
+// Generate now, Print, the archive and the briefing menu move into the sticky top bar; the light strip above the briefing goes.
+function controlsToBar() {
+  const tools = view.querySelector('.dp-bar .dp-tools'), vb = view.querySelector('.rc-viewbar'); if (!tools || !vb || tools.querySelector('.dp-gen')) return;
+  const gen = vb.querySelector('[data-act=now]'), wrap = vb.querySelector('.rc-menuwrap'), pop = wrap && wrap.querySelector('.rc-pop');
+  if (gen) { gen.className = 'dp-gen'; gen.innerHTML = '<span aria-hidden="true">⟳</span><span class="dp-gen-t"> Generate</span>'; gen.title = 'Generate now'; gen.setAttribute('aria-label', 'Generate now — write a new run of today’s briefing'); tools.prepend(gen); }
+  if (wrap && pop) {
+    const btn = wrap.querySelector('[data-act=menu]'); if (btn) { btn.className = 'dp-menu'; btn.textContent = '☰'; btn.setAttribute('aria-label', 'Briefing menu'); }
+    const pk = vb.querySelector('[data-act=pick]'), pr = vb.querySelector('[data-act=print]');
+    if (pr) { pr.className = ''; pop.prepend(pr); }
+    if (pk) { const lab = document.createElement('label'); lab.className = 'rc-popset'; lab.textContent = 'Published archive '; lab.appendChild(pk); pop.prepend(lab); }
+    wrap.classList.add('dp-menuwrap'); tools.appendChild(wrap);
+  }
+  vb.hidden = true;
 }
 function runId(d) { const p = n => String(n).padStart(2, '0'); return `DDBB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; }
 function wireDDBB(b, held) {
@@ -1075,7 +1090,8 @@ function wireDDBB(b, held) {
   // The content code is shown on the visible revision line (added on display — the stored text itself is not changed).
   if (held && held.html) view.querySelectorAll('.wr-runid').forEach(x => { if (!x.querySelector('.wr-fp')) x.insertAdjacentHTML('beforeend', ` · <span class="wr-fp">Content ${fingerprint(held.html)}</span>`); });
   present(view, { modeNames: MODE_NAMES }); // five-division layout; reshapes what was written, never rewrites it
-  if (held && held.html) heatmap05(); // runs only — a published edition (e.g. Dec 4) is left exactly as it was
+  if (held && held.html) { bars05(); donut08(); racBars09(); } // runs only — a published edition (e.g. Dec 4) is left exactly as it was
+  controlsToBar();
   const urlMode = new URLSearchParams(location.search).get('mode');
   applyMode(MODE_NAMES[urlMode] ? urlMode : prefMode()); // the "Open briefings in" setting decides how a briefing opens
   fillAbout();

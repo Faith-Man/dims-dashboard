@@ -22,7 +22,7 @@
 .dp .wr-listen{grid-column:1/-1;margin:0}
 
 /* One sticky top bar (Dec 5 review): Short / Medium / Long, Listen, DI², return to top */
-.dp .dp-bar{position:sticky;top:0;z-index:8600;display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));background:var(--blue);border-bottom:2px solid var(--gold);box-shadow:0 4px 14px rgba(6,17,63,.25)}
+.dp .dp-bar{position:sticky;top:0;z-index:8600;display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));background:var(--blue);border-bottom:0;box-shadow:0 4px 14px rgba(6,17,63,.25)}
 .dp .dp-seg{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:rgba(255,255,255,.08);border-radius:999px;padding:3px;min-width:0}
 .dp .dp-segbtn{min-height:40px;padding:0 4px;font-size:.85rem;border:0;background:transparent;margin:0}
 .dp .dp-tools{display:flex;align-items:center;gap:6px;flex:none}

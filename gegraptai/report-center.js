@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207a'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207b'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -541,7 +541,7 @@ function inBrief(ctx, b) {
 }
 function attention(ctx) {
   if (!ctx.signedIn) return '';
-  const items = [...ctx.projects.slice(0, 3), ...ctx.tasks.filter(x => x.readiness === 'ready').slice(0, 2)].sort((a, c) => (RAC(a) || 9) - (RAC(c) || 9) || (Number(a.dea_rank_in_rac) || 99) - (Number(c.dea_rank_in_rac) || 99)); // most severe first
+  const items = [...ctx.projects.slice(0, 3), ...ctx.tasks.filter(x => x.readiness === 'ready' || RAC(x) === 1 || (x.readiness === 'waiting_for_user' && (RAC(x) || 9) <= 2)).slice(0, 2)].sort((a, c) => (RAC(a) || 9) - (RAC(c) || 9) || (Number(a.dea_rank_in_rac) || 99) - (Number(c.dea_rank_in_rac) || 99)); // most severe first
   if (!items.length) return '<p>No open work is currently ranked for attention.</p>';
   const rest = ctx.projects.slice(3, 8).map(x => `<strong>${esc(dec(x.title))}</strong>`);
   const lvl = x => { const r = Number(x.system_rac) || 9; return r <= 2 ? 's m l' : r === 3 ? 'm l' : 'l'; };
@@ -705,17 +705,17 @@ const EXPLAIN = [
 function statusWritten(rows, note = '') {
   if (!rows.length) return '<p>No system status was recorded.</p>';
   const ok = rows.filter(r => r[2] === 'ok'), bad = rows.filter(r => r[2] === 'bad'), unv = rows.filter(r => r[2] === 'unv'), prog = rows.filter(r => r[2] === 'prog');
-  const head = `<p>${plural(ok.length, 'check')} healthy${bad.length ? `, ${bad.length} blocked or failing` : ''}${unv.length ? `, ${unv.length} unverified` : ''}${prog.length ? `, ${prog.length} in progress` : ''}.${note}</p>`;
-  const chart = donut([['Healthy', ok.length, '#236E53'], ['Blocked / failing', bad.length, '#B42318'], ['Unverified', unv.length, '#D4AF37'], ['In progress', prog.length, '#5b8def']], `${ok.length}/${rows.length}`, 'healthy');
+  const head = `<p>${plural(ok.length, 'check')} healthy${bad.length ? `, ${bad.length} blocked` : ''}${unv.length ? `, ${unv.length} not verified` : ''}${prog.length ? `, ${prog.length} in progress` : ''}.${note}</p>`;
+  const chart = donut([['Healthy', ok.length, '#236E53'], ['Blocked', bad.length, '#B42318'], ['Not verified', unv.length, '#98A2B3'], ['In progress', prog.length, '#B54708']], `${ok.length}/${rows.length}`, 'healthy', `${plural(rows.length, 'check')}`);
   const item = r => { const [, mean, act] = EXPLAIN.find(([re]) => re.test(`${r[0]} ${r[1]}`)); return `<div class="wr-item wr-st-${r[2]}"><p class="wr-itemhead"><strong>${esc(r[0])}</strong> — ${esc(r[1])}</p>${V('m l', `<p><em>What it means:</em> ${esc(mean)} <em>Action:</em> ${esc(act)}</p>`)}</div>`; };
   return head + chart + bad.map(item).join('') + V('m l', [...unv, ...prog].map(item).join('')) + V('l', ok.length ? `<p class="wr-also">Healthy: ${esc(andList(ok.map(r => r[0])))}.</p>` : '');
 }
 // A circular diagram (donut) with a written legend — read by screen readers through its label.
-function donut(segs, center, sub) {
+function donut(segs, center, sub, what) {
   segs = segs.filter(x => x[1] > 0); const total = segs.reduce((a, x) => a + x[1], 0); if (!total) return '';
   let a = -90; const R = 42, C = 2 * Math.PI * R;
   const arcs = segs.map(([, n, c]) => { const len = n / total * C, o = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${len} ${C - len}" transform="rotate(${a} 60 60)"/>`; a += n / total * 360; return o; }).join('');
-  const label = segs.map(([l, n]) => `${l}: ${n}`).join(', ');
+  const label = `${what || `${total} ${sub}`}: ${segs.map(([l, n]) => `${l.replace(/ · /g, ', ')}, ${n}`).join('; ')}.`; // the spoken label carries every number exactly as the legend shows it
   return `<figure class="wr-donut"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(label)}">${arcs}<text x="60" y="58" text-anchor="middle" class="d1">${esc(center)}</text><text x="60" y="74" text-anchor="middle" class="d2">${esc(sub)}</text></svg><figcaption>${segs.map(([l, n, c]) => `<span><i style="background:${c}"></i>${esc(l)} <b>${n}</b></span>`).join('')}</figcaption></figure>`;
 }
 const RAC_MEANS = { 1: 'act on it today', 2: 'high risk — it sets the order of the day', 3: 'serious — schedule it', 4: 'medium — routine progress', 5: 'low — when capacity allows' };
@@ -724,11 +724,11 @@ function racKey(T) {
   return `<ul class="ch-key">${[1, 2, 3, 4, 5].map(n => `<li><span class="ch-badge ch-t-${RAC_TONE[n]}">RAC ${n} · ${RAC_NAME[n]}</span> <b>${T.by[n]}</b> — ${esc(RAC_MEANS[n])}.</li>`).join('')}<li><span class="ch-badge ch-t-gray">Not yet scored</span> <b>${T.unscored}</b> — no RAC yet; never counted as zero risk. Score it so it is prioritized.</li></ul>`;
 }
 function checkKey(rows) { // published editions: every recorded check, its result, and what that result means
-  return `<ul class="ch-key">${rows.map(r => { const e = EXPLAIN.find(([re]) => re.test(`${r[0]} ${r[1]}`)); const tag = { ok: ['Passed', 'green'], bad: ['Blocked', 'red'], unv: ['Not verified', 'gray'], prog: ['Attention', 'amber'] }[r[2]]; return `<li><span class="ch-badge ch-t-${tag[1]}">${tag[0]}</span> <b>${esc(r[0])}</b> — ${esc(r[1])}${r[2] !== 'ok' ? `. <em>What it means:</em> ${esc(e[1])}` : '.'}</li>`; }).join('')}</ul>`;
+  return `<ul class="ch-key">${rows.map(r => { const e = EXPLAIN.find(([re]) => re.test(`${r[0]} ${r[1]}`)); const tag = { ok: ['Healthy', 'green'], bad: ['Blocked', 'red'], unv: ['Not verified', 'gray'], prog: ['In progress', 'amber'] }[r[2]]; return `<li><span class="ch-badge ch-t-${tag[1]}">${tag[0]}</span> <b>${esc(r[0])}</b> — ${esc(r[1])}${r[2] !== 'ok' ? `. <em>What it means:</em> ${esc(e[1])}` : '.'}</li>`; }).join('')}</ul>`;
 }
 function racDonut(T) {
   if (!T) return '';
-  return donut([['RAC 1 · Extremely High', T.by[1], '#B42318'], ['RAC 2 · High', T.by[2], '#ef6c00'], ['RAC 3 · Serious', T.by[3], '#D4AF37'], ['RAC 4 · Medium', T.by[4], '#5b8def'], ['RAC 5 · Low', T.by[5], '#236E53'], ['Not yet scored', T.unscored, '#98a2b3']], String(T.total), 'open items');
+  return donut([['RAC 1 · Extremely High', T.by[1], '#B42318'], ['RAC 2 · High', T.by[2], '#ef6c00'], ['RAC 3 · Serious', T.by[3], '#D4AF37'], ['RAC 4 · Medium', T.by[4], '#5b8def'], ['RAC 5 · Low', T.by[5], '#236E53'], ['Not yet scored', T.unscored, '#98a2b3']], String(T.total), 'open items', `${T.total} open items by risk level`);
 }
 function recordedAssessment(b) {
   const rows = recordedRows(b.dominion_status), tt = TT(b.top_tasks);
@@ -736,7 +736,7 @@ function recordedAssessment(b) {
   const p = [`On ${longDate(b.briefing_date)} governance rested on ${plural(tt.length, 'recorded priority item')}${tt.length ? `, led by ${dec(tt[0].title)}` : ''}.`];
   if (bad.length || unv.length) p.push(`Oversight gaps that day: ${andList([...bad, ...unv].map(r => `${r[0]} (${r[1].split(';').pop().trim().toLowerCase()})`))}. Each needs an owner and a date so the record stays honest.`);
   else p.push('No oversight gap was recorded that day.');
-  return donut([['Passed', rows.filter(r => r[2] === 'ok').length, '#236E53'], ['Attention', rows.filter(r => r[2] === 'prog').length, '#B54708'], ['Blocked', bad.length, '#B42318'], ['Not verified', unv.length, '#98A2B3']], String(rows.length), 'checks') + `<p class="wr-label">The ${plural(rows.length, 'recorded check')}</p>` + checkKey(rows) + `<p class="wr-label">Executive assessment</p>` + p.map(x => `<p>${esc(x)}</p>`).join('');
+  return donut([['Healthy', rows.filter(r => r[2] === 'ok').length, '#236E53'], ['Blocked', bad.length, '#B42318'], ['Not verified', unv.length, '#98A2B3'], ['In progress', rows.filter(r => r[2] === 'prog').length, '#B54708']], String(rows.length), 'checks', `${plural(rows.length, 'check')}`) + `<p class="wr-label">The ${plural(rows.length, 'recorded check')}</p>` + checkKey(rows) + `<p class="wr-label">Executive assessment</p>` + p.map(x => `<p>${esc(x)}</p>`).join('');
 }
 // Day-specific directives drawn from what the briefing found (alerts, overdue work, blocked delivery).
 function findingDirectives({ alerts = [], rows = [], overdue = 0, awaiting = 0 }) {
@@ -809,8 +809,8 @@ async function writtenDDBB(b, mode, ctx0) {
   const T0 = live ? riskTotals(ctx) : null;
   const run = { kjv: Object.keys(KJV).length > 0, di: C ? true : (b && b._composeTried ? false : undefined) };
   let rows = live ? [...await statusRows(ctx, b, run)] : recordedRows(b && b.dominion_status);
-  if (shamarNoAI(ctx.peace)) rows.push(['GRĒGOREŌ™ AI summary', 'Did not run when the watch brief was collected — headlines only', 'bad']);
-  if (missingRev.length) rows.push(['DI² Revelations', `Not written this run for ${andList(missingRev)}`, 'bad']);
+  if (live && shamarNoAI(ctx.peace)) rows.push(['GRĒGOREŌ™ AI summary', 'Did not run when the watch brief was collected — headlines only', 'bad']);
+  if (live && missingRev.length) rows.push(['DI² Revelations', `Not written this run for ${andList(missingRev)}`, 'bad']);
   const alerts = live ? criticalAlerts(ctx, b, rows) : [];
   // Divine Directives: the four standing lines are the charge; today's directives come from what this briefing found.
   const numbered = (arr, from = 1) => arr.map((d, i) => `<p><strong>${i + from}.</strong> ${esc(sentence(dec(String(d).replace(/^\d+[.)]\s*/, ''))))}</p>`).join('');

@@ -9,7 +9,7 @@
 @media(max-width:600px){.wr-doc.dp{margin-inline:calc(-1 * clamp(14px,3vw,28px));border-radius:0;border-inline:0}}
 
 /* Header */
-.dp .wr-mast{padding:18px 16px 16px;border-bottom:3px solid var(--gold);background:linear-gradient(135deg,#06113f,#0d1f78 66%,#17399a)}
+.dp .wr-mast{padding:18px 16px 16px;border-bottom:0;background:linear-gradient(135deg,#06113f,#0d1f78 66%,#17399a)}
 .dp .dp-brand{display:flex;align-items:center;gap:12px}
 .dp .dp-bookmark{width:46px;height:46px;flex:none;color:var(--gold);stroke-width:1.6}
 .dp .dp-brandname{font:700 1.05rem/1.1 var(--serif);letter-spacing:.06em;color:var(--gold)}

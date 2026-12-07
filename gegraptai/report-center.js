@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207j'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207k'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -1106,6 +1106,7 @@ function wireDDBB(b, held) {
   const pk = view.querySelector('[data-act=pick]'); if (pk) pk.onchange = () => openDDBB('published', pk.value);
 }
 async function openDDBB(mode, dateISO, opts = {}) {
+  if (mode === 'published' && dateISO === todayISO()) return openDDBB('now'); // today in the archive = today's latest run, not the copy frozen earlier today (which is kept, unchanged, as the record)
   const held = mode === 'now' && !opts.fresh ? await loadRun() : null;
   if (mode === 'now' && !opts.fresh && !held) { // nothing has been generated yet: say so — do not generate on open
     show('view');

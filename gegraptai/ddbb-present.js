@@ -82,10 +82,7 @@ export function present(view, opts = {}) {
         const why = /^(Because it carries|It carries serious risk|Its risk is moderate)/.test(x.replace(/<[^>]+>/g, '').trim());
         return `<span data-modes="${i === keepShort ? 's m l' : why ? 'l' : 'm l'}">${x}</span>`;
       }).join(' ');
-      if (head && rateIdx >= 0 && rateIdx !== keepShort) { // Short keeps the rating as a short tag beside the title
-        const rac = (parts[rateIdx].match(/RAC (\d)/) || [])[1];
-        if (rac) head.insertAdjacentHTML('beforeend', ` <span class="wr-num" data-modes="s">· RAC ${rac}</span>`);
-      }
+      // the RAC is shown by the colored badge on every row (Dec 7), so no extra RAC tag is added here
     }
   });
 
@@ -126,6 +123,18 @@ export function present(view, opts = {}) {
   if (modes) { modes.querySelectorAll('[data-mode-pick]').forEach(b => { b.classList.add('dp-segbtn'); bar.querySelector('.dp-seg').appendChild(b); }); const ls = modes.querySelector('[data-act=listen]'); if (ls) bar.querySelector('.dp-tools').appendChild(ls); modes.remove(); }
   const note = mast && mast.querySelector('#ddbbListenNote');
   (mast || doc).after(bar); if (note) bar.after(note);
+  // Design review (Founder, Dec 7): two choices are still open, so both designs are built and he switches between them here.
+  const rv = el('div', 'dp-review no-print');
+  rv.innerHTML = '<span class="dp-review-h">Design review — choose one of each</span><span class="dp-review-g" role="group" aria-label="Teaching pipeline design">08 Teaching pipeline: <button type="button" data-dv="pipe" data-v="line">Pipeline</button><button type="button" data-dv="pipe" data-v="circle">Circle</button></span><span class="dp-review-g" role="group" aria-label="Key Insights design">03 Key Insights: <button type="button" data-dv="ins" data-v="box">Box</button><button type="button" data-dv="ins" data-v="plain">No box</button></span>';
+  const DV = 'gegraptai-design-review';
+  let dv = { pipe: 'line', ins: 'box' }; try { dv = { ...dv, ...JSON.parse(localStorage.getItem(DV) || '{}') }; } catch { /* defaults */ }
+  const setDV = () => {
+    doc.classList.toggle('dv-circle', dv.pipe === 'circle'); doc.classList.toggle('dv-plain', dv.ins === 'plain');
+    rv.querySelectorAll('[data-dv]').forEach(b => b.setAttribute('aria-pressed', String(dv[b.dataset.dv] === b.dataset.v)));
+    try { localStorage.setItem(DV, JSON.stringify(dv)); } catch { /* this visit only */ }
+  };
+  rv.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { dv[b.dataset.dv] = b.dataset.v; setDV(); });
+  bar.after(rv); setDV();
   bar.querySelector('.dp-top').onclick = () => (mast || doc).scrollIntoView({ behavior: 'smooth', block: 'start' });
   // DI² sits in the bar next to Listen while the briefing is open, and goes back to its usual place when it is not.
   const slot = bar.querySelector('.dp-tools');

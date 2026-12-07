@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261206a'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207a'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -277,7 +277,8 @@ function neededFromYou(x, kind) {
   return `<p class="wr-needed"><span class="wr-label">Needed from you</span> ${esc(t)}</p>`;
 }
 function explainItem(x, kind) {
-  const rac = Number(x.system_rac) || null, head = `<a class="wr-reclink" href="${recLink(x.number, x._kind)}"><strong>${esc(dec(x.title))}</strong></a>${x.number ? ` <span class="wr-num">${esc(x.number)}</span>` : ''}`;
+  const rac = Number(x.system_rac) || null, head = `${kind === 'verify' ? '' : racBadge(x.system_rac)}<a class="wr-reclink" href="${recLink(x.number, x._kind)}"><strong>${esc(dec(x.title))}</strong></a>${x.number ? ` <span class="wr-num">${esc(x.number)}</span>` : ''}`;
+  const od = daysOver(x.target_date), meta = kind === 'verify' ? '' : `<p class="ch-meta">${pctBar(x.percent_complete)}${od ? `<span class="ch-over">${plural(od, 'day')} overdue</span>` : ''}</p>`;
   const s = [];
   if (rac) s.push(`It is rated RAC ${rac} — ${RAC_NAME[rac] || ''} risk${x.dea_rank_in_rac ? `, ranked ${ord(x.dea_rank_in_rac)} at that level` : ''}.`);
   if (READY[x.readiness]) s.push(READY[x.readiness]);
@@ -286,7 +287,7 @@ function explainItem(x, kind) {
   if (x.percent_complete) s.push(`It is ${x.percent_complete}% complete.`);
   if (x.next_action) s.push(`The recorded next step is: “${esc(String(dec(x.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, ''))}.”`);
   if (kind !== 'verify' && rac) s.push(WHY(rac));
-  return `<div class="wr-item"><p class="wr-itemhead">${head}</p>${neededFromYou(x, kind)}<p>${s.join(' ')}</p></div>`;
+  return `<div class="wr-item ch-row"><p class="wr-itemhead">${head}</p>${meta}${neededFromYou(x, kind)}<p>${s.join(' ')}</p></div>`;
 }
 /* ---- Fix-all-five (H approved 2026-12-05): fixed scripture sections, oversight, live composition ---- */
 // H's definitions (Dec 5, 2:24 AM): the defining scriptures of the LOGOS and RHEMA sections.
@@ -340,6 +341,14 @@ function oversight(ctx) {
     return `<tr${known ? '' : ' class="wr-unv"'}><td data-label="Area"><strong>${esc(r.name)}</strong></td><td data-label="Status">${esc(status)}</td><td data-label="Priority">${esc(known && rac < 9 ? PRI(rac) : 'Unverified')}</td><td data-label="Leading item">${top ? esc(dec(top.title)) : '—'}</td></tr>`;
   }).join('');
   return `<div class="rc-tablewrap"><table class="rc-table wr-oversight"><thead><tr><th>Area</th><th>Status</th><th>Priority</th><th>Leading item</th></tr></thead><tbody>${body}</tbody></table></div><p class="wr-source">Read live from TETELESTAI™ open projects; each project is placed in an area by its stream and title (anything not matched sits under Core). Priority is the highest risk level (RAC) in the area. Where a status or priority cannot be established it is marked Unverified, never assumed.</p>`;
+}
+function oversightBars(ctx) { // the eight areas on one shared scale: open projects, with the RAC 1–2 share marked
+  const names = ['Core', 'Teaching Archives', 'Admin/Legal', 'Branding/Design', 'Prophetic Systems', 'Finance (DTS)', 'Media', 'Legacy'];
+  const by = Object.fromEntries(names.map(n => [n, []]));
+  for (const p of ctx.projects) by[AREAS.find(([, re]) => re.test(`${p.stream || ''} ${p.title || ''}`))[0]].push(p);
+  const rows = names.map(n => { const it = by[n], top = it[0]; return { label: n, n: it.length, hi: it.filter(isHigh).length, note: top ? `Leading: ${esc(dec(top.title))}${RAC(top) ? ` (RAC ${RAC(top)})` : ''}.` : 'No open project on record — unverified, not assumed healthy.' }; });
+  const lead = [...rows].sort((a, c) => c.n - a.n)[0], hiAreas = rows.filter(r => r.hi).map(r => r.label);
+  return `${hbars(rows, { label: 'Open projects by oversight area', noteModes: 'm l', unit: n => n === 1 ? 'open project' : 'open projects', scale: 'Bars: open projects per area, on one shared scale, longest first. The red part is the share at RAC 1–2.' })}<p class="ch-explain">${esc(`Most open work sits in ${lead.label} (${plural(lead.n, 'open project')}). ${hiAreas.length ? `RAC 1–2 exceptions are in ${andList(hiAreas)}.` : 'No area carries a RAC 1–2 exception.'}`)}</p>`;
 }
 function oversightExceptions(ctx) {
   if (!ctx.signedIn) return '<p>Oversight exceptions unverified — sign in to read TETELESTAI™.</p>';
@@ -441,7 +450,7 @@ function commandBlock(ctx, b, rows, alerts) {
   const fi = FOUNDER_INTENT.today || FOUNDER_INTENT.standing;
   const t0 = top[0], nx = t0 && t0.next_action ? String(dec(t0.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, '') : '';
   const intent = fi ? `<p class="wr-intent">${esc(fi)}</p><p class="wr-source">The Founder’s ${FOUNDER_INTENT.today ? 'stated intent for today' : 'standing intent'}.</p>`
-    : ctx.signedIn ? `<dl class="wr-intentdl"><dt>Purpose</dt><dd>${b && b.logos_scripture_ref ? `Walk in today’s word (${esc(b.logos_scripture_ref)}) while ` : ''}advancing the work that carries the most risk.</dd><dt>Key objective</dt><dd>${t0 ? `<strong>${esc(dec(t0.title))}</strong> (${esc(t0.number)} · RAC ${esc(t0.system_rac || '?')})${nx ? ` — ${esc(nx)}` : ''}.` : 'No open project is ranked.'}</dd><dt>Desired end state</dt><dd>By day’s close: the key objective moved forward${T.awaiting ? `, the ${plural(T.awaiting, 'item')} awaiting verification decided` : ''}${T.overdue ? `, the ${plural(T.overdue, 'overdue task')} resolved` : ''}, and every critical alert answered.</dd></dl><p class="wr-proposed">Proposed interpretation — a recommendation, not a Founder declaration. No Founder-stated or standing intent is recorded for today; this is derived from the current TETELESTAI™ ranking.</p>`
+    : ctx.signedIn ? `<dl class="wr-intentdl"><dt>Purpose</dt><dd>${b && b.logos_scripture_ref ? `Walk in today’s word (${esc(b.logos_scripture_ref)}) while ` : ''}advancing the work that carries the most risk.</dd><dt>Key objective</dt><dd>${t0 ? `<strong>${esc(dec(t0.title))}</strong> (${esc(t0.number)} · RAC ${esc(t0.system_rac || '?')})${nx ? ` — ${esc(nx)}` : ''}.` : 'No open project is ranked.'}</dd><dt data-modes="m l">Desired end state</dt><dd data-modes="m l">By day’s close: the key objective moved forward${T.awaiting ? `, the ${plural(T.awaiting, 'item')} awaiting verification decided` : ''}${T.overdue ? `, the ${plural(T.overdue, 'overdue task')} resolved` : ''}, and every critical alert answered.</dd></dl><p class="wr-proposed">Proposed interpretation — a recommendation, not a Founder declaration. No Founder-stated or standing intent is recorded for today; this is derived from the current TETELESTAI™ ranking.</p>`
     : '<p class="wr-intent">Sign in to read TETELESTAI™; until then the day’s intent cannot be set from the records.</p>';
   return `<section class="wr-command" data-cmd="1">
     <div class="wr-cmd-row"><span class="tag t-cmd">Commander’s Intent</span></div>${intent}
@@ -500,6 +509,7 @@ async function liveContext(dateISO) {
   ]);
   ctx.teachings = (teach && teach.data) || []; ctx.peace = peace;
   try { const { data: dr } = await sb.from('teachings').select('title,summary,created_at').eq('status', 'draft').order('created_at', { ascending: false }).limit(1); ctx.draft = (dr || [])[0] || null; } catch { ctx.draft = null; }
+  ctx.tcount = await teachingCounts();
   if (session) {
     const [{ data: projects }, { data: tasks }] = await Promise.all([
       sb.from('projects').select('project_number,title,stream,status,action_owner,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('project_number', { ascending: true }).limit(120),
@@ -531,12 +541,12 @@ function inBrief(ctx, b) {
 }
 function attention(ctx) {
   if (!ctx.signedIn) return '';
-  const items = [...ctx.projects.slice(0, 3), ...ctx.tasks.filter(x => x.readiness === 'ready').slice(0, 2)];
+  const items = [...ctx.projects.slice(0, 3), ...ctx.tasks.filter(x => x.readiness === 'ready').slice(0, 2)].sort((a, c) => (RAC(a) || 9) - (RAC(c) || 9) || (Number(a.dea_rank_in_rac) || 99) - (Number(c.dea_rank_in_rac) || 99)); // most severe first
   if (!items.length) return '<p>No open work is currently ranked for attention.</p>';
   const rest = ctx.projects.slice(3, 8).map(x => `<strong>${esc(dec(x.title))}</strong>`);
   const lvl = x => { const r = Number(x.system_rac) || 9; return r <= 2 ? 's m l' : r === 3 ? 'm l' : 'l'; };
   const imm = items.filter(x => (Number(x.system_rac) || 9) <= 2).length;
-  return `${V('m l', '<p>These are the items TETELESTAI™ ranks highest by risk and readiness. Each one is described with what it is, why it matters, and the next step on record.</p>')}${V('s', `<p>${imm ? `Immediate — ${plural(imm, 'item')} at RAC 1–2:` : 'No item at RAC 1–2 requires immediate action.'}</p>`)}${items.map(x => V(lvl(x), explainItem(x))).join('')}${rest.length ? V('l', `<p class="wr-also">Also open, in order of priority: ${andList(rest)}.</p>`) : ''}`;
+  return `${V('m l', '<p>These are the items TETELESTAI™ ranks highest by risk and readiness. Each one is described with what it is, why it matters, and the next step on record.</p>')}<p class="ch-scale">Most severe first. The colored badge is the risk level (RAC); the bar is how much of the work is done.</p>${V('s', `<p>${imm ? `Immediate — ${plural(imm, 'item')} at RAC 1–2:` : 'No item at RAC 1–2 requires immediate action.'}</p>`)}${items.map(x => V(lvl(x), explainItem(x))).join('')}${rest.length ? V('l', `<p class="wr-also">Also open, in order of priority: ${andList(rest)}.</p>`) : ''}`;
 }
 function waiting(ctx) {
   if (!ctx.signedIn || !ctx.awaiting.length) return '';
@@ -549,12 +559,74 @@ function worldWatch(w) {
   const ov = String(dec(w.global_overview || '')).trim().replace(/\s*Automated AI synthesis was unavailable,?\s*so this source-grounded watch brief lists observed headlines without adding unverified conclusions\.?/i, '').trim();
   const att = `From GRĒGOREŌ™’s Peace &amp; Safety brief${w.brief_date ? ` of ${esc(longDate(w.brief_date))}` : ''}: `;
   const pts = w.watchpoints || [];
-  return `${ov ? V('m l', `<p>${att}${esc(sentence(ov))}</p>`) : ''}${pts.length ? `<p class="wr-label">Watch concerns · ${pts.length}</p>` : ''}${pts.map(x => `<div class="wr-item"><p class="wr-itemhead"><strong>${esc(dec(x.title))}</strong>${x.priority ? ` <span class="pill">${esc(x.priority)} priority</span>` : ''}</p>${x.description ? V('l', `<p>${esc(sentence(dec(x.description).replace(/\s+/g, ' ').trim()))}</p>`) : ''}</div>`).join('')}${w.scripture_anchor ? V('m l', `<p class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</p>`) : ''}`;
+  return `${ov ? V('m l', `<p>${att}${esc(sentence(ov))}</p>`) : ''}${watchIndicators(w)}${pts.length ? `<p class="ch-scale">Status as rated in the GRĒGOREŌ™ brief${w.brief_date ? ` of ${esc(longDate(w.brief_date))}` : ''}. Intelligence is qualitative, so concerns carry a status, not a percentage.</p>` : ''}${w.scripture_anchor ? V('m l', `<p class="ddbb-anchor">${esc(dec(w.scripture_anchor))}</p>`) : ''}`;
 }
 const shamarNoAI = w => !!w && /automated ai synthesis was unavailable/i.test(String(dec(w.global_overview || '')));
 
+
+/* ---------------- GEGRAPTAI™ chart components (Dec 7 spec: see the condition · understand the meaning · know the direction) ----------------
+   One set of reusable pieces for every section. Every number is printed on the chart; every chart carries its meaning in words
+   beside it and a text equivalent for screen readers and Listen. No hover, no animation, no horizontal scrolling. */
+const TONE = { red: '#B42318', amber: '#B54708', gold: '#D4AF37', blue: '#2E5BBA', green: '#236E53', gray: '#98A2B3', navy: '#101C59', purple: '#7045A6' };
+const RAC_TONE = { 1: 'red', 2: 'amber', 3: 'gold', 4: 'blue', 5: 'green' };
+function kpiCards(cards) { // [{ n, label, meaning, tone }]
+  return `<div class="ch-kpis" role="list">${cards.map(c => `<div class="ch-kpi ch-t-${c.tone || 'navy'}" role="listitem"><b>${esc(String(c.n))}</b><span class="ch-kpi-l">${esc(c.label)}</span><span class="ch-kpi-m">${esc(c.meaning)}</span></div>`).join('')}</div>`;
+}
+function racBadge(r) { const n = RAC({ system_rac: r }); return n ? `<span class="ch-badge ch-t-${RAC_TONE[n]}">RAC ${n} · ${RAC_NAME[n]}</span>` : '<span class="ch-badge ch-t-gray">Unscored</span>'; }
+function pctBar(pct) { // a real measurement: how much of the item is done
+  const v = Number(pct); if (!Number.isFinite(v) || pct === null || pct === '') return '<span class="ch-pct ch-pct-none">% complete not recorded</span>';
+  const w = Math.max(0, Math.min(100, Math.round(v)));
+  return `<span class="ch-pct" role="img" aria-label="${w}% complete"><span class="ch-pct-track"><span class="ch-pct-fill" style="width:${w}%"></span></span><span class="ch-pct-n">${w}% complete</span></span>`;
+}
+const daysOver = d => d && d < todayISO() ? Math.round((day(todayISO()) - day(d)) / 864e5) : 0;
+function hbars(rows, opts = {}) { // [{ label, n, sub, hi, note, href }] — one shared scale; longest first unless an order is given
+  const list = opts.keepOrder ? rows : [...rows].sort((a, b) => b.n - a.n);
+  const max = Math.max(1, ...list.map(r => r.n));
+  return `<div class="ch-bars" role="list" aria-label="${esc(opts.label || 'Bar chart')}">${list.map(r => { const w = Math.round(r.n / max * 100), hw = r.hi ? Math.round(r.hi / max * 100) : 0;
+    return `<div class="ch-bar" role="listitem"><div class="ch-bar-top"><span class="ch-bar-l">${r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label)}</span><span class="ch-bar-n">${esc(String(r.n))}${opts.unit ? ` ${esc(opts.unit(r.n))}` : ''}${r.hi ? ` · <span class="ch-hi">${r.hi} at RAC 1–2</span>` : ''}</span></div><span class="ch-bar-track" aria-hidden="true"><span class="ch-bar-fill" style="width:${w}%"></span>${hw ? `<span class="ch-bar-hi" style="width:${hw}%"></span>` : ''}</span>${r.note ? `<p class="ch-bar-note" data-modes="${opts.noteModes || 's m l'}">${r.note}</p>` : ''}</div>`; }).join('')}</div>${opts.scale ? `<p class="ch-scale">${esc(opts.scale)}</p>` : ''}`;
+}
+function stackBar(segs, label) { // one bar split into labeled counts (e.g. watch levels)
+  const segsF = segs.filter(x => x[1] > 0), total = segsF.reduce((a, x) => a + x[1], 0); if (!total) return '';
+  return `<div class="ch-stack" role="img" aria-label="${esc(label + ': ' + segsF.map(([l, n]) => `${l} ${n}`).join(', '))}"><span class="ch-stack-track">${segsF.map(([l, n, t]) => `<span class="ch-stack-seg ch-bg-${t}" style="flex:${n}">${n}</span>`).join('')}</span><span class="ch-stack-key">${segsF.map(([l, n, t]) => `<span><i class="ch-bg-${t}"></i>${esc(l)} <b>${n}</b></span>`).join('')}</span></div>`;
+}
+// Teaching pipeline, in two designs for the Founder to choose between (pipeline left to right · circle). Same counts in both.
+function teachingStages(c) {
+  return [['Draft', c.draft, 'gray'], ['Approved', c.approved, 'gold'], ['Active · in progress', c.activeProgress, 'blue'], ['Active · publishing', c.activePublishing, 'purple'], ['Published', c.published, 'green']];
+}
+function pipelineLine(stages) {
+  return `<div class="ch-pipe" role="list" aria-label="Teaching pipeline: ${esc(stages.map(([l, n]) => `${l} ${n}`).join(', '))}">${stages.map(([l, n, t], i) => `<div class="ch-pipe-step ch-t-${t}" role="listitem"><b>${n}</b><span>${esc(l)}</span></div>${i < stages.length - 1 ? '<span class="ch-pipe-arrow" aria-hidden="true">›</span>' : ''}`).join('')}</div>`;
+}
+function pipelineCircle(stages, total) { // a workflow ring: equal segments (not a pie), each labeled with its count
+  const n = stages.length, R = 70, C = 2 * Math.PI * R, gap = 6, seg = C / n - gap;
+  const arcs = stages.map(([, , t], i) => `<circle r="${R}" cx="100" cy="100" fill="none" stroke="${TONE[t]}" stroke-width="22" stroke-dasharray="${seg} ${C - seg}" transform="rotate(${-90 + i * 360 / n + (gap / C) * 180} 100 100)"/>`).join('');
+  const labels = stages.map(([l, c, t], i) => { const a = (-90 + (i + 0.5) * 360 / n) * Math.PI / 180, x = 100 + R * Math.cos(a), y = 100 + R * Math.sin(a); return `<text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" class="ch-ring-n">${c}</text>`; }).join('');
+  return `<figure class="ch-ring"><svg viewBox="0 0 200 200" role="img" aria-label="Teaching pipeline: ${esc(stages.map(([l, c]) => `${l} ${c}`).join(', '))}">${arcs}${labels}<text x="100" y="96" text-anchor="middle" class="d1">${total}</text><text x="100" y="114" text-anchor="middle" class="d2">in the pipeline</text></svg><figcaption>${stages.map(([l, c, t], i) => `<span><i style="background:${TONE[t]}"></i>${i + 1}. ${esc(l)} <b>${c}</b></span>`).join('')}<span class="ch-note">Read clockwise from the top. Segments are stages, not shares.</span></figcaption></figure>`;
+}
+function teachingPipeline(c) {
+  if (!c) return '<p class="ch-none">The teaching pipeline was not recorded with this edition.</p>';
+  const st = teachingStages(c), total = st.reduce((a, x) => a + x[1], 0);
+  return `<p class="wr-label">Teaching pipeline · ${total} teachings</p><div class="dv-pipe-line">${pipelineLine(st)}</div><div class="dv-pipe-circle">${pipelineCircle(st, total)}</div><p class="ch-explain" data-modes="m l">${esc(`Draft ${c.draft} and approved ${c.approved} are still being prepared. Of the ${c.activeProgress + c.activePublishing} active teachings, ${c.activePublishing} are in the YARATHĒKĒ™ library (publishing) and ${c.activeProgress} ${c.activeProgress === 1 ? 'is' : 'are'} not yet in it (in progress). ${c.published} are formally published.`)}</p>${V('l', `<p class="wr-source">Counted from the YARATHĒKĒ™ teaching records: “publishing” means an active teaching already in the library; “in progress” means active but not yet added to it. Archived (${c.archived}) and institutionalized (${c.institutionalized}) teachings are left out until the Founder rules on them.</p>`)}`;
+}
+// World Intelligence status conventions (spec): Immediate attention · Elevated concern · Monitoring · Not assessed.
+const WATCH = p => /critical/i.test(p || '') ? ['Immediate attention', 'red'] : /high/i.test(p || '') ? ['Elevated concern', 'amber'] : /medium|low|moderate/i.test(p || '') ? ['Monitoring', 'blue'] : ['Not assessed', 'gray'];
+function watchIndicators(w) {
+  const pts = (w && w.watchpoints) || []; if (!pts.length) return '';
+  const lv = ['Immediate attention', 'Elevated concern', 'Monitoring', 'Not assessed'].map(l => [l, pts.filter(x => WATCH(x.priority)[0] === l).length, { 'Immediate attention': 'red', 'Elevated concern': 'amber', Monitoring: 'blue', 'Not assessed': 'gray' }[l]]);
+  return `<p class="wr-label">Watch concerns · ${pts.length}</p>${stackBar(lv, 'Watch level')}<div class="ch-watch" role="list">${pts.map(x => { const [l, t] = WATCH(x.priority); return `<div class="ch-watch-row" role="listitem"><span class="ch-badge ch-t-${t}">${esc(l)}</span><p class="ch-watch-t">${esc(dec(x.title))}</p>${x.description ? V('l', `<p class="ch-bar-note">${esc(sentence(dec(x.description).replace(/\s+/g, ' ').trim()))}</p>`) : ''}</div>`; }).join('')}</div>`;
+}
+
 /* ---------------- Dec 5 review (Founder + Nikao): archive integrity, written status, charts ---------------- */
 // A published edition is a record: it is shown from what was stored with it, never recomputed from today's data.
+// Teaching pipeline counts (Founder, Dec 7): "active" is split into publishing (already in the YARATHĒKĒ™ library) and
+// in progress (not yet in it). Archived and institutionalized are counted but kept out of the pipeline for now.
+async function teachingCounts() {
+  try {
+    const { data, error } = await sb.from('teachings').select('status,library_added_at').limit(2000); if (error || !data) return null;
+    const c = { draft: 0, approved: 0, activeProgress: 0, activePublishing: 0, published: 0, archived: 0, institutionalized: 0 };
+    for (const t of data) { const st = String(t.status || '').toLowerCase(); if (st === 'active') t.library_added_at ? c.activePublishing++ : c.activeProgress++; else if (st in c) c[st]++; }
+    return c;
+  } catch { return null; }
+}
 async function archiveContext(dateISO) {
   const [teach, draft, peace] = await Promise.all([
     sb.from('teachings').select('title,series,published_date,summary').eq('status', 'published').lte('published_date', dateISO).order('published_date', { ascending: false, nullsFirst: false }).limit(1),
@@ -564,12 +636,33 @@ async function archiveContext(dateISO) {
   return { signedIn: false, archived: true, stamp: longDate(dateISO), teachings: (teach && teach.data) || [], draft: ((draft && draft.data) || [])[0] || null, peace };
 }
 const TT = v => Array.isArray(v) ? v : (() => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } })();
+function briefKPIs(T) { // the principal numerical overview: every other section reads these same figures
+  if (!T) return '';
+  const hi = T.by[1] + T.by[2];
+  return kpiCards([
+    { n: T.projects, label: 'Open projects', meaning: 'Projects still open in TETELESTAI™.', tone: 'navy' },
+    { n: T.tasks, label: 'Open tasks', meaning: 'Tasks still open.', tone: 'blue' },
+    { n: T.overdue, label: 'Overdue', meaning: T.overdue ? 'Open tasks past their target date — each needs finish, re-date or close.' : 'No open task is past its target date.', tone: T.overdue ? 'red' : 'green' },
+    { n: hi, label: 'RAC 1–2', meaning: hi ? 'Rated Extremely High or High risk — they set the order of the day.' : 'Nothing at the two highest risk levels.', tone: hi ? 'amber' : 'green' }
+  ]);
+}
+function recordedKPIs(b) { // a published edition shows only what it recorded
+  const tt = TT(b.top_tasks), rows = recordedRows(b.dominion_status), ok = rows.filter(r => r[2] === 'ok').length, bad = rows.filter(r => r[2] === 'bad').length, unv = rows.filter(r => r[2] === 'unv').length;
+  if (!tt.length && !rows.length) return '';
+  return kpiCards([
+    { n: tt.length, label: 'Priority items', meaning: 'Priority items recorded in this edition.', tone: 'navy' },
+    { n: tt.filter(x => /high/i.test(x.priority || '')).length, label: 'High priority', meaning: 'Recorded as high priority that day.', tone: 'amber' },
+    { n: rows.length ? `${ok}/${rows.length}` : '—', label: 'Checks healthy', meaning: 'System checks recorded as healthy.', tone: 'green' },
+    { n: bad + unv, label: 'Blocked or unverified', meaning: 'Checks that were blocked or could not be confirmed.', tone: bad ? 'red' : 'gold' }
+  ]);
+}
+const insights = html => html ? `<div class="ch-insights"><p class="ch-ins-h">Key Insights</p>${html}</div>` : '';
 function recordedBrief(b) {
   const tt = TT(b.top_tasks), ds = b.dominion_status && typeof b.dominion_status === 'object' ? b.dominion_status : {};
-  const rows = recordedRows(ds), bad = rows.filter(r => r[2] === 'bad').length, unv = rows.filter(r => r[2] === 'unv').length;
+  const rows = recordedRows(ds), ok = rows.filter(r => r[2] === 'ok').length, bad = rows.filter(r => r[2] === 'bad').length, unv = rows.filter(r => r[2] === 'unv').length, prog = rows.filter(r => r[2] === 'prog').length; // same categories as the cards and charts
   const p = [`This is the published edition of ${esc(longDate(b.briefing_date))}, shown exactly as it was recorded.`];
   if (tt.length) p.push(`It recorded ${plural(tt.length, 'priority item')}${tt.filter(x => /high/i.test(x.priority || '')).length ? `, ${tt.filter(x => /high/i.test(x.priority || '')).length} of them high priority` : ''}; the most pressing was <strong>${esc(dec(tt[0].title))}</strong>.`);
-  if (rows.length) p.push(`System status that day: ${plural(rows.length - bad - unv, 'check')} healthy${bad ? `, ${bad} blocked or failing` : ''}${unv ? `, ${unv} unverified or in progress` : ''}.`);
+  if (rows.length) p.push(`System status that day: ${ok} of ${plural(rows.length, 'check')} healthy${bad ? `, ${bad} blocked` : ''}${unv ? `, ${unv} not verified` : ''}${prog ? `, ${prog} in progress` : ''}.`);
   p.push('Figures that are computed when the briefing runs — open counts and risk totals — were not stored with this edition, so they are not shown here rather than being recomputed from today’s records.');
   return p.map(x => `<p>${x}</p>`).join('');
 }
@@ -587,7 +680,8 @@ function recordedOversight(b) {
   const tt = TT(b.top_tasks); if (!tt.length) return '<p>No oversight items were recorded with this edition.</p>';
   const by = {}; tt.forEach(x => { const k = x.stream || 'Unassigned'; (by[k] = by[k] || []).push(x); });
   const streams = Object.entries(by).sort((a, c) => c[1].length - a[1].length);
-  return `<p>This edition recorded ${plural(tt.length, 'priority item')} across ${plural(streams.length, 'stream')}: ${esc(andList(streams.map(([k, v]) => `${k} (${v.length})`)))}.</p>${V('m l', streams.map(([k, v]) => `<p><strong>${esc(k)}:</strong> ${v.map(x => `<a href="${recLink(x.code)}">${esc(dec(x.title))}</a>${x.status ? ` (${esc(String(x.status).toLowerCase())})` : ''}`).join('; ')}.</p>`).join(''))}`;
+  const bars = hbars(streams.map(([k, v]) => ({ label: k, n: v.length, note: v.map(x => `<a href="${recLink(x.code)}">${esc(dec(x.title))}</a>${x.status ? ` (${esc(String(x.status).toLowerCase())})` : ''}`).join('; ') + '.' })), { label: 'Recorded priority items by stream', unit: n => n === 1 ? 'item' : 'items', scale: 'Bars: priority items recorded that day, per stream, longest first.' });
+  return `<p>This edition recorded ${plural(tt.length, 'priority item')} across ${plural(streams.length, 'stream')}.</p>${bars}`;
 }
 // Status rows from a published record's dominion_status: [name, status, ok|bad|unv|prog]
 function recordedRows(ds) {
@@ -613,7 +707,7 @@ function statusWritten(rows, note = '') {
   const ok = rows.filter(r => r[2] === 'ok'), bad = rows.filter(r => r[2] === 'bad'), unv = rows.filter(r => r[2] === 'unv'), prog = rows.filter(r => r[2] === 'prog');
   const head = `<p>${plural(ok.length, 'check')} healthy${bad.length ? `, ${bad.length} blocked or failing` : ''}${unv.length ? `, ${unv.length} unverified` : ''}${prog.length ? `, ${prog.length} in progress` : ''}.${note}</p>`;
   const chart = donut([['Healthy', ok.length, '#236E53'], ['Blocked / failing', bad.length, '#B42318'], ['Unverified', unv.length, '#D4AF37'], ['In progress', prog.length, '#5b8def']], `${ok.length}/${rows.length}`, 'healthy');
-  const item = r => { const [, mean, act] = EXPLAIN.find(([re]) => re.test(`${r[0]} ${r[1]}`)); return `<div class="wr-item wr-st-${r[2]}"><p class="wr-itemhead"><strong>${esc(r[0])}</strong> — ${esc(r[1])}</p><p><em>What it means:</em> ${esc(mean)} <em>Action:</em> ${esc(act)}</p></div>`; };
+  const item = r => { const [, mean, act] = EXPLAIN.find(([re]) => re.test(`${r[0]} ${r[1]}`)); return `<div class="wr-item wr-st-${r[2]}"><p class="wr-itemhead"><strong>${esc(r[0])}</strong> — ${esc(r[1])}</p>${V('m l', `<p><em>What it means:</em> ${esc(mean)} <em>Action:</em> ${esc(act)}</p>`)}</div>`; };
   return head + chart + bad.map(item).join('') + V('m l', [...unv, ...prog].map(item).join('')) + V('l', ok.length ? `<p class="wr-also">Healthy: ${esc(andList(ok.map(r => r[0])))}.</p>` : '');
 }
 // A circular diagram (donut) with a written legend — read by screen readers through its label.
@@ -623,6 +717,14 @@ function donut(segs, center, sub) {
   const arcs = segs.map(([, n, c]) => { const len = n / total * C, o = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${len} ${C - len}" transform="rotate(${a} 60 60)"/>`; a += n / total * 360; return o; }).join('');
   const label = segs.map(([l, n]) => `${l}: ${n}`).join(', ');
   return `<figure class="wr-donut"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(label)}">${arcs}<text x="60" y="58" text-anchor="middle" class="d1">${esc(center)}</text><text x="60" y="74" text-anchor="middle" class="d2">${esc(sub)}</text></svg><figcaption>${segs.map(([l, n, c]) => `<span><i style="background:${c}"></i>${esc(l)} <b>${n}</b></span>`).join('')}</figcaption></figure>`;
+}
+const RAC_MEANS = { 1: 'act on it today', 2: 'high risk — it sets the order of the day', 3: 'serious — schedule it', 4: 'medium — routine progress', 5: 'low — when capacity allows' };
+function racKey(T) {
+  if (!T) return '';
+  return `<ul class="ch-key">${[1, 2, 3, 4, 5].map(n => `<li><span class="ch-badge ch-t-${RAC_TONE[n]}">RAC ${n} · ${RAC_NAME[n]}</span> <b>${T.by[n]}</b> — ${esc(RAC_MEANS[n])}.</li>`).join('')}<li><span class="ch-badge ch-t-gray">Not yet scored</span> <b>${T.unscored}</b> — no RAC yet; never counted as zero risk. Score it so it is prioritized.</li></ul>`;
+}
+function checkKey(rows) { // published editions: every recorded check, its result, and what that result means
+  return `<ul class="ch-key">${rows.map(r => { const e = EXPLAIN.find(([re]) => re.test(`${r[0]} ${r[1]}`)); const tag = { ok: ['Passed', 'green'], bad: ['Blocked', 'red'], unv: ['Not verified', 'gray'], prog: ['Attention', 'amber'] }[r[2]]; return `<li><span class="ch-badge ch-t-${tag[1]}">${tag[0]}</span> <b>${esc(r[0])}</b> — ${esc(r[1])}${r[2] !== 'ok' ? `. <em>What it means:</em> ${esc(e[1])}` : '.'}</li>`; }).join('')}</ul>`;
 }
 function racDonut(T) {
   if (!T) return '';
@@ -634,7 +736,7 @@ function recordedAssessment(b) {
   const p = [`On ${longDate(b.briefing_date)} governance rested on ${plural(tt.length, 'recorded priority item')}${tt.length ? `, led by ${dec(tt[0].title)}` : ''}.`];
   if (bad.length || unv.length) p.push(`Oversight gaps that day: ${andList([...bad, ...unv].map(r => `${r[0]} (${r[1].split(';').pop().trim().toLowerCase()})`))}. Each needs an owner and a date so the record stays honest.`);
   else p.push('No oversight gap was recorded that day.');
-  return p.map(x => `<p>${esc(x)}</p>`).join('') + donut([['Healthy', rows.filter(r => r[2] === 'ok').length, '#236E53'], ['Blocked', bad.length, '#B42318'], ['Unverified', unv.length, '#D4AF37'], ['In progress', rows.filter(r => r[2] === 'prog').length, '#5b8def']], String(rows.length), 'checks');
+  return donut([['Passed', rows.filter(r => r[2] === 'ok').length, '#236E53'], ['Attention', rows.filter(r => r[2] === 'prog').length, '#B54708'], ['Blocked', bad.length, '#B42318'], ['Not verified', unv.length, '#98A2B3']], String(rows.length), 'checks') + `<p class="wr-label">The ${plural(rows.length, 'recorded check')}</p>` + checkKey(rows) + `<p class="wr-label">Executive assessment</p>` + p.map(x => `<p>${esc(x)}</p>`).join('');
 }
 // Day-specific directives drawn from what the briefing found (alerts, overdue work, blocked delivery).
 function findingDirectives({ alerts = [], rows = [], overdue = 0, awaiting = 0 }) {
@@ -716,20 +818,20 @@ async function writtenDDBB(b, mode, ctx0) {
   let dirHTML = '';
   if (b && b.directives) {
     const charge = String(dec(b.directives)).split(/\n+/).map(x => x.trim()).filter(Boolean);
-    dirHTML = `<p class="wr-label">Standing charge</p>${numbered(charge)}${found.length ? `<p class="wr-label">For today — from what this briefing found</p>${numbered(found, charge.length + 1)}` : ''}`;
+    dirHTML = V('m l', `<p class="wr-label">Standing charge</p>${numbered(charge)}`) + (found.length ? `<p class="wr-label">For today — from what this briefing found</p>${numbered(found)}` : '');
   } else if (live) {
     const composed = C && C.directives.length ? C.directives : directivesFallback(ctx);
-    const today = [...composed, ...found.filter(f => !composed.includes(f))];
-    dirHTML = `<p class="wr-label">Standing charge</p>${numbered(STANDING_DIRECTIVES)}${today.length ? `<p class="wr-label">For today</p>${numbered(today, STANDING_DIRECTIVES.length + 1)}${C && C.directives.length ? byDI : ''}` : ''}`;
+    const extra = found.filter(f => !composed.includes(f));
+    dirHTML = V('m l', `<p class="wr-label">Standing charge</p>${numbered(STANDING_DIRECTIVES)}`) + (composed.length || extra.length ? `<p class="wr-label">For today</p>${numbered(composed)}${V('m l', `${extra.length ? `<p class="wr-label">From what this briefing found</p>${numbered(extra)}` : ''}`)}${C && C.directives.length ? byDI : ''}` : '');
   }
   let conHTML = '';
   if (b && b.confession) conHTML = `<div class="wr-declare">${prose(b.confession)}</div>`;
   else if (live) conHTML = `<p class="wr-label">Standing confession</p><div class="wr-declare">${STANDING_CONFESSION.map(x => `<p>${esc(x)}</p>`).join('')}</div>${C && C.confession.length ? `<p class="wr-label">For today</p><div class="wr-declare">${C.confession.map(x => `<p>${esc(sentence(x))}</p>`).join('')}</div>${byDI}` : ''}`;
   // KUBERNĒSIS: its two standing passages now live in About GEGRAPTAI™; the section carries the written assessment and a chart.
   const govShort = !T0 ? '' : `<p>${[T0.by[1] && `${plural(T0.by[1], 'item')} at RAC 1`, T0.overdue && `${plural(T0.overdue, 'overdue task')}`, T0.awaiting && `${plural(T0.awaiting, 'item')} awaiting verification`].filter(Boolean).length ? `Critical governance issues: ${esc(andList([T0.by[1] && `${plural(T0.by[1], 'item')} at RAC 1`, T0.overdue && `${plural(T0.overdue, 'overdue task')}`, T0.awaiting && `${plural(T0.awaiting, 'item')} awaiting verification`].filter(Boolean)))}.` : 'No critical governance issue in this run.'}</p>`;
-  const kub = live ? (ctx.signedIn ? V('s', govShort) + V('m l', `<p class="wr-label">Executive assessment</p>${governanceAssessment(ctx)}`) + `<p class="wr-label">Open work by risk level</p>${racDonut(T0)}` : governanceAssessment(ctx)) : `<p class="wr-label">Executive assessment</p>${recordedAssessment(b)}`;
+  const kub = live ? (ctx.signedIn ? `<p class="wr-label">Open work by risk level</p>${racDonut(T0)}${V('m l', racKey(T0))}` + V('s', govShort) + V('m l', `<p class="wr-label">Executive assessment</p>${governanceAssessment(ctx)}`) : governanceAssessment(ctx)) : recordedAssessment(b);
   const ds = b && b.dominion_status, dsList = ds && Array.isArray(ds['DIMS System Status']);
-  const over = live ? (ctx.signedIn ? V('s m', `<p>${esc(riskLine(riskTotals(ctx)))}</p>${oversightExceptions(ctx)}`) + V('l', oversight(ctx)) : '<p>Oversight unverified — sign in to read TETELESTAI™.</p>') : dsList ? oversightRecorded(ds) : recordedOversight(b);
+  const over = live ? (ctx.signedIn ? oversightBars(ctx) + V('m l', oversightExceptions(ctx)) + V('l', `<p class="wr-source">Each open project is placed in an area by its stream and title (anything not matched sits under Core). ${esc(riskLine(riskTotals(ctx)))}</p>`) : '<p>Oversight unverified — sign in to read TETELESTAI™.</p>') : dsList ? oversightRecorded(ds) : recordedOversight(b);
   const grp = (n, t) => `<div class="wr-group" data-modes="s m l"><span>${n}</span>${t}</div>`;
   // Three written versions: every section is written once; data-modes says which version carries each part (s/m/l).
   // Section ids keep their original numbers (links and alerts point at them); the printed numbers follow the new order.
@@ -741,13 +843,13 @@ async function writtenDDBB(b, mode, ctx0) {
     M(part('rhema', '02 · Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + todayBreak('Today’s RHEMA') + rhemaBody, V('m l', '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>')), '02'),
     cmd ? `<div data-modes="s m l">${cmd}</div>` : '',
     grp('II', 'Executive Briefing'),
-    M(part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : live ? inBrief(ctx, b) : recordedBrief(b), '', 'Status'), '03'),
+    M(part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : live ? briefKPIs(T0) + insights(inBrief(ctx, b)) : recordedKPIs(b) + insights(recordedBrief(b)), '', 'Status'), '03'),
     M(part('plain', '04 · Dominion1st Declaration &amp; Confession', conHTML, '', 'Declaration'), '12'),
     M(part('intel', '05 · What Requires Your Attention', live ? attention(ctx) : recordedAttention(b), '', 'Priorities'), '04'),
     live ? M(part('intel', 'Waiting on You', waiting(ctx), '', 'Verification'), 'verification') : '',
     M(part('intel', '06 · World Intelligence', worldHTML, V('m l', '<a class="ddbb-more" href="/gregoreo/">Full analysis in GRĒGOREŌ™ →</a>')), '05'),
     M(part('intel', '07 · What This Means for Dominion1st', recHTML, '', 'Recommendation'), '06'),
-    M(part('intel', '08 · Teaching Continuity', teach, V('m l', '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>'), 'Teaching'), '07'),
+    M(part('intel', '08 · Teaching Continuity', teachingPipeline(live ? ctx.tcount : null) + teach, V('m l', '<a class="ddbb-more" href="/yaratheke/">YARATHĒKĒ™ library →</a>'), 'Teaching'), '07'),
     grp('III', 'Governance &amp; Oversight'),
     M(part('gov', '09 · KUBERNĒSIS™ — Oversight Console', kub, '', 'Governance'), '08'),
     M(part('gov', '10 · Dominion1st Oversight', over, '', 'Oversight'), '09'),

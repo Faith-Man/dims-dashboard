@@ -3,7 +3,7 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207i'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261207j'; // mobile presentation (design only)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -1066,8 +1066,8 @@ function racBars09() {
   const total = segs.reduce((a, x) => a + x[1], 0);
   const levels = [[1, 'Extremely High', 'red'], [2, 'High', 'amber'], [3, 'Serious', 'gold'], [4, 'Medium', 'blue'], [5, 'Low', 'green']];
   const rows = [...levels.map(([n, name, t]) => ({ label: `RAC ${n} · ${name}`, n: by(`RAC ${n}`), t })), { label: 'Not yet scored', n: by('Not yet scored'), t: 'gray' }];
-  const max = Math.max(1, ...rows.map(r => r.n)), pc = n => total ? (n / total * 100) : 0;
-  const html = `<div class="ch-racbars" role="list" aria-label="${esc(`${total} open items by risk level, most severe first: ${rows.map(r => `${r.label}, ${r.n} (${pc(r.n).toFixed(0)}%)`).join('; ')}.`)}"><p class="ch-racbars-h"><b>${total}</b> open items by risk level</p>${rows.map(r => `<div class="ch-racbar ch-t-${r.t}" role="listitem"><div class="ch-racbar-top"><span class="ch-racbar-l">${esc(r.label)}</span><span class="ch-racbar-n"><b>${r.n}</b> · ${pc(r.n) < 1 && r.n ? '<1' : pc(r.n).toFixed(0)}%</span></div><span class="ch-racbar-track">${r.n ? `<span class="ch-racbar-fill" style="width:${Math.round(r.n / max * 100)}%"></span>` : ''}</span></div>`).join('')}<p class="ch-scale">Most severe first. Bar length is the number of items on one shared scale; the percentage is each level's share of the ${total} open items.</p></div>`;
+  const max = Math.max(1, ...rows.map(r => r.n)), pc = n => total ? (n / total * 100) : 0; const pcs = n => pc(n) < 1 && n ? '<1' : pc(n).toFixed(0); // one formatter for what is shown and what is read aloud
+  const html = `<div class="ch-racbars" role="list" aria-label="${esc(`${total} open items by risk level, most severe first: ${rows.map(r => `${r.label}, ${r.n} (${pcs(r.n) === '<1' ? 'under 1' : pcs(r.n)}%)`).join('; ')}.`)}"><p class="ch-racbars-h"><b>${total}</b> open items by risk level</p>${rows.map(r => `<div class="ch-racbar ch-t-${r.t}" role="listitem"><div class="ch-racbar-top"><span class="ch-racbar-l">${esc(r.label)}</span><span class="ch-racbar-n"><b>${r.n}</b> · ${pcs(r.n)}%</span></div><span class="ch-racbar-track">${r.n ? `<span class="ch-racbar-fill" style="width:${Math.round(r.n / max * 100)}%"></span>` : ''}</span></div>`).join('')}<p class="ch-scale">Most severe first. Bar length is the number of items on one shared scale; the percentage is each level's share of the ${total} open items.</p></div>`;
   fig.insertAdjacentHTML('beforebegin', html); fig.remove();
 }
 // Generate now, Print, the archive and the briefing menu move into the sticky top bar; the light strip above the briefing goes.

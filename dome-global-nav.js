@@ -117,7 +117,7 @@
     .dome-enterprise-brand{justify-content:space-between;gap:16px;border-bottom:1px solid var(--dome-gold);padding:10px clamp(14px,3vw,34px)}
     .dome-enterprise-brand .dome-wordmark-link{display:block;width:min(360px,70%);min-width:0}
     .dome-enterprise-brand .dome-wordmark{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:0;object-fit:contain}
-    .dome-enterprise-brand .dome-ministry-logo{width:72px;height:72px}
+    .dome-enterprise-brand .dome-ministry-logo{width:clamp(70px,9vw,104px);height:auto;aspect-ratio:1}
     /* Owner-approved enterprise signature: official crest left, DOME centered, DIMS attribution below. */
     .dome-enterprise-brand{display:grid!important;grid-template-columns:1fr minmax(0,380px) 1fr;align-items:center}
     .dome-enterprise-brand .dome-wordmark-link{grid-column:2;width:100%;justify-self:center}
@@ -127,7 +127,7 @@
     .dome-enterprise-brand .dome-powered b{color:#eac66b}
     .dome-enterprise-brand .dome-powered small{display:block;font-size:.68rem;font-weight:400}
     @media(max-width:560px){.dome-enterprise-brand .dome-powered small{font-size:.6rem}.dome-enterprise-brand .dome-wordmark-link{margin:auto}}
-    @media(max-width:560px){.dome-enterprise-brand{grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.dome-enterprise-brand .dome-wordmark-link{max-width:240px}.dome-enterprise-brand .dome-ministry-logo{width:52px!important;height:52px!important}}
+    @media(max-width:560px){.dome-enterprise-brand{grid-template-columns:70px minmax(0,1fr) 70px;gap:8px}.dome-enterprise-brand .dome-wordmark-link{max-width:240px}.dome-enterprise-brand .dome-ministry-logo{width:clamp(70px,9vw,104px)!important;height:auto!important}}
     header.top{position:relative}
     body.dome-module-page header.dome-std-head{position:relative!important;top:auto!important;display:block!important;min-height:0!important;height:auto!important;padding:16px clamp(14px,3vw,34px) 18px!important;padding-right:clamp(112px,14vw,170px)!important;background:linear-gradient(110deg,var(--dome-shell-deep),var(--dome-shell-blue) 58%,var(--dome-shell-bright))!important;border-bottom:2px solid var(--dome-gold)!important;box-shadow:none!important;color:#fff!important;text-align:left!important}
     .dome-std-head .dome-std-row{display:flex;align-items:center;gap:clamp(12px,2vw,20px)}
@@ -153,7 +153,7 @@
     .dome-global-about-body .dome-about-details .label{display:inline;margin:0}
     header.top .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin:6px 0 2px;padding:4px 0;background:transparent;box-shadow:none;border:0;width:100%;align-self:stretch}
     .head .dome-global-pilot{position:relative;top:auto;height:auto;min-height:44px;margin-top:12px;padding:4px 0;background:transparent;box-shadow:none;border:0}
-    @media(max-width:480px){.dome-enterprise-brand .dome-ministry-logo{width:56px;height:56px}}
+    
   `;
   document.head.appendChild(style);
 

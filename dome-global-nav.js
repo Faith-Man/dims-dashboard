@@ -118,10 +118,15 @@
     .dome-enterprise-brand .dome-wordmark-link{display:block;width:min(360px,70%);min-width:0}
     .dome-enterprise-brand .dome-wordmark{display:block;width:100%;height:auto;aspect-ratio:3/1;border-radius:0;object-fit:contain}
     .dome-enterprise-brand .dome-ministry-logo{width:72px;height:72px}
-    /* Owner request 2026-12-04: DOME wordmark centered, Dominion1st logo on the right. */
+    /* Owner-approved enterprise signature: official crest left, DOME centered, DIMS attribution below. */
     .dome-enterprise-brand{display:grid!important;grid-template-columns:1fr minmax(0,380px) 1fr;align-items:center}
     .dome-enterprise-brand .dome-wordmark-link{grid-column:2;width:100%;justify-self:center}
-    .dome-enterprise-brand .dome-ministry-logo{grid-column:3;justify-self:end}
+    .dome-enterprise-brand .dome-ministry-logo{grid-column:1;grid-row:1;justify-self:start;border-radius:0}
+    .dome-enterprise-brand .dome-signature{grid-column:2;grid-row:1;min-width:0;width:100%;justify-self:center}
+    .dome-enterprise-brand .dome-powered{display:block;text-align:right;color:#dce8ff;font-size:clamp(.65rem,1vw,.8rem);letter-spacing:0;line-height:1.4}
+    .dome-enterprise-brand .dome-powered b{color:#eac66b}
+    .dome-enterprise-brand .dome-powered small{display:block;font-size:.68rem;font-weight:400}
+    @media(max-width:560px){.dome-enterprise-brand .dome-powered small{font-size:.6rem}.dome-enterprise-brand .dome-wordmark-link{margin:auto}}
     @media(max-width:560px){.dome-enterprise-brand{grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.dome-enterprise-brand .dome-wordmark-link{max-width:240px}.dome-enterprise-brand .dome-ministry-logo{width:52px!important;height:52px!important}}
     header.top{position:relative}
     body.dome-module-page header.dome-std-head{position:relative!important;top:auto!important;display:block!important;min-height:0!important;height:auto!important;padding:16px clamp(14px,3vw,34px) 18px!important;padding-right:clamp(112px,14vw,170px)!important;background:linear-gradient(110deg,var(--dome-shell-deep),var(--dome-shell-blue) 58%,var(--dome-shell-bright))!important;border-bottom:2px solid var(--dome-gold)!important;box-shadow:none!important;color:#fff!important;text-align:left!important}
@@ -193,7 +198,7 @@
     document.body.classList.add('dome-std-frame');
     const enterprise = document.createElement('div');
     enterprise.className = 'dome-enterprise-brand';
-    enterprise.innerHTML = `<a class="dome-wordmark-link" href="${to('dome-foundation/')}" aria-label="DOME Home"><img class="dome-wordmark" src="${to('dome-cockpit/assets/dome-official-wordmark.png')}" alt="DOME — Dominion Over My Everything"></a><img class="dome-ministry-logo" src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st">`;
+    enterprise.innerHTML = `<div class="dome-signature"><a class="dome-wordmark-link" href="${to('dome-foundation/')}" aria-label="DOME Home"><img class="dome-wordmark" src="${to('dome-cockpit/assets/dome-official-wordmark.png')}" alt="DOME — Dominion Over My Everything"></a><span class="dome-powered">Powered by <b>DIMS™</b><small>Dominion1st Integrated Management System</small></span></div><img class="dome-ministry-logo" src="${to('assets/dominion1st-logo.png')}" alt="Dominion1st">`;
     stdHeader.before(enterprise);
     bar.querySelector('.dome-global-brand')?.remove();
     bar.classList.add('dome-menu-only');

@@ -39,7 +39,10 @@ test('when every model hangs, DI² returns no AI text once the budget is spent (
   const started = Date.now();
   const out = await diAI(env, msgs, 1200, 9000);
   const took = Date.now() - started;
-  assert.deepEqual(out, { text: '', model: null });
+  assert.equal(out.text, '');
+  assert.equal(out.model, null);
+  // Since 2026-12-05 DI² also reports why each model failed, so the page can show the reason.
+  assert.ok(Array.isArray(out.attempts) && out.attempts.some(a => /budget/.test(a.error)), 'reports that the time budget was used up');
   assert.ok(took < 9500, `gave up within the 9 s budget (${took} ms)`);
   assert.ok(env.calls.length >= 2, 'tried a fallback model before giving up');
 });

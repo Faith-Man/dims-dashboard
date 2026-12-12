@@ -38,7 +38,7 @@
   "enterprise": [
     {"key":"missionControl","label":"Mission Control","path":"/mission-control.html"},
     {"key":"kubernesisGateway","label":"KUBERNĒSIS™ Gateway","path":"/dashboard-v3-current.html"},
-    {"key":"systemHealth","label":"DSCC — System Health & Command","path":"/system-health.html"},
+    {"key":"systemHealth","label":"DSCC — Dominion System Command Center","path":"/system-health.html"},
     {"key":"institutionalQueue","label":"Institutional Queue","path":"/institutional-queue.html"},
     {"key":"executiveDashboard","label":"Executive Dashboard","path":"/executive-dashboard.html"},
     {"key":"blueprint","label":"DIMS-v3 Blueprint","path":"/dims-blueprint.html"}

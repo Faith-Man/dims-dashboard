@@ -395,6 +395,9 @@ function playCurrent(fromStart){
       recAudio=new Audio(t.audio_url);
       recAudioUrl=t.audio_url;
       recAudio.preload='auto';
+      // iOS/WKWebView: a detached audio element may refuse to play; keep it in the DOM (hidden).
+      recAudio.style.display='none';
+      document.body.appendChild(recAudio);
       recAudio.onended=()=>{tts('Finished');pauseBtn.textContent='⏸';};
       recAudio.onerror=()=>{tts('Audio unavailable');};
     }
@@ -407,7 +410,7 @@ function playCurrent(fromStart){
       pr.then(()=>{
         if(fromStart&&recAudio.currentTime>0){try{recAudio.currentTime=0;}catch(e){}}
         tts('Playing');pauseBtn.textContent='⏸';
-      }).catch(()=>{tts('Could not play — tap Play again.');});
+      }).catch(e=>{tts('Could not play ('+(e&&e.name?e.name:'error')+') — tap Play again.');});
     }else{
       if(fromStart){try{recAudio.currentTime=0;}catch(e){}}
       tts('Playing');pauseBtn.textContent='⏸';
@@ -433,7 +436,7 @@ function bindPlayer(){
   document.getElementById('ttsPlay').onclick=()=>playCurrent(true);
   pauseBtn.onclick=()=>{
     if(isRec()){
-      if(recAudio.paused){recAudio.play().catch(()=>{tts('Could not play — tap Play again.');});pauseBtn.textContent='⏸';tts('Playing');}
+      if(recAudio.paused){recAudio.play().catch(e=>{tts('Could not play ('+(e&&e.name?e.name:'error')+') — tap Play again.');});pauseBtn.textContent='⏸';tts('Playing');}
       else{recAudio.pause();pauseBtn.textContent='⏵';tts('Paused');}
       return;
     }

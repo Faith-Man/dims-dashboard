@@ -133,6 +133,7 @@
     .dome-std-head .dome-std-row{display:flex;align-items:center;gap:clamp(12px,2vw,20px)}
     .dome-std-head .module-emblem{width:clamp(70px,9vw,104px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;flex:none}
     .dome-std-head .brand small{display:block;margin:0;font:800 .7rem/1.35 Inter,Arial,sans-serif;letter-spacing:.13em;color:#fff;text-transform:uppercase}
+    .dome-std-head .brand small .dome-brand-d1{display:inline-block;font:900 .86rem/1.2 Cinzel,Georgia,serif;letter-spacing:.06em;text-transform:none;color:#f2cf6b;background:linear-gradient(180deg,#fff3c4,#e8c35a 50%,#b8860b);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 6px rgba(214,183,93,.45))}
     .dome-std-head .brand strong{display:block;margin:4px 0;font:700 clamp(1.45rem,3.6vw,2.15rem)/1.12 Georgia,'Times New Roman',serif;letter-spacing:.08em;color:#fff}
     .dome-std-head .brand .purpose{display:block;max-width:820px;color:#dce8ff;font:400 .8rem/1.45 Inter,Arial,sans-serif}
     body.dome-std-frame .identity,body.dome-std-frame .orel-identity,body.dome-std-frame .module-identity,body.dome-std-frame .module-about,body.dome-std-frame .dome-module-identity,body.dome-std-frame .about-yaratheke{display:none!important}
@@ -193,8 +194,13 @@
     const title = txt(stdHeader.querySelector('.brand strong,h1')) || moduleKey.toUpperCase();
     const purpose = txt(stdHeader.querySelector('.brand .purpose,.module-title p,:scope > p,:scope > div > p'));
     const emblem = stdHeader.querySelector('img.module-emblem');
+    // Dominion1st™ set apart in the module eyebrow on every DOME page (owner request 2026-12-12):
+    // gold, its own capitalisation, with a dot on each side so it never runs into the next word.
+    const brandEyebrow = v => esc(v)
+      .replace(/\s*(?:·\s*)?\bDOMINION1ST\b(?:™)?\s*(?:·\s*)?/i, ' · <span class="dome-brand-d1">Dominion1st™</span> · ')
+      .replace(/^\s*·\s*/, '').trim();
     stdHeader.classList.add('dome-std-head');
-    stdHeader.innerHTML = `<div class="dome-std-row">${emblem ? emblem.outerHTML : ''}<div class="brand"><small>${esc(eyebrow)}</small><strong>${esc(title)}</strong>${purpose ? `<span class="purpose">${esc(purpose)}</span>` : ''}</div></div>`;
+    stdHeader.innerHTML = `<div class="dome-std-row">${emblem ? emblem.outerHTML : ''}<div class="brand"><small>${brandEyebrow(eyebrow)}</small><strong>${esc(title)}</strong>${purpose ? `<span class="purpose">${esc(purpose)}</span>` : ''}</div></div>`;
     document.body.classList.add('dome-std-frame');
     const enterprise = document.createElement('div');
     enterprise.className = 'dome-enterprise-brand';

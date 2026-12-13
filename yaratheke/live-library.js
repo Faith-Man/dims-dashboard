@@ -329,7 +329,7 @@ function openGoverned(id,opts={}){
 
 // ---- Document and Listen tools (ported from the live reader) ----
 const speechOK='speechSynthesis' in window;
-// Recorded-voice Listen: a teaching with an audio_url offers "Dominion1st · recorded",
+// Recorded-voice Listen: a teaching with an audio_url offers "H. Michael Daniels" (his recorded voice),
 // which plays the recorded MP3 instead of device text-to-speech.
 const RECORDED_VALUE='__recorded__';
 let recAudio=null,recAudioUrl='';
@@ -397,7 +397,7 @@ function fillVoices(){
   const seen=new Set();
   const en=voices.filter(v=>/^en/i.test(v.lang)).filter(v=>{if(seen.has(v.name))return false;seen.add(v.name);return true;});
   const keep=sel.value;
-  const rec=(t&&t.audio_url)?`<option value="${RECORDED_VALUE}">Dominion1st · recorded</option>`:'';
+  const rec=(t&&t.audio_url)?`<option value="${RECORDED_VALUE}">H. Michael Daniels</option>`:'';
   sel.innerHTML=rec+'<option value="">Device default</option>'+en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/samantha/i.test(v.name)?' · US':''}</option>`).join('');
   const sam=en.find(v=>/samantha/i.test(v.name));
   sel.value=keep||(rec?RECORDED_VALUE:(sam?sam.name:''));

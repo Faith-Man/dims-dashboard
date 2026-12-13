@@ -351,6 +351,12 @@ function fillVoices(){
   sel.innerHTML=rec+'<option value="">Device default</option>'+en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/samantha/i.test(v.name)?' · US':''}</option>`).join('');
   const sam=en.find(v=>/samantha/i.test(v.name));
   sel.value=keep||(rec?RECORDED_VALUE:(sam?sam.name:''));
+  // iOS loads voices asynchronously; if the chosen value matches no option the
+  // selector shows blank and TTS has no voice. Fall back to a real option.
+  if(sel.selectedIndex<0){
+    sel.value=sam?sam.name:(en.length?en[0].name:'');
+    if(sel.selectedIndex<0)sel.value='';
+  }
 }
 if(speechOK)speechSynthesis.onvoiceschanged=fillVoices;
 function exportHtml(t){

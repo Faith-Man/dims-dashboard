@@ -200,7 +200,7 @@
     audio.addEventListener('pause', () => { setPlay(false); paint(); });
     audio.addEventListener('ended', () => { setPlay(false); live.textContent = 'Finished.'; state.lastCur && state.lastCur.classList.remove('ra-cur'); state.sentSpans.forEach(e => e.classList.remove('ra-sent')); state.cur = -2; state.sentNo = -2; });
     audio.addEventListener('loadedmetadata', paint);
-    state.playBtn.onclick = () => (audio.paused ? audio.play() : audio.pause());
+    state.playBtn.onclick = () => { if (audio.paused) { audio.play().catch(e => { state.blocked = true; state.timeEl.textContent = 'Could not play (' + (e && e.name ? e.name : 'error') + ') — tap ▶ again.'; }); } else audio.pause(); };
     bar.querySelector('.ra-back').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 10); paint(); };
     bar.querySelector('.ra-close').onclick = stop;
     state.followBtn.onclick = () => { state.follow = true; state.followBtn.hidden = true; if (state.lastCur) follow(state.lastCur); };

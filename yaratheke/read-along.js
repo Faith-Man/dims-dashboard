@@ -135,7 +135,7 @@
       }
       if (sp && s.follow) follow(sp);
     }
-    s.timeEl.textContent = fmt(t) + ' / ' + fmt(s.audio.duration || s.m.words.at(-1)[2]);
+    s.timeEl.textContent = (s.blocked && s.audio.paused) ? 'Tap ▶ to play' : fmt(t) + ' / ' + fmt(s.audio.duration || s.m.words.at(-1)[2]);
     if (!s.seeking) s.range.value = String(Math.round((t / (s.audio.duration || 1)) * 1000));
     if (!s.audio.paused) s.raf = requestAnimationFrame(paint);
   }
@@ -191,12 +191,12 @@
     catch (err) { timeEl0.textContent = 'Audio unavailable'; return; }
     if (!article.isConnected || !bar.isConnected) { URL.revokeObjectURL(blobUrl); return; }
     const audio = new Audio(blobUrl); audio.preload = 'auto';
-    state = { audio, blobUrl, bar, article, m, cur: -2, sentNo: -2, sentSpans: [], lastCur: null, follow: true, auto: 0, raf: 0, seeking: false,
+    state = { audio, blobUrl, bar, article, m, cur: -2, sentNo: -2, sentSpans: [], lastCur: null, follow: true, auto: 0, raf: 0, seeking: false, blocked: false,
       timeEl: bar.querySelector('.ra-time'), range: bar.querySelector('input'), followBtn: bar.querySelector('.ra-follow'), playBtn: bar.querySelector('.ra-play') };
     article.classList.add('ra-on');
     const live = bar.querySelector('.ra-live');
     const setPlay = playing => { state.playBtn.textContent = playing ? '⏸' : '▶'; state.playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
-    audio.addEventListener('play', () => { setPlay(true); state.raf = requestAnimationFrame(paint); });
+    audio.addEventListener('play', () => { state.blocked = false; setPlay(true); state.raf = requestAnimationFrame(paint); });
     audio.addEventListener('pause', () => { setPlay(false); paint(); });
     audio.addEventListener('ended', () => { setPlay(false); live.textContent = 'Finished.'; state.lastCur && state.lastCur.classList.remove('ra-cur'); state.sentSpans.forEach(e => e.classList.remove('ra-sent')); state.cur = -2; state.sentNo = -2; });
     audio.addEventListener('loadedmetadata', paint);
@@ -210,7 +210,7 @@
     state.auto = performance.now();
     m.heading.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
     live.textContent = 'Playing the ' + entry.section + ' in ' + entry.voice + '.';
-    audio.play().catch(() => { setPlay(false); live.textContent = 'Press play to start.'; });
+    audio.play().catch(() => { state.blocked = true; setPlay(false); state.timeEl.textContent = 'Tap ▶ to play'; live.textContent = 'Press play to start.'; });
   }
 
   // Click a highlighted-capable word to jump the recording to it.
@@ -237,7 +237,7 @@
     btn.innerHTML = '🎧 <span class="lbl">Read-along</span>';
     btn.onclick = () => start(entry, article);
     const listen = bar.querySelector('#ttsOpen');
-    if (listen) { listen.classList.remove('primary'); bar.insertBefore(btn, listen); } else bar.appendChild(btn);
+    if (listen) { bar.insertBefore(btn, listen); } else bar.appendChild(btn);
     // Device-voice Listen stops the read-along so two voices never play at once.
     if (listen) listen.addEventListener('click', stop);
   }

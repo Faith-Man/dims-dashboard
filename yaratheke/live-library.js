@@ -333,7 +333,57 @@ const speechOK='speechSynthesis' in window;
 // which plays the recorded MP3 instead of device text-to-speech.
 const RECORDED_VALUE='__recorded__';
 let recAudio=null,recAudioUrl='';
-function stopSpeech(){if(speechOK)speechSynthesis.cancel();if(recAudio){recAudio.pause();}}
+// ---- Device voice (TTS) — iOS-safe (2026-12-12, Claude) ----
+// iOS Safari quietly drops device speech in four ways, all handled here:
+//  1. One very long utterance (a whole teaching) often never starts. Speak short pieces instead.
+//  2. speak() straight after cancel() can be swallowed. A watchdog re-speaks if nothing started.
+//  3. Speech must begin inside a real tap. Every piece is queued synchronously in the tap,
+//     and a voice/speed change (a <select> change is NOT a tap on iOS) asks for a tap on Play.
+//  4. Safari can garbage-collect utterances, so their end events never fire. We keep references.
+// Also: iPhone Silent mode mutes device speech (the recorded MP3 still plays), so we say so.
+let ttsRun=0,ttsQueue=[],ttsWatch=0;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function cancelTTS(){ttsRun++;clearTimeout(ttsWatch);ttsQueue=[];if(speechOK&&(speechSynthesis.speaking||speechSynthesis.pending||speechSynthesis.paused))speechSynthesis.cancel();}
+function stopSpeech(){cancelTTS();if(recAudio){recAudio.pause();}}
+function speechChunks(text,max=220){
+  const out=[];
+  for(const para of text.split(/\n{2,}/)){
+    const p=para.replace(/\s+/g,' ').trim();if(!p)continue;
+    let cur='';
+    for(const sent of p.match(/[^.!?;:]+[.!?;:]*["')\]]*\s*/g)||[p]){
+      if((cur+sent).length>max&&cur){out.push(cur.trim());cur='';}
+      if(sent.length>max){for(let i=0;i<sent.length;i+=max)out.push(sent.slice(i,i+max).trim());}
+      else cur+=sent;
+    }
+    if(cur.trim())out.push(cur.trim());
+  }
+  return out.filter(Boolean);
+}
+// Queue every piece synchronously (inside the tap). Returns false if speech is unavailable.
+function speakTTS(text,{voiceName,rate,onStart,onEnd,onError,from=0}={}){
+  if(!speechOK)return false;
+  cancelTTS();
+  const run=ttsRun,parts=speechChunks(text);if(!parts.length)return false;
+  const v=voiceName?speechSynthesis.getVoices().find(x=>x.name===voiceName):null;
+  let started=false;
+  if(speechSynthesis.paused)speechSynthesis.resume(); // iOS can be left in a stuck paused state
+  ttsQueue=parts.slice(from).map((txt,k)=>{
+    const u=new SpeechSynthesisUtterance(txt);
+    u.rate=rate||1;u.lang=v?v.lang:'en-US';if(v)u.voice=v;
+    u.onstart=()=>{if(run!==ttsRun)return;u._i=from+k;if(!started){started=true;clearTimeout(ttsWatch);onStart&&onStart();}};
+    u.onend=()=>{if(run!==ttsRun)return;if(k===parts.length-from-1)onEnd&&onEnd();};
+    u.onerror=e=>{if(run!==ttsRun||(e&&(e.error==='interrupted'||e.error==='canceled')))return;onError&&onError(e&&e.error);};
+    return u;
+  });
+  ttsQueue.forEach(u=>speechSynthesis.speak(u));
+  // Watchdog: if iOS swallowed the start, re-speak once (speech is unlocked by the tap above).
+  ttsWatch=setTimeout(()=>{
+    if(run!==ttsRun||started||speechSynthesis.paused)return;
+    speechSynthesis.cancel();ttsQueue.forEach(u=>speechSynthesis.speak(u));
+    ttsWatch=setTimeout(()=>{if(run===ttsRun&&!started&&!speechSynthesis.speaking)onError&&onError('no-start');},2500);
+  },1500);
+  return true;
+}
 function speechText(t){
   return [t.title,String(t.content_md||'')].filter(Boolean).join('\n\n')
     .replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>~|]/g,' ')
@@ -396,11 +446,12 @@ function playCurrent(fromStart){
   const sel=document.getElementById('ttsVoice');
   const rate=Number(document.getElementById('ttsRate').value)||1;
   if(sel&&sel.value===RECORDED_VALUE&&t.audio_url){
-    if(speechOK)speechSynthesis.cancel();
+    cancelTTS();
     if(!recAudio||recAudioUrl!==t.audio_url){
       recAudio=new Audio(t.audio_url);
       recAudioUrl=t.audio_url;
       recAudio.preload='auto';
+      recAudio.setAttribute('playsinline','');recAudio.setAttribute('webkit-playsinline','');
       // iOS/WKWebView: a detached audio element may refuse to play; keep it in the DOM (hidden).
       recAudio.style.display='none';
       document.body.appendChild(recAudio);
@@ -423,15 +474,16 @@ function playCurrent(fromStart){
     }
     return;
   }
-  if(!speechOK)return;
+  if(!speechOK){tts('Device voice is not supported in this browser.');return;}
   if(recAudio){recAudio.pause();}
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(speechText(t));
-  u.rate=rate;
-  const name=sel?sel.value:'';
-  const v=speechSynthesis.getVoices().find(x=>x.name===name);if(v)u.voice=v;
-  u.onstart=()=>{tts('Playing');pauseBtn.textContent='⏸';};u.onend=()=>tts('Finished');u.onerror=()=>tts('Stopped');
-  speechSynthesis.speak(u);
+  tts('Starting…');
+  const silentHint=isIOS?' — no sound? Turn off iPhone Silent mode.':'';
+  speakTTS(speechText(t),{
+    voiceName:sel?sel.value:'',rate,
+    onStart:()=>{tts('Playing'+silentHint);pauseBtn.textContent='⏸';},
+    onEnd:()=>{tts('Finished');pauseBtn.textContent='⏸';},
+    onError:err=>{tts(err==='no-start'?'Device voice did not start — tap ▶ Play'+(isIOS?' (and check iPhone Silent mode)':'')+'.':'Device voice stopped ('+err+').');}
+  });
 }
 
 function bindPlayer(){
@@ -452,11 +504,16 @@ function bindPlayer(){
   };
   document.getElementById('ttsStop').onclick=()=>{stopSpeech();pauseBtn.textContent='⏸';tts('Stopped');};
   document.getElementById('ttsClose').onclick=()=>{stopSpeech();document.getElementById('playerBar').hidden=true;};
+  // A <select> change counts as a tap on desktop browsers but not on iPhone, so starting sound
+  // from it fails there (silent TTS / NotAllowedError). Restart only when the browser says the
+  // user just interacted; otherwise stop and ask for a tap on Play.
+  const canStartNow=()=>!isIOS&&(!navigator.userActivation||navigator.userActivation.isActive);
+  const restartOrAsk=()=>{if(canStartNow())playCurrent(true);else{stopSpeech();pauseBtn.textContent='⏸';tts('Ready — tap ▶ Play');}};
   document.getElementById('ttsRate').onchange=()=>{
     if(isRec()){recAudio.playbackRate=Number(document.getElementById('ttsRate').value)||1;return;}
-    if(speechOK&&speechSynthesis.speaking)playCurrent(true);
+    if(speechOK&&(speechSynthesis.speaking||speechSynthesis.pending))restartOrAsk();
   };
-  document.getElementById('ttsVoice').onchange=()=>{if(anyPlaying())playCurrent(true);};
+  document.getElementById('ttsVoice').onchange=()=>{if(anyPlaying())restartOrAsk();else tts('Ready — tap ▶ Play');};
 }
 
 // Single library view (owner-approved 2026-11-11): the old curated buttons

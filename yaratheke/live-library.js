@@ -143,7 +143,7 @@ style.textContent=`
 .player-bar button{border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:999px;width:36px;height:36px;font-size:.95rem;cursor:pointer}
 .player-bar select{background:#13258f;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:9px;padding:6px 8px;font:600 .78rem Inter,sans-serif;max-width:150px}
 .player-bar .p-status{font:700 .78rem Inter,sans-serif;min-width:64px}
-@media(max-width:620px){.reader-toolbar{top:88px}.tb-btn .lbl{display:none}.tb-btn.primary .lbl{display:inline}.player-bar{bottom:10px}.player-bar select{max-width:120px}}
+@media(max-width:620px){.reader-toolbar{top:88px}.tb-btn .lbl{display:none}.tb-btn.primary .lbl{display:inline}.player-bar{bottom:10px}.player-bar select{max-width:172px}}
 @media print{.about-yaratheke,.dome-module-identity,#dome-global-nav,.dome-global-drawer,[class*="di-companion"],.side,.reader-toolbar,.player-bar{display:none!important}.governed-content blockquote,.special{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;
 document.head.appendChild(style);
@@ -332,8 +332,8 @@ const speechOK='speechSynthesis' in window;
 // Recorded-voice Listen: a teaching with an audio_url offers "Dominion1st · recorded",
 // which plays the recorded MP3 instead of device text-to-speech.
 const RECORDED_VALUE='__recorded__';
-let recAudio=null;
-function stopSpeech(){if(speechOK)speechSynthesis.cancel();if(recAudio){recAudio.pause();recAudio=null;}}
+let recAudio=null,recAudioUrl='';
+function stopSpeech(){if(speechOK)speechSynthesis.cancel();if(recAudio){recAudio.pause();}}
 function speechText(t){
   return [t.title,String(t.content_md||'')].filter(Boolean).join('\n\n')
     .replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>~|]/g,' ')
@@ -344,7 +344,8 @@ function fillVoices(){
   const sel=document.getElementById('ttsVoice');if(!sel)return;
   const t=governed.find(x=>String(x.id)===String(currentId));
   const voices=speechOK?speechSynthesis.getVoices():[];
-  const en=voices.filter(v=>/^en/i.test(v.lang));
+  const seen=new Set();
+  const en=voices.filter(v=>/^en/i.test(v.lang)).filter(v=>{if(seen.has(v.name))return false;seen.add(v.name);return true;});
   const keep=sel.value;
   const rec=(t&&t.audio_url)?`<option value="${RECORDED_VALUE}">Dominion1st · recorded</option>`:'';
   sel.innerHTML=rec+'<option value="">Device default</option>'+en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/samantha/i.test(v.name)?' · US':''}</option>`).join('');
@@ -390,19 +391,29 @@ function playCurrent(fromStart){
   const rate=Number(document.getElementById('ttsRate').value)||1;
   if(sel&&sel.value===RECORDED_VALUE&&t.audio_url){
     if(speechOK)speechSynthesis.cancel();
-    if(!recAudio){
+    if(!recAudio||recAudioUrl!==t.audio_url){
       recAudio=new Audio(t.audio_url);
+      recAudioUrl=t.audio_url;
       recAudio.preload='auto';
       recAudio.onended=()=>{tts('Finished');pauseBtn.textContent='⏸';};
       recAudio.onerror=()=>{tts('Audio unavailable');};
     }
-    if(fromStart)recAudio.currentTime=0;
     recAudio.playbackRate=rate;
-    recAudio.play().then(()=>{tts('Playing');pauseBtn.textContent='⏸';}).catch(()=>{tts('Press play to start.');});
+    const playIt=()=>{
+      if(fromStart){try{recAudio.currentTime=0;}catch(e){}}
+      recAudio.play().then(()=>{tts('Playing');pauseBtn.textContent='⏸';}).catch(()=>{tts('Could not play — tap Play again.');});
+    };
+    // iOS Safari: seeking before metadata loads can stall play, so wait for it when restarting.
+    if(fromStart&&recAudio.readyState<1){
+      recAudio.addEventListener('loadedmetadata',playIt,{once:true});
+      recAudio.load();
+    }else{
+      playIt();
+    }
     return;
   }
   if(!speechOK)return;
-  if(recAudio){recAudio.pause();recAudio=null;}
+  if(recAudio){recAudio.pause();}
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(speechText(t));
   u.rate=rate;

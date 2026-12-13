@@ -329,7 +329,11 @@ function openGoverned(id,opts={}){
 
 // ---- Document and Listen tools (ported from the live reader) ----
 const speechOK='speechSynthesis' in window;
-function stopSpeech(){if(speechOK)speechSynthesis.cancel();}
+// Recorded-voice Listen: a teaching with an audio_url offers "Dominion1st · recorded",
+// which plays the recorded MP3 instead of device text-to-speech.
+const RECORDED_VALUE='__recorded__';
+let recAudio=null;
+function stopSpeech(){if(speechOK)speechSynthesis.cancel();if(recAudio){recAudio.pause();recAudio=null;}}
 function speechText(t){
   return [t.title,String(t.content_md||'')].filter(Boolean).join('\n\n')
     .replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>~|]/g,' ')
@@ -338,12 +342,14 @@ function speechText(t){
 }
 function fillVoices(){
   const sel=document.getElementById('ttsVoice');if(!sel)return;
+  const t=governed.find(x=>String(x.id)===String(currentId));
   const voices=speechOK?speechSynthesis.getVoices():[];
   const en=voices.filter(v=>/^en/i.test(v.lang));
   const keep=sel.value;
-  sel.innerHTML='<option value="">Device default</option>'+en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/samantha/i.test(v.name)?' · US':''}</option>`).join('');
+  const rec=(t&&t.audio_url)?`<option value="${RECORDED_VALUE}">Dominion1st · recorded</option>`:'';
+  sel.innerHTML=rec+'<option value="">Device default</option>'+en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/samantha/i.test(v.name)?' · US':''}</option>`).join('');
   const sam=en.find(v=>/samantha/i.test(v.name));
-  sel.value=keep||(sam?sam.name:'');
+  sel.value=keep||(rec?RECORDED_VALUE:(sam?sam.name:''));
 }
 if(speechOK)speechSynthesis.onvoiceschanged=fillVoices;
 function exportHtml(t){
@@ -370,37 +376,65 @@ function bindTools(t){
   const menu=document.querySelector('.tb-menu');
   menu.querySelectorAll('button,a').forEach(el=>el.addEventListener('click',()=>menu.open=false));
   document.getElementById('ttsOpen').onclick=()=>{
-    if(!speechOK){status('Listening is not supported in this browser.');return;}
-    document.getElementById('playerBar').hidden=false;fillVoices();playCurrent();
+    const hasRec=!!(t&&t.audio_url);
+    if(!speechOK&&!hasRec){status('Listening is not supported in this browser.');return;}
+    document.getElementById('playerBar').hidden=false;fillVoices();playCurrent(true);
   };
 }
 
-function playCurrent(){
-  const t=governed.find(x=>String(x.id)===String(currentId));if(!t||!speechOK)return;
+function playCurrent(fromStart){
+  const t=governed.find(x=>String(x.id)===String(currentId));if(!t)return;
   const tts=m=>{document.getElementById('ttsStatus').textContent=m;};
   const pauseBtn=document.getElementById('ttsPause');
+  const sel=document.getElementById('ttsVoice');
+  const rate=Number(document.getElementById('ttsRate').value)||1;
+  if(sel&&sel.value===RECORDED_VALUE&&t.audio_url){
+    if(speechOK)speechSynthesis.cancel();
+    if(!recAudio){
+      recAudio=new Audio(t.audio_url);
+      recAudio.preload='auto';
+      recAudio.onended=()=>{tts('Finished');pauseBtn.textContent='⏸';};
+      recAudio.onerror=()=>{tts('Audio unavailable');};
+    }
+    if(fromStart)recAudio.currentTime=0;
+    recAudio.playbackRate=rate;
+    recAudio.play().then(()=>{tts('Playing');pauseBtn.textContent='⏸';}).catch(()=>{tts('Press play to start.');});
+    return;
+  }
+  if(!speechOK)return;
+  if(recAudio){recAudio.pause();recAudio=null;}
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(speechText(t));
-  u.rate=Number(document.getElementById('ttsRate').value)||1;
-  const name=document.getElementById('ttsVoice').value;
+  u.rate=rate;
+  const name=sel?sel.value:'';
   const v=speechSynthesis.getVoices().find(x=>x.name===name);if(v)u.voice=v;
   u.onstart=()=>{tts('Playing');pauseBtn.textContent='⏸';};u.onend=()=>tts('Finished');u.onerror=()=>tts('Stopped');
   speechSynthesis.speak(u);
 }
 
 function bindPlayer(){
-  if(!speechOK)return;
   const tts=m=>{document.getElementById('ttsStatus').textContent=m;};
   const pauseBtn=document.getElementById('ttsPause');
-  document.getElementById('ttsPlay').onclick=playCurrent;
+  const isRec=()=>{const s=document.getElementById('ttsVoice');return !!(s&&s.value===RECORDED_VALUE&&recAudio);};
+  const anyPlaying=()=>!!(recAudio&&!recAudio.paused)||(speechOK&&speechSynthesis.speaking);
+  document.getElementById('ttsPlay').onclick=()=>playCurrent(true);
   pauseBtn.onclick=()=>{
+    if(isRec()){
+      if(recAudio.paused){recAudio.play();pauseBtn.textContent='⏸';tts('Playing');}
+      else{recAudio.pause();pauseBtn.textContent='⏵';tts('Paused');}
+      return;
+    }
+    if(!speechOK)return;
     if(speechSynthesis.paused){speechSynthesis.resume();pauseBtn.textContent='⏸';tts('Playing');}
     else{speechSynthesis.pause();pauseBtn.textContent='⏵';tts('Paused');}
   };
-  document.getElementById('ttsStop').onclick=()=>{speechSynthesis.cancel();pauseBtn.textContent='⏸';tts('Stopped');};
-  document.getElementById('ttsClose').onclick=()=>{speechSynthesis.cancel();document.getElementById('playerBar').hidden=true;};
-  document.getElementById('ttsRate').onchange=()=>{if(speechSynthesis.speaking)playCurrent();};
-  document.getElementById('ttsVoice').onchange=()=>{if(speechSynthesis.speaking)playCurrent();};
+  document.getElementById('ttsStop').onclick=()=>{stopSpeech();pauseBtn.textContent='⏸';tts('Stopped');};
+  document.getElementById('ttsClose').onclick=()=>{stopSpeech();document.getElementById('playerBar').hidden=true;};
+  document.getElementById('ttsRate').onchange=()=>{
+    if(isRec()){recAudio.playbackRate=Number(document.getElementById('ttsRate').value)||1;return;}
+    if(speechOK&&speechSynthesis.speaking)playCurrent(true);
+  };
+  document.getElementById('ttsVoice').onchange=()=>{if(anyPlaying())playCurrent(true);};
 }
 
 // Single library view (owner-approved 2026-11-11): the old curated buttons

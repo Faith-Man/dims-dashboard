@@ -399,16 +399,18 @@ function playCurrent(fromStart){
       recAudio.onerror=()=>{tts('Audio unavailable');};
     }
     recAudio.playbackRate=rate;
-    const playIt=()=>{
-      if(fromStart){try{recAudio.currentTime=0;}catch(e){}}
-      recAudio.play().then(()=>{tts('Playing');pauseBtn.textContent='⏸';}).catch(()=>{tts('Could not play — tap Play again.');});
-    };
-    // iOS Safari: seeking before metadata loads can stall play, so wait for it when restarting.
-    if(fromStart&&recAudio.readyState<1){
-      recAudio.addEventListener('loadedmetadata',playIt,{once:true});
-      recAudio.load();
+    // iOS Safari: play() must run synchronously inside the tap gesture, and seeking
+    // to the start before play() interrupts it on a reused element. So start playback
+    // first, then seek to the start once it is playing.
+    const pr=recAudio.play();
+    if(pr&&typeof pr.then==='function'){
+      pr.then(()=>{
+        if(fromStart&&recAudio.currentTime>0){try{recAudio.currentTime=0;}catch(e){}}
+        tts('Playing');pauseBtn.textContent='⏸';
+      }).catch(()=>{tts('Could not play — tap Play again.');});
     }else{
-      playIt();
+      if(fromStart){try{recAudio.currentTime=0;}catch(e){}}
+      tts('Playing');pauseBtn.textContent='⏸';
     }
     return;
   }
@@ -431,7 +433,7 @@ function bindPlayer(){
   document.getElementById('ttsPlay').onclick=()=>playCurrent(true);
   pauseBtn.onclick=()=>{
     if(isRec()){
-      if(recAudio.paused){recAudio.play();pauseBtn.textContent='⏸';tts('Playing');}
+      if(recAudio.paused){recAudio.play().catch(()=>{tts('Could not play — tap Play again.');});pauseBtn.textContent='⏸';tts('Playing');}
       else{recAudio.pause();pauseBtn.textContent='⏵';tts('Paused');}
       return;
     }

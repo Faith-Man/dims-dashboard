@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diFold, diExpandQuery, diGovernRank, DI_GOVERN_RE, diSource } from '../src/shamar-worker.js';
+import { diFold, diExpandQuery, diGovernRank, diGovernTopic, DI_GOVERN_RE, diSource } from '../src/shamar-worker.js';
 
 test('accent folding treats YARATHĒKĒ and Yaratheke the same', () => {
   assert.equal(diFold('YARATHĒKĒ'), 'yaratheke');
@@ -26,11 +26,19 @@ test('governing records rank first and superseded records rank last', () => {
     { source:'Asset registry', ref:'DIMS-ART-0002-v1.0', status:'superseded' },
     { source:'TETELESTAI task', ref:'TASK-0077', status:'in_progress' },
     { source:'Asset registry', ref:'DIMS-ART-0002', status:'active' },
-    { source:'Architecture decision', ref:'c4580d5b', status:'approved' }];
+    { source:'Architecture decision', ref:'c4580d5b', status:'approved', title:'EBYC' },
+    { source:'Architecture decision', ref:'61db4378', status:'proposed', title:'PROPOSED ADR — Public Website' },
+    { source:'Asset registry', ref:'DIMS-ART-0011', status:'approved', title:'OIKONOMOS — Stewardship Emblem' }];
+  rows[3].title = 'DIMS-ART-0002 — DOME Eight-Module Architecture v2.1';
   const order = diGovernRank(rows).map(r => r.ref);
-  assert.deepEqual(order, ['DIMS-ART-0002','c4580d5b','TASK-0077','DIMS-TEACH-0072','DIMS-ART-0002-v1.0']);
+  assert.deepEqual(order, ['DIMS-ART-0002','c4580d5b','TASK-0077','61db4378','DIMS-TEACH-0072','DIMS-ART-0011','DIMS-ART-0002-v1.0']);
 });
 test('existing routing is unchanged', () => {
   assert.equal(diSource('What did I teach about healing?'), 'teachings');
   assert.equal(diSource('divine healing'), 'both');
+});
+
+test('placement wording is stripped so the topic is what gets searched', () => {
+  assert.equal(diGovernTopic('Where should Intelligent Media Production live?'), 'Intelligent Media Production');
+  assert.equal(diGovernTopic('Is there already a task for repository retrieval?'), 'repository retrieval?');
 });

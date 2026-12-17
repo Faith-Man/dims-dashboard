@@ -1124,21 +1124,30 @@ function diExpandQuery(question) {
   for (const [alias,canon] of Object.entries(DI_ALIASES)) if (new RegExp(`\\b${alias}\\b`).test(folded)) extra.push(canon, alias);
   return [String(question), ...new Set(extra)].join(' ').slice(0,1200);
 }
-const DI_GOVERNING_CODE_RE = /^(?:DIMS-(?:ART|POL|STD|SDR|ADR)-|ADR-)/i;
+const DI_GOVERNING_CODE_RE = /^(?:DIMS-(?:POL|STD|SDR|ADR)-|ADR-)/i;
+// Placement wording is not topic: strip it so "where should X live" searches for X, not for every record mentioning "live".
+const DI_GOVERN_FILLER = new Set('where should would could which what who whom does do did is are was be been there this that these those a an the of for to in on at or and into under live lives belong belongs home owns owned own owner module modules already exist exists existing have has built decided decision task tasks project projects any it we i my our'.split(' '));
+function diGovernTopic(question) {
+  const kept=String(question).split(/\s+/).filter(w=>!DI_GOVERN_FILLER.has(diFold(w).replace(/[^a-z0-9]/g,'')));
+  return kept.join(' ').trim() || String(question);
+}
 function diGovernRank(rows) {
-  const tier=r=>{ const st=diFold(r.status); if (/supersed|deprecat|retired|archiv/.test(st)) return 3;
-    if (r.source==='Architecture decision' || (r.source==='Asset registry' && DI_GOVERNING_CODE_RE.test(r.ref||''))) return 0;
+  const tier=r=>{ const st=diFold(r.status), title=diFold(r.title);
+    if (/supersed|deprecat|retired|archiv/.test(st)) return 3;
+    const gov=r.source==='Architecture decision' || (r.source==='Asset registry' && (DI_GOVERNING_CODE_RE.test(r.ref||'') || (/^DIMS-ART-/i.test(r.ref||'') && /architecture/.test(title))));
+    if (gov && !/propos|draft|pending|awaiting/.test(st) && !/^proposed\b/.test(title)) return 0;
+    if (gov) return 1.5;
     return /task|project/i.test(r.source||'') ? 1 : 2; };
   return [...(rows||[])].map((r,i)=>({...r,_t:tier(r),_i:i})).sort((a,b)=>a._t-b._t||a._i-b._i);
 }
 async function diGovernedAnswer(request, env, question) {
   const r=await fetch(`${env.SUPABASE_URL.replace(/\/$/,'')}/rest/v1/rpc/di_repository_search`,{ method:'POST',
     headers:{ apikey:env.SUPABASE_PUBLISHABLE_KEY, authorization:request.headers.get('authorization'), 'content-type':'application/json' },
-    body:JSON.stringify({ p_query:diExpandQuery(question), p_limit:10 }) });
+    body:JSON.stringify({ p_query:diExpandQuery(diGovernTopic(question)), p_limit:50 }) });
   if (!r.ok) return null;
-  const rows=diGovernRank(await r.json());
+  const rows=diGovernRank(await r.json()).slice(0,10);
   if (!rows.length) return { answer:'Live fact — No governed record was found for this question. Nothing here is verified; ask the owner before treating any placement or capability as decided.', citations:[], mode:'governed-retrieval-empty' };
-  const label=x=>x._t===0?'Governing record':x._t===3?'SUPERSEDED — history only':'Related record';
+  const label=x=>x._t===0?'Governing record':x._t===1.5?'PROPOSED — not yet authority':x._t===3?'SUPERSEDED — history only':'Related record';
   const lines=rows.map((x,i)=>`${i+1}. [${label(x)}] ${x.ref} — ${x.title} (${x.source}; status ${x.status||'unknown'})${x.snippet?`: ${String(x.snippet).slice(0,240)}`:''}`);
   const citations=rows.map((x,i)=>({ number:i+1, ref:String(x.ref||''), title:String(x.title||''), source:String(x.source||''), status:String(x.status||''),
     url:typeof x.link==='string'&&/^https:\/\//.test(x.link)?x.link:(/task|project/i.test(x.source||'')?`/tetelestai/?${/project/i.test(x.source)?'project':'task'}=${encodeURIComponent(x.ref)}`:null) }));
@@ -1246,7 +1255,7 @@ async function handleDi(request, env) {
   return json({answer,citations,module_status:status,mode:env.AI?'grounded-ai-or-fallback':'deterministic-fallback',ai_model:aiModel,route:routeInfo});
 }
 
-export { diFold, diExpandQuery, diGovernRank, DI_GOVERN_RE, diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
+export { diFold, diExpandQuery, diGovernRank, diGovernTopic, DI_GOVERN_RE, diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
 
 export default {
   async fetch(request, env) {

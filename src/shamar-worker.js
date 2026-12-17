@@ -1111,6 +1111,41 @@ async function handleAction(request, env) {
   return json({ error:'Could not assign a teaching number; please try again.' },409);
 }
 
+
+// ---- TASK-0077 (re-applied 2026-12-17 on current test code): governed institutional retrieval ----
+// Placement, ownership and "does this already exist?" questions are answered from governed records
+// (architecture, policies, decisions, assets, tasks) via public.di_repository_search, read with the
+// caller's own session (RLS applies). Governing records rank first; superseded ones are labeled.
+const DI_GOVERN_RE = /\b(where should|which module|belongs?|home for|who owns|owned by|already (?:exists?|have|built|decided)|existing (?:task|project|capability|decision)|is there (?:already )?(?:a|an|any) (?:task|project|decision|policy)|decided|decision|architecture|policy|governance|supersed\w*|duplicate)\b/i;
+const DI_ALIASES = { yaratheke:'YARATHĒKĒ', ekklesia:'EKKLĒSIA', gregoreo:'GRĒGOREŌ', kubernesis:'KUBERNĒSIS', gegraptai:'GEGRAPTAI', tetelestai:'TETELESTAI', oikonomos:'OIKONOMOS', neshamah:'NESHAMAH RHEMA', rhema:'RHEMA NESHAMAH', orel:'OrEl', shamar:'SHAMAR GRĒGOREŌ', streams:'Dominion1st Streams', di2:'DI²', erbi:'ERBI repository bridge' };
+function diFold(s) { return String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/²/g,'2').toLowerCase(); }
+function diExpandQuery(question) {
+  const folded=diFold(question), extra=[];
+  for (const [alias,canon] of Object.entries(DI_ALIASES)) if (new RegExp(`\\b${alias}\\b`).test(folded)) extra.push(canon, alias);
+  return [String(question), ...new Set(extra)].join(' ').slice(0,1200);
+}
+const DI_GOVERNING_CODE_RE = /^(?:DIMS-(?:ART|POL|STD|SDR|ADR)-|ADR-)/i;
+function diGovernRank(rows) {
+  const tier=r=>{ const st=diFold(r.status); if (/supersed|deprecat|retired|archiv/.test(st)) return 3;
+    if (r.source==='Architecture decision' || (r.source==='Asset registry' && DI_GOVERNING_CODE_RE.test(r.ref||''))) return 0;
+    return /task|project/i.test(r.source||'') ? 1 : 2; };
+  return [...(rows||[])].map((r,i)=>({...r,_t:tier(r),_i:i})).sort((a,b)=>a._t-b._t||a._i-b._i);
+}
+async function diGovernedAnswer(request, env, question) {
+  const r=await fetch(`${env.SUPABASE_URL.replace(/\/$/,'')}/rest/v1/rpc/di_repository_search`,{ method:'POST',
+    headers:{ apikey:env.SUPABASE_PUBLISHABLE_KEY, authorization:request.headers.get('authorization'), 'content-type':'application/json' },
+    body:JSON.stringify({ p_query:diExpandQuery(question), p_limit:10 }) });
+  if (!r.ok) return null;
+  const rows=diGovernRank(await r.json());
+  if (!rows.length) return { answer:'Live fact — No governed record was found for this question. Nothing here is verified; ask the owner before treating any placement or capability as decided.', citations:[], mode:'governed-retrieval-empty' };
+  const label=x=>x._t===0?'Governing record':x._t===3?'SUPERSEDED — history only':'Related record';
+  const lines=rows.map((x,i)=>`${i+1}. [${label(x)}] ${x.ref} — ${x.title} (${x.source}; status ${x.status||'unknown'})${x.snippet?`: ${String(x.snippet).slice(0,240)}`:''}`);
+  const citations=rows.map((x,i)=>({ number:i+1, ref:String(x.ref||''), title:String(x.title||''), source:String(x.source||''), status:String(x.status||''),
+    url:typeof x.link==='string'&&/^https:\/\//.test(x.link)?x.link:(/task|project/i.test(x.source||'')?`/tetelestai/?${/project/i.test(x.source)?'project':'task'}=${encodeURIComponent(x.ref)}`:null) }));
+  const governing=rows.some(x=>x._t===0);
+  return { answer:`Live fact — Retrieved governed DIMS records before recommending (RETRIEVE → RECONCILE).\n\n${lines.join('\n')}\n\n${governing?'Reconcile against the governing record(s) first; anything not shown here is unverified.':'No governing architecture/policy record matched — any placement recommendation would be unverified.'}`, citations, mode:'governed-retrieval', governing };
+}
+
 async function handleDi(request, env) {
   if (request.method !== 'POST') return json({ error:'Method not allowed' },405);
   const user=await diUser(request,env);
@@ -1135,6 +1170,10 @@ async function handleDi(request, env) {
     return json({...(await diDraftTeaching(request,env,body,question,user)),module_status:diStatus()});
   }
   const isBrief=body.preset==='command_brief' || DI_BRIEF_RE.test(question);
+  if (!isBrief && DI_GOVERN_RE.test(question) && !diRecordIds(question).length && env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY) {
+    try { const g=await diGovernedAnswer(request,env,question); if (g) { console.log(JSON.stringify({event:'di_governed_retrieval',user_id:user.id,hits:g.citations.length,governing:Boolean(g.governing)})); return json({...g,module_status:diStatus()}); } }
+    catch (error) { console.error(JSON.stringify({event:'di_governed_retrieval_failed',error:String(error)})); }
+  }
   const route=isBrief ? { kind:'brief', by:'brief', terms:null, model:null } : await diRoute(env,question);
   const routeInfo={ kind:route.kind, by:route.by, terms:route.terms };
   console.log(JSON.stringify({event:'di_route',user_id:user.id,...routeInfo,reason:route.reason||null}));
@@ -1207,7 +1246,7 @@ async function handleDi(request, env) {
   return json({answer,citations,module_status:status,mode:env.AI?'grounded-ai-or-fallback':'deterministic-fallback',ai_model:aiModel,route:routeInfo});
 }
 
-export { diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
+export { diFold, diExpandQuery, diGovernRank, DI_GOVERN_RE, diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
 
 export default {
   async fetch(request, env) {

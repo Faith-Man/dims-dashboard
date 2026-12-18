@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent Voice Relay · TEST</title>
+<style>
+:root{--navy:#06113f;--blue:#0d1f78;--blue2:#17399a;--gold:#d6b75d;--gold2:#f1dc9a;--paper:#f5f8f5;--ink:#14213d;--line:#cbd8f5;--claude:#c96442;--gpt:#10a37f;--stop:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff;min-height:100vh;background:linear-gradient(135deg,#06113f,#0d1f78 66%,#17399a);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:18px 18px 8px;text-align:center}
+h1{margin:0;font-size:24px;letter-spacing:.5px;color:var(--gold)}
+.sub{font-size:13px;color:var(--gold2);opacity:.9;margin-top:4px}
+.test{display:inline-block;margin-top:8px;padding:3px 10px;border:1px solid var(--gold);border-radius:999px;font-size:12px;color:var(--gold)}
+main{max-width:640px;margin:0 auto;padding:10px 14px 140px}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(214,183,93,.35);border-radius:16px;padding:14px;margin:12px 0}
+.card h2{margin:0 0 10px;font-size:15px;color:var(--gold);font-weight:600;letter-spacing:.3px}
+label{font-size:13px;color:var(--gold2)}
+input[type=email],input[type=password],textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);font-size:16px;margin:6px 0 10px;color:var(--ink);background:#fff}
+button{font:inherit;cursor:pointer}
+.btn{border:none;border-radius:12px;padding:12px 16px;font-weight:600;font-size:15px}
+.gold{background:var(--gold);color:var(--navy)}
+.ghost{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;border:2px solid transparent;background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.chip .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--navy);font-size:13px}
+.chip.off{opacity:.45}.chip.off .n{background:#888}
+.dot{width:10px;height:10px;border-radius:50%}
+.seg{display:flex;border:1px solid var(--gold);border-radius:12px;overflow:hidden}
+.seg button{flex:1;background:transparent;color:var(--gold);border:none;padding:10px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--gold);color:var(--navy)}
+.hint{font-size:12px;color:#d9e2ff;opacity:.85;margin-top:8px;line-height:1.4}
+#log .turn{border-left:4px solid var(--gold);padding:8px 12px;margin:10px 0;background:rgba(0,0,0,.18);border-radius:0 10px 10px 0}
+#log .who{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:4px}
+#log .turn.claude{border-color:var(--claude)}#log .turn.chatgpt{border-color:var(--gpt)}
+#log .turn.speaking{box-shadow:0 0 0 2px var(--gold) inset}
+#log .meta{font-size:11px;opacity:.7;margin-top:6px}
+.dock{position:fixed;left:0;right:0;bottom:0;background:rgba(6,17,63,.96);border-top:1px solid rgba(214,183,93,.5);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.dock .inner{max-width:640px;margin:0 auto}
+.ctrls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.ctrls button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:10px 0;font-weight:700;font-size:14px}
+.ctrls #bStop{background:var(--stop);border-color:var(--stop)}
+.talk{display:flex;gap:8px}
+#mic{flex:0 0 auto;width:64px;height:64px;border-radius:50%;border:3px solid var(--gold);background:var(--blue2);color:var(--gold);font-size:13px;font-weight:700}
+#mic.rec{background:var(--stop);color:#fff;border-color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){#mic.rec{animation:none}}
+#ask{flex:1;margin:0;min-height:64px;resize:none}
+#status{font-size:12px;color:var(--gold2);min-height:16px;margin-bottom:6px;text-align:center}
+.hidden{display:none!important}
+a{color:var(--gold2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent Voice Relay</h1>
+  <div class="sub">Dominion1st speaks · Claude and ChatGPT answer in turn</div>
+  <div class="test">TEST ONLY · TASK-0375 · not production</div>
+</header>
+<main>
+  <section id="signin" class="card">
+    <h2>Sign in with your DOME account</h2>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username">
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <button class="btn gold" id="bSignin" type="button">Sign in</button>
+    <div class="hint" id="signinMsg">Only the DIMS administrator account can use this page.</div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card">
+      <h2>Who answers, and in what order</h2>
+      <div class="row" id="order"></div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="bSwap" type="button">Swap order</button><button class="btn ghost" id="bReset" type="button">Default order</button></div>
+      <div class="hint">Tap an agent to leave it out of the next round. You can also say "ChatGPT first", "only Claude" or "Claude then ChatGPT" before your question.</div>
+    </div>
+    <div class="card">
+      <h2>Mode for the next round</h2>
+      <div class="seg"><button type="button" id="mInd" aria-pressed="true">Independent</button><button type="button" id="mDis" aria-pressed="false">Discussion</button></div>
+      <div class="hint" id="modeHint">Each agent answers without seeing the others' answers.</div>
+    </div>
+    <div class="card">
+      <h2>Conversation</h2>
+      <div id="log"><div class="hint">Tap the microphone, speak, tap again. Or type below.</div></div>
+      <div class="hint" id="saved"></div>
+      <div class="hint" id="usage"></div>
+    </div>
+  </section>
+</main>
+
+<div class="dock hidden" id="dock"><div class="inner">
+  <div id="status"></div>
+  <div class="ctrls">
+    <button type="button" id="bStop">Stop</button><button type="button" id="bHold">Hold</button><button type="button" id="bNext">Next</button><button type="button" id="bWrap">Wrap</button><button type="button" id="bOver">Over</button>
+  </div>
+  <div class="talk">
+    <button type="button" id="mic" aria-label="Push to talk">TALK</button>
+    <textarea id="ask" placeholder="Or type your question or a command" rows="2"></textarea>
+    <button type="button" class="btn gold" id="bSend">Send</button>
+  </div>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var NAMES={claude:'Claude',chatgpt:'ChatGPT'};
+var DEFAULT=['claude','chatgpt'];
+var cfg=null, sess=null, agents=[], order=DEFAULT.slice(), excluded={}, mode='independent';
+var round=null, roundSeq=0, rounds=[], startedAt=new Date();
+var docId=null, docLink=null, usage={};
+var speech={queue:[],idx:0,agent:null,resolve:null,held:false,el:null};
+
+function store(k,v){try{if(v==null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function load(k){try{return JSON.parse(sessionStorage.getItem(k)||'null');}catch(e){return null;}}
+function status(t){$('status').textContent=t||'';}
+function nowET(){return new Date().toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET';}
+
+function api(path,body,signal,raw){
+  return fetch(path,{method:'POST',signal:signal,headers:raw?{authorization:'Bearer '+sess.access_token,'content-type':raw}:{authorization:'Bearer '+sess.access_token,'content-type':'application/json'},body:raw?body:JSON.stringify(body||{})})
+  .then(function(r){if(r.status===401)return refresh().then(function(ok){if(!ok)throw new Error('Signed out');return api(path,body,signal,raw);});return r.json().then(function(d){if(!r.ok)throw new Error(d.error||('Error '+r.status));return d;});});
+}
+function supa(path,body){return fetch(cfg.supabaseUrl+path,{method:'POST',headers:{apikey:cfg.publishableKey,'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error_description||d.msg||'Sign-in failed');return d;});});}
+function refresh(){if(!sess||!sess.refresh_token)return Promise.resolve(false);return supa('/auth/v1/token?grant_type=refresh_token',{refresh_token:sess.refresh_token}).then(function(d){sess=d;store('relaySess',{access_token:d.access_token,refresh_token:d.refresh_token});return true;}).catch(function(){signOut();return false;});}
+function signOut(){sess=null;store('relaySess',null);$('app').classList.add('hidden');$('dock').classList.add('hidden');$('signin').classList.remove('hidden');}
+
+function start(){
+  return api('/api/status').then(function(d){
+    agents=d.agents.map(function(a){return a.id;});
+    order=DEFAULT.filter(function(a){return agents.indexOf(a)>=0;});
+    $('signin').classList.add('hidden');$('app').classList.remove('hidden');$('dock').classList.remove('hidden');
+    drawOrder();
+    if(!agents.length)status('No agents connected yet: the API keys are not set on this test Worker.');
+    else status('Ready. Connected: '+agents.map(function(a){return NAMES[a];}).join(', '));
+  }).catch(function(e){$('signinMsg').textContent=e.message;signOut();});
+}
+
+function drawOrder(){
+  var box=$('order');box.innerHTML='';var n=0;
+  order.forEach(function(a){
+    var b=document.createElement('button');b.type='button';b.className='chip'+(excluded[a]?' off':'');
+    var num=document.createElement('span');num.className='n';num.textContent=excluded[a]?'–':String(++n);
+    var dot=document.createElement('span');dot.className='dot';dot.style.background=a==='claude'?'var(--claude)':'var(--gpt)';
+    b.appendChild(num);b.appendChild(dot);b.appendChild(document.createTextNode(NAMES[a]));
+    b.onclick=function(){excluded[a]=!excluded[a];if(order.every(function(x){return excluded[x];}))excluded[a]=false;drawOrder();};
+    box.appendChild(b);
+  });
+}
+function setMode(m){mode=m;$('mInd').setAttribute('aria-pressed',m==='independent');$('mDis').setAttribute('aria-pressed',m==='discussion');
+  $('modeHint').textContent=m==='independent'?"Each agent answers without seeing the others' answers.":'Each agent sees the answers already given this round.';}
+
+/* ---------- voices ---------- */
+var voices=[];
+function pickVoices(){var all=(window.speechSynthesis&&speechSynthesis.getVoices())||[];var en=all.filter(function(v){return /^en/i.test(v.lang);});
+  voices=en.length?en:all;}
+if(window.speechSynthesis){pickVoices();speechSynthesis.onvoiceschanged=pickVoices;}
+function voiceFor(agent){if(!voices.length)return null;var i=agent==='claude'?0:Math.min(voices.length-1,Math.max(1,Math.floor(voices.length/2)));return voices[i];}
+function sentences(t){return String(t).replace(/\s+/g,' ').match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g)||[String(t)];}
+
+function speak(agent,text,el){
+  return new Promise(function(resolve){
+    if(!window.speechSynthesis){resolve('done');return;}
+    speech.queue=sentences(text);speech.idx=0;speech.agent=agent;speech.resolve=resolve;speech.held=false;speech.el=el;
+    if(el)el.classList.add('speaking');
+    sayNext();
+  });
+}
+function sayNext(){
+  if(!speech.resolve)return;
+  if(speech.held)return;
+  if(speech.idx>=speech.queue.length){finishSpeech('done');return;}
+  var u=new SpeechSynthesisUtterance(speech.queue[speech.idx]);
+  var v=voiceFor(speech.agent);if(v)u.voice=v;
+  u.pitch=speech.agent==='claude'?0.95:1.12;u.rate=1.02;
+  u.onend=function(){if(speech.held||!speech.resolve)return;speech.idx++;sayNext();};
+  u.onerror=function(){if(speech.held||!speech.resolve)return;speech.idx++;sayNext();};
+  speechSynthesis.speak(u);
+}
+function finishSpeech(how){var r=speech.resolve;speech.resolve=null;if(speech.el)speech.el.classList.remove('speaking');try{speechSynthesis.cancel();}catch(e){}if(r)r(how);}
+function holdSpeech(){if(!speech.resolve)return false;speech.held=true;try{speechSynthesis.cancel();}catch(e){}return true;}
+function resumeSpeech(){if(!speech.resolve||!speech.held)return;speech.held=false;sayNext();}
+
+/* ---------- rounds ---------- */
+function turnEl(agent,text){var d=document.createElement('div');d.className='turn '+agent;var w=document.createElement('div');w.className='who';w.textContent=agent==='you'?'Dominion1st':NAMES[agent];w.style.color=agent==='claude'?'#f0a387':agent==='chatgpt'?'#7fe0c3':'var(--gold)';
+  var p=document.createElement('div');p.className='txt';p.textContent=text;d.appendChild(w);d.appendChild(p);var log=$('log');if(log.firstChild&&log.firstChild.className==='hint')log.innerHTML='';log.appendChild(d);d.scrollIntoView({block:'end',behavior:'smooth'});return d;}
+
+function runRound(question,opts){
+  stopRound('replaced',true);
+  var seq=++roundSeq;
+  var ord=(opts.order&&opts.order.length?opts.order:order).filter(function(a){return agents.indexOf(a)>=0;});
+  if(opts.only)ord=[opts.only];else if(!opts.order)ord=ord.filter(function(a){return !excluded[a];});
+  var m=opts.mode||mode;
+  if(!ord.length){status('No connected agent to answer.');return;}
+  round={seq:seq,at:nowET(),question:question,mode:m,order:ord,answers:[],controls:[],ctl:{},stopped:false,wrap:false,skip:{}};
+  rounds.push(round);
+  turnEl('you',question);
+  status('Round '+rounds.length+' · '+(m==='independent'?'Independent':'Discussion')+' · '+ord.map(function(a){return NAMES[a];}).join(' → '));
+  var r=round;
+  function ask(agent,prior){
+    var c=new AbortController();r.ctl[agent]=c;
+    var w=r.wrap;
+    return api('/api/answer',{agent:agent,question:question,mode:m,prior:prior||[],wrap:w},c.signal)
+      .then(function(d){tally(agent,d.usage);return{agent:agent,text:d.text,status:'done',wrapped:w};})
+      .catch(function(e){return{agent:agent,text:'',status:r.skip[agent]?'skipped':(r.stopped||c.signal.aborted?'stopped':('error: '+e.message))};});
+  }
+  var pending={};
+  if(m==='independent')ord.forEach(function(a){pending[a]=ask(a,[]);});
+  var chain=Promise.resolve();
+  ord.forEach(function(a){
+    chain=chain.then(function(){
+      if(r.stopped)return;
+      if(r.skip[a]){r.answers.push({agent:a,text:'',status:'skipped'});return;}
+      status(NAMES[a]+' is thinking…');
+      var p=pending[a]||ask(a,r.answers.filter(function(x){return x.status==='done';}));
+      return p.then(function(ans){
+        if(r.wrap&&ans.status==='done'&&!ans.wrapped&&!r.stopped){status(NAMES[a]+' is wrapping up…');return ask(a,r.answers.filter(function(x){return x.status==='done';}));}
+        return ans;
+      }).then(function(ans){
+        if(r.stopped){r.answers.push({agent:a,text:ans.text,status:'stopped'});return;}
+        r.answers.push(ans);
+        if(ans.status!=='done'){turnEl(a,'('+ans.status+')');return;}
+        if(r.skip[a])return;
+        var el=turnEl(a,ans.text);status(NAMES[a]+' is speaking');
+        return speak(a,ans.text,el).then(function(how){if(how==='skipped')ans.status='skipped (partly heard)';});
+      });
+    });
+  });
+  chain.then(function(){if(r.seq===roundSeq&&!r.stopped){status('Round complete. Speak or type the next question.');saveTranscript();}});
+}
+
+function stopRound(reason,silent){
+  var r=round;if(!r||r.stopped)return;
+  r.stopped=true;if(!silent)r.controls.push(reason||'stop');
+  Object.keys(r.ctl).forEach(function(a){try{r.ctl[a].abort();}catch(e){}});
+  finishSpeech('stopped');
+}
+var controls={
+  stop:function(){if(!round)return;stopRound('stop');status('Stopped.');},
+  hold:function(){if(round)round.controls.push('hold');if(holdSpeech())status('On hold. Tap Hold again or say "resume".');},
+  resume:function(){if(round)round.controls.push('resume');resumeSpeech();status('Resumed.');},
+  next:function(){if(!round||round.stopped)return;round.controls.push('next');var a=speech.resolve?speech.agent:null;
+    if(a){finishSpeech('skipped');}else{var waiting=round.order.filter(function(x){return!round.answers.some(function(y){return y.agent===x;});})[0];if(waiting){round.skip[waiting]=true;if(round.ctl[waiting])round.ctl[waiting].abort();}}
+    status('Skipped to the next agent.');},
+  wrap:function(){if(!round||round.stopped)return;round.controls.push('wrap');round.wrap=true;status('Remaining agents will give a short close.');},
+  over:function(){if(round&&!round.stopped){stopRound('over');}status('Round over. Saving the transcript…');saveTranscript(true);}
+};
+
+/* ---------- input (his only) ---------- */
+function handleParsed(text,p){
+  if(p.control){if(p.control==='hold'&&speech.held){controls.resume();return;}controls[p.control]();return;}
+  if(p.mode)setMode(p.mode);
+  if(!p.question){if(p.order||p.only||p.mode){if(p.order){order=p.order.filter(function(a){return agents.indexOf(a)>=0;});excluded={};drawOrder();}status('Order or mode set for the next round.');}return;}
+  runRound(p.question,{order:p.order,only:p.only,mode:p.mode});
+}
+function sendTyped(){var t=$('ask').value.trim();if(!t)return;$('ask').value='';
+  if(speech.resolve&&!speech.held)holdSpeech();
+  api('/api/parse',{text:t}).then(function(d){handleParsed(d.text,d.parsed);}).catch(function(e){status(e.message);});}
+
+var rec=null,chunks=[],stream=null;
+function micTap(){
+  if(rec&&rec.state==='recording'){rec.stop();return;}
+  if(speech.resolve&&!speech.held)holdSpeech(); // silence agents before the mic opens: agent audio is never recorded
+  if(!navigator.mediaDevices||!window.MediaRecorder){status('Recording is not supported here; please type.');return;}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
+    stream=s;chunks=[];rec=new MediaRecorder(s);
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+    rec.onstop=function(){$('mic').classList.remove('rec');$('mic').textContent='TALK';stream.getTracks().forEach(function(t){t.stop();});
+      var blob=new Blob(chunks,{type:rec.mimeType||'audio/mp4'});status('Listening back…');
+      api('/api/transcribe',blob,null,blob.type||'application/octet-stream').then(function(d){
+        if(!d.text){status('I didn\u2019t catch that. Tap and try again.');if(speech.held)resumeSpeech();return;}
+        status('You said: '+d.text);handleParsed(d.text,d.parsed);
+      }).catch(function(e){status(e.message);});
+    };
+    rec.start();$('mic').classList.add('rec');$('mic').textContent='STOP';status('Recording… tap again when done.');
+  }).catch(function(){status('Microphone permission was not given.');});
+}
+
+/* ---------- transcript to Google Docs (existing di2-google function) ---------- */
+function transcript(){
+  var lines=['Agent Voice Relay transcript (TEST, TASK-0375)','Session started: '+startedAt.toLocaleString('en-US',{timeZone:'America/New_York'})+' ET',''];
+  rounds.forEach(function(r,i){lines.push('Round '+(i+1)+' · '+r.at+' · mode: '+r.mode+' · order: '+r.order.map(function(a){return NAMES[a];}).join(', '));
+    lines.push('Dominion1st: '+r.question);r.answers.forEach(function(a){lines.push(NAMES[a.agent]+(a.status!=='done'?' ('+a.status+')':'')+': '+(a.text||''));});
+    if(r.controls.length)lines.push('Controls used: '+r.controls.join(', '));lines.push('');});
+  var tot=Object.keys(usage).map(function(a){return NAMES[a]+' '+usage[a].input+' in / '+usage[a].output+' out tokens';}).join(' · ');
+  if(tot)lines.push('Session usage so far: '+tot);
+  return lines.join('\n');
+}
+var saving=false;
+function saveTranscript(final){
+  if(!rounds.length||saving||!cfg.transcriptFolderId)return;saving=true;
+  var body=docId?{action:'replace_doc',file_id:docId,text:transcript()}:{action:'create_doc',title:'Agent Relay transcript (TEST) — '+startedAt.toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET',markdown:transcript(),folder_id:cfg.transcriptFolderId};
+  fetch(cfg.supabaseUrl+'/functions/v1/di2-google',{method:'POST',headers:{authorization:'Bearer '+sess.access_token,apikey:cfg.publishableKey,'content-type':'application/json'},body:JSON.stringify(body)})
+  .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Save failed');return d;});})
+  .then(function(d){if(d.file){docId=d.file.id;docLink=d.file.webViewLink;}var s=$('saved');s.textContent='Transcript saved to Google Docs: ';var a=document.createElement('a');a.href=docLink;a.target='_blank';a.rel='noopener';a.textContent='open';s.appendChild(a);if(final)status('Transcript saved.');})
+  .catch(function(e){$('saved').textContent='Transcript not saved: '+e.message;})
+  .then(function(){saving=false;});
+}
+function tally(agent,u){if(!u)return;usage[agent]=usage[agent]||{input:0,output:0};usage[agent].input+=u.input||0;usage[agent].output+=u.output||0;
+  $('usage').textContent='Usage this session: '+Object.keys(usage).map(function(a){return NAMES[a]+' '+usage[a].input+' in / '+usage[a].output+' out tokens';}).join(' · ');}
+
+/* ---------- wiring ---------- */
+$('bSignin').onclick=function(){$('signinMsg').textContent='Signing in…';
+  supa('/auth/v1/token?grant_type=password',{email:$('em').value.trim(),password:$('pw').value}).then(function(d){sess=d;store('relaySess',{access_token:d.access_token,refresh_token:d.refresh_token});$('pw').value='';start();})
+  .catch(function(e){$('signinMsg').textContent=e.message;});};
+$('bSwap').onclick=function(){order.reverse();drawOrder();};
+$('bReset').onclick=function(){order=DEFAULT.filter(function(a){return agents.indexOf(a)>=0;});excluded={};drawOrder();};
+$('mInd').onclick=function(){setMode('independent');};$('mDis').onclick=function(){setMode('discussion');};
+$('bStop').onclick=controls.stop;
+$('bHold').onclick=function(){if(speech.held)controls.resume();else controls.hold();};
+$('bNext').onclick=controls.next;$('bWrap').onclick=controls.wrap;$('bOver').onclick=controls.over;
+$('mic').onclick=micTap;$('bSend').onclick=sendTyped;
+$('ask').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendTyped();}});
+
+fetch('/api/public-config').then(function(r){return r.json();}).then(function(c){cfg=c;sess=load('relaySess');if(sess)start();});
+})();
+</script>
+</body>
+</html>

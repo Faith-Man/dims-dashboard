@@ -1,0 +1,21 @@
+{
+  // TASK-0375 Agent Voice Relay — TEST ONLY. Its own Worker, separate from dome-dashboard / dims-dashboard.
+  // Deploy (Claude Code, at Dominion1st's direction): see README.md. Never point a production route at it.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "agent-relay-test",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-08-14",
+  "workers_dev": true,
+  "preview_urls": false,
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true },
+  "vars": {
+    "SUPABASE_URL": "https://sdquzhsylqpbhrmqjqgk.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How",
+    "ANTHROPIC_MODEL": "claude-sonnet-5-5",
+    "OPENAI_MODEL": "",
+    "TRANSCRIPT_FOLDER_ID": "1o1VY9R3xZO9Q1oCSxu0IZoHkGJPpVUXn"
+  }
+  // Secrets (entered by Dominion1st, never committed): ANTHROPIC_API_KEY, OPENAI_API_KEY
+}

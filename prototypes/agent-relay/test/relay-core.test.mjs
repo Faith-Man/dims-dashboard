@@ -23,11 +23,12 @@ test('mode prefix', () => {
   assert.equal(p.mode, 'discussion');
   assert.equal(p.question, 'how should we name this?');
 });
-test('order resolution: his choice wins, default only when he picks nothing', () => {
-  assert.deepEqual(resolveOrder({}, ['claude', 'chatgpt']), ['claude', 'chatgpt']);
+test('order resolution: only his choice; nobody answers when he picks nothing', () => {
+  assert.deepEqual(resolveOrder({}, ['claude', 'chatgpt']), []);
   assert.deepEqual(resolveOrder({ order: ['chatgpt', 'claude'] }, ['claude', 'chatgpt']), ['chatgpt', 'claude']);
   assert.deepEqual(resolveOrder({ only: 'chatgpt' }, ['claude', 'chatgpt']), ['chatgpt']);
-  assert.deepEqual(resolveOrder({}, ['chatgpt']), ['chatgpt']);
+  assert.deepEqual(resolveOrder({}, ['chatgpt']), []);
+  assert.deepEqual(resolveOrder({ only: 'claude' }, ['chatgpt']), []);
 });
 test('independent mode never shows other answers; discussion mode does', () => {
   const prior = [{ agent: 'claude', text: 'Claude said X' }];
@@ -44,4 +45,22 @@ test('transcript records mode, order, answers and controls', () => {
   assert.match(md, /mode: discussion · order: ChatGPT, Claude/);
   assert.match(md, /Claude \(stopped\)/);
   assert.match(md, /Controls used: stop/);
+});
+
+// TASK-0375 safeguards: speaking protocol
+import { ensureOver, BRIEF as BRIEF2 } from '../src/relay-core.js';
+test('every agent turn ends with exactly one "Over."', () => {
+  assert.equal(ensureOver('Here is my view.'), 'Here is my view. Over.');
+  assert.equal(ensureOver('Here is my view. Over.'), 'Here is my view. Over.');
+  assert.equal(ensureOver('Here is my view. over'), 'Here is my view. Over.');
+  assert.equal(ensureOver('Done. Over and out.'), 'Done. Over.');
+  assert.equal(ensureOver('The meeting is over.'), 'The meeting is over. Over.');
+  assert.equal(ensureOver(''), 'Over.');
+});
+test('brief tells each agent it speaks only when called and ends with "Over."', () => {
+  assert.match(BRIEF2, /called on you/);
+  assert.match(BRIEF2, /"Over\."/);
+});
+test('his own spoken "Over." is the Over control (agent text is never parsed; see worker-smoke)', () => {
+  assert.equal(parseUtterance('Over.').control, 'over');
 });

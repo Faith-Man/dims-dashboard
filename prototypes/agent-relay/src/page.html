@@ -48,6 +48,10 @@ button{font:inherit;cursor:pointer}
 #ask{flex:1;margin:0;min-height:64px;resize:none}
 #status{font-size:12px;color:var(--gold2);min-height:16px;margin-bottom:6px;text-align:center}
 .hidden{display:none!important}
+.danger{background:var(--stop);color:#fff;border:none}
+#usageBox{font-size:12px;line-height:1.5;color:#d9e2ff}
+#usageBox b{color:var(--gold2)}
+#offBanner{background:var(--stop);color:#fff;border-radius:12px;padding:10px 12px;margin:12px 0;font-weight:600;text-align:center}
 a{color:var(--gold2)}
 </style>
 </head>
@@ -67,11 +71,12 @@ a{color:var(--gold2)}
   </section>
 
   <section id="app" class="hidden">
+    <div id="offBanner" class="hidden">Emergency shutdown is ON. No agent will answer.</div>
     <div class="card">
       <h2>Who answers, and in what order</h2>
       <div class="row" id="order"></div>
-      <div class="row" style="margin-top:10px"><button class="btn ghost" id="bSwap" type="button">Swap order</button><button class="btn ghost" id="bReset" type="button">Default order</button></div>
-      <div class="hint">Tap an agent to leave it out of the next round. You can also say "ChatGPT first", "only Claude" or "Claude then ChatGPT" before your question.</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="bSwap" type="button">Swap order</button><button class="btn ghost" id="bReset" type="button">Clear</button></div>
+      <div class="hint">Nobody answers until you choose. Tap an agent to call on it (tap again to leave it out). You can also say "only Claude", "ChatGPT first" or "Claude then ChatGPT" before your question.</div>
     </div>
     <div class="card">
       <h2>Mode for the next round</h2>
@@ -83,6 +88,12 @@ a{color:var(--gold2)}
       <div id="log"><div class="hint">Tap the microphone, speak, tap again. Or type below.</div></div>
       <div class="hint" id="saved"></div>
       <div class="hint" id="usage"></div>
+    </div>
+    <div class="card">
+      <h2>Spending and safeguards</h2>
+      <div id="usageBox">Loading…</div>
+      <div class="row" style="margin-top:10px"><button class="btn danger" id="bKill" type="button">Emergency shutdown</button><button class="btn ghost hidden" id="bResume" type="button">Resume relay</button></div>
+      <div class="hint">Emergency shutdown stops every agent turn at once and stays on until you resume. Limits: 150 answers a day, 6 a minute, and a daily and monthly budget for each provider.</div>
     </div>
   </section>
 </main>
@@ -105,7 +116,7 @@ a{color:var(--gold2)}
 var $=function(id){return document.getElementById(id);};
 var NAMES={claude:'Claude',chatgpt:'ChatGPT'};
 var DEFAULT=['claude','chatgpt'];
-var cfg=null, sess=null, agents=[], order=DEFAULT.slice(), excluded={}, mode='independent';
+var cfg=null, sess=null, agents=[], order=DEFAULT.slice(), excluded={claude:true,chatgpt:true}, mode='independent'; // nobody selected until he chooses
 var round=null, roundSeq=0, rounds=[], startedAt=new Date();
 var docId=null, docLink=null, usage={};
 var speech={queue:[],idx:0,agent:null,resolve:null,held:false,el:null};
@@ -115,10 +126,16 @@ function load(k){try{return JSON.parse(sessionStorage.getItem(k)||'null');}catch
 function status(t){$('status').textContent=t||'';}
 function nowET(){return new Date().toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET';}
 
-function api(path,body,signal,raw){
-  return fetch(path,{method:'POST',signal:signal,headers:raw?{authorization:'Bearer '+sess.access_token,'content-type':raw}:{authorization:'Bearer '+sess.access_token,'content-type':'application/json'},body:raw?body:JSON.stringify(body||{})})
-  .then(function(r){if(r.status===401)return refresh().then(function(ok){if(!ok)throw new Error('Signed out');return api(path,body,signal,raw);});return r.json().then(function(d){if(!r.ok)throw new Error(d.error||('Error '+r.status));return d;});});
+// No automatic retries. The single exception: one sign-in refresh after a 401, which is refused before any paid call.
+function api(path,body,signal,raw,refreshed){
+  return fetch(path,{method:'POST',signal:signal,keepalive:path==='/api/stop'||path==='/api/shutdown',headers:raw?{authorization:'Bearer '+sess.access_token,'content-type':raw}:{authorization:'Bearer '+sess.access_token,'content-type':'application/json'},body:raw?body:JSON.stringify(body||{})})
+  .then(function(r){if(r.status===401&&!refreshed)return refresh().then(function(ok){if(!ok)throw new Error('Signed out');return api(path,body,signal,raw,true);});
+    return r.json().catch(function(){return{};}).then(function(d){if(!r.ok){var e=new Error(d.error||('Error '+r.status));e.code=d.code||'';throw e;}return d;});});
 }
+function uuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);}
+// These refusals end the round at once: nothing further would be answered anyway.
+var ROUND_ENDING={shutdown:1,relay_disabled:1,safeguards_not_configured:1,daily_limit:1,round_stopped:1,round_unknown:1};
+var capped={};
 function supa(path,body){return fetch(cfg.supabaseUrl+path,{method:'POST',headers:{apikey:cfg.publishableKey,'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error_description||d.msg||'Sign-in failed');return d;});});}
 function refresh(){if(!sess||!sess.refresh_token)return Promise.resolve(false);return supa('/auth/v1/token?grant_type=refresh_token',{refresh_token:sess.refresh_token}).then(function(d){sess=d;store('relaySess',{access_token:d.access_token,refresh_token:d.refresh_token});return true;}).catch(function(){signOut();return false;});}
 function signOut(){sess=null;store('relaySess',null);$('app').classList.add('hidden');$('dock').classList.add('hidden');$('signin').classList.remove('hidden');}
@@ -126,9 +143,9 @@ function signOut(){sess=null;store('relaySess',null);$('app').classList.add('hid
 function start(){
   return api('/api/status').then(function(d){
     agents=d.agents.map(function(a){return a.id;});
-    order=DEFAULT.filter(function(a){return agents.indexOf(a)>=0;});
+    order=DEFAULT.filter(function(a){return agents.indexOf(a)>=0;});excluded={claude:true,chatgpt:true};
     $('signin').classList.add('hidden');$('app').classList.remove('hidden');$('dock').classList.remove('hidden');
-    drawOrder();
+    drawOrder();showUsage(d.usage);
     if(!agents.length)status('No agents connected yet: the API keys are not set on this test Worker.');
     else status('Ready. Connected: '+agents.map(function(a){return NAMES[a];}).join(', '));
   }).catch(function(e){$('signinMsg').textContent=e.message;signOut();});
@@ -141,7 +158,7 @@ function drawOrder(){
     var num=document.createElement('span');num.className='n';num.textContent=excluded[a]?'–':String(++n);
     var dot=document.createElement('span');dot.className='dot';dot.style.background=a==='claude'?'var(--claude)':'var(--gpt)';
     b.appendChild(num);b.appendChild(dot);b.appendChild(document.createTextNode(NAMES[a]));
-    b.onclick=function(){excluded[a]=!excluded[a];if(order.every(function(x){return excluded[x];}))excluded[a]=false;drawOrder();};
+    b.onclick=function(){excluded[a]=!excluded[a];drawOrder();};
     box.appendChild(b);
   });
 }
@@ -186,33 +203,46 @@ function turnEl(agent,text){var d=document.createElement('div');d.className='tur
 function runRound(question,opts){
   stopRound('replaced',true);
   var seq=++roundSeq;
-  var ord=(opts.order&&opts.order.length?opts.order:order).filter(function(a){return agents.indexOf(a)>=0;});
-  if(opts.only)ord=[opts.only];else if(!opts.order)ord=ord.filter(function(a){return !excluded[a];});
+  var ord=(opts.order&&opts.order.length?opts.order:order).filter(function(a){return agents.indexOf(a)>=0&&!capped[a];});
+  if(opts.only)ord=capped[opts.only]?[]:[opts.only];else if(!opts.order)ord=ord.filter(function(a){return !excluded[a];});
   var m=opts.mode||mode;
-  if(!ord.length){status('No connected agent to answer.');return;}
-  round={seq:seq,at:nowET(),question:question,mode:m,order:ord,answers:[],controls:[],ctl:{},stopped:false,wrap:false,skip:{}};
+  if(!ord.length){status('Choose who answers: tap an agent, or say "only Claude" or "ChatGPT first".');return;}
+  round={id:uuid(),seq:seq,at:nowET(),question:question,mode:m,order:ord,answers:[],controls:[],ctl:{},stopped:false,wrap:false,skip:{}};
   rounds.push(round);
   turnEl('you',question);
-  status('Round '+rounds.length+' · '+(m==='independent'?'Independent':'Discussion')+' · '+ord.map(function(a){return NAMES[a];}).join(' → '));
   var r=round;
+  // Only the agents he called on are registered; the Worker refuses any other agent for this round.
+  api('/api/round',{roundId:r.id,order:ord,mode:m}).then(function(){
+    if(r.stopped)return;
+    status('Round '+rounds.length+' · '+(m==='independent'?'Independent':'Discussion')+' · '+ord.map(function(a){return NAMES[a];}).join(' → '));
+    playRound(r,question,ord,m,seq);
+  }).catch(function(e){r.stopped=true;r.controls.push('refused: '+e.message);status(e.message);refreshUsage();});
+}
+function playRound(r,question,ord,m,seq){
   function ask(agent,prior){
     var c=new AbortController();r.ctl[agent]=c;
     var w=r.wrap;
-    return api('/api/answer',{agent:agent,question:question,mode:m,prior:prior||[],wrap:w},c.signal)
-      .then(function(d){tally(agent,d.usage);return{agent:agent,text:d.text,status:'done',wrapped:w};})
-      .catch(function(e){return{agent:agent,text:'',status:r.skip[agent]?'skipped':(r.stopped||c.signal.aborted?'stopped':('error: '+e.message))};});
+    return api('/api/answer',{roundId:r.id,requestId:uuid(),agent:agent,question:question,mode:m,prior:prior||[],wrap:w},c.signal)
+      .then(function(d){tally(agent,d.usage);refreshUsage();return{agent:agent,text:d.text,status:'done',wrapped:w};})
+      .catch(function(e){
+        if(e.code==='provider_spend_cap'||e.code==='accounting_fault'){capped[agent]=true;}
+        if(ROUND_ENDING[e.code]&&!r.stopped){stopRound(e.code);}
+        if(e.code)status(e.message);
+        refreshUsage();
+        return{agent:agent,text:'',status:r.skip[agent]?'skipped':(c.signal.aborted||e.code==='round_stopped'?'stopped':('refused: '+e.message))};
+      });
   }
-  var pending={};
-  if(m==='independent')ord.forEach(function(a){pending[a]=ask(a,[]);});
+  // One agent at a time in both modes: the next agent is asked only after the previous one has finished,
+  // so Stop leaves every remaining agent unasked and unpaid. Independent mode still shares no answers.
   var chain=Promise.resolve();
   ord.forEach(function(a){
     chain=chain.then(function(){
       if(r.stopped)return;
       if(r.skip[a]){r.answers.push({agent:a,text:'',status:'skipped'});return;}
       status(NAMES[a]+' is thinking…');
-      var p=pending[a]||ask(a,r.answers.filter(function(x){return x.status==='done';}));
+      var p=ask(a,m==='independent'?[]:r.answers.filter(function(x){return x.status==='done';}));
       return p.then(function(ans){
-        if(r.wrap&&ans.status==='done'&&!ans.wrapped&&!r.stopped){status(NAMES[a]+' is wrapping up…');return ask(a,r.answers.filter(function(x){return x.status==='done';}));}
+        if(r.wrap&&ans.status==='done'&&!ans.wrapped&&!r.stopped){status(NAMES[a]+' is wrapping up…');return ask(a,m==='independent'?[]:r.answers.filter(function(x){return x.status==='done';}));}
         return ans;
       }).then(function(ans){
         if(r.stopped){r.answers.push({agent:a,text:ans.text,status:'stopped'});return;}
@@ -232,6 +262,8 @@ function stopRound(reason,silent){
   r.stopped=true;if(!silent)r.controls.push(reason||'stop');
   Object.keys(r.ctl).forEach(function(a){try{r.ctl[a].abort();}catch(e){}});
   finishSpeech('stopped');
+  // The Worker also records the stop, so no further turn of this round can be answered or paid for.
+  if(r.id)api('/api/stop',{roundId:r.id}).catch(function(){});
 }
 var controls={
   stop:function(){if(!round)return;stopRound('stop');status('Stopped.');},
@@ -297,12 +329,35 @@ function saveTranscript(final){
 function tally(agent,u){if(!u)return;usage[agent]=usage[agent]||{input:0,output:0};usage[agent].input+=u.input||0;usage[agent].output+=u.output||0;
   $('usage').textContent='Usage this session: '+Object.keys(usage).map(function(a){return NAMES[a]+' '+usage[a].input+' in / '+usage[a].output+' out tokens';}).join(' · ');}
 
+/* ---------- spending and emergency shutdown ---------- */
+function money(x){return '$'+(Number(x)||0).toFixed(2);}
+function showUsage(u){
+  var box=$('usageBox');if(!u||!u.ok){box.textContent=u&&u.message?u.message:'Usage not available.';return;}
+  box.innerHTML='';
+  function line(html){var d=document.createElement('div');d.innerHTML=html;box.appendChild(d);}
+  line('<b>Today ('+u.day+')</b>: '+u.responses.today+' of '+u.responses.limit+' answers · '+u.responses.lastMinute+' of '+u.responses.perMinute+' this minute · '+u.transcribes.today+' voice clips');
+  ['claude','chatgpt'].forEach(function(a){var p=u.providers[a];if(!p)return;
+    if(p.accountingFault)capped[a]=true;
+    line('<b>'+p.name+'</b>: today '+money(p.today.usd)+' of '+money(p.today.budgetUsd)+' ('+p.today.calls+' calls, '+p.today.input+' in / '+p.today.output+' out tokens) · month '+money(p.month.usd)+' of '+money(p.month.budgetUsd)+(p.providerCapReached?' · <b>provider cap reached</b>':'')+(p.accountingFault?' · <b>paused for accounting review</b>':'')+(p.month.uncertainCalls?' · '+money(p.month.uncertainUsd)+' reserved for '+p.month.uncertainCalls+' uncertain calls':''));});
+  $('offBanner').classList.toggle('hidden',!u.shutdown);$('bResume').classList.toggle('hidden',!u.shutdown);$('bKill').classList.toggle('hidden',!!u.shutdown);
+}
+function refreshUsage(){api('/api/usage',{}).then(showUsage).catch(function(e){$('usageBox').textContent=e.message;});}
+function emergencyOff(){
+  if(round)stopRound('emergency shutdown');
+  api('/api/shutdown',{}).then(function(){status('Emergency shutdown is on. No agent will answer.');refreshUsage();}).catch(function(e){status('Shutdown failed: '+e.message);});
+}
+function resumeRelay(){
+  var t=window.prompt('Type RESUME to switch the relay back on.');if(t!=='RESUME')return;
+  api('/api/resume',{confirm:'RESUME'}).then(function(){status('Relay resumed.');refreshUsage();}).catch(function(e){status(e.message);});
+}
+
 /* ---------- wiring ---------- */
+$('bKill').onclick=emergencyOff;$('bResume').onclick=resumeRelay;
 $('bSignin').onclick=function(){$('signinMsg').textContent='Signing in…';
   supa('/auth/v1/token?grant_type=password',{email:$('em').value.trim(),password:$('pw').value}).then(function(d){sess=d;store('relaySess',{access_token:d.access_token,refresh_token:d.refresh_token});$('pw').value='';start();})
   .catch(function(e){$('signinMsg').textContent=e.message;});};
 $('bSwap').onclick=function(){order.reverse();drawOrder();};
-$('bReset').onclick=function(){order=DEFAULT.filter(function(a){return agents.indexOf(a)>=0;});excluded={};drawOrder();};
+$('bReset').onclick=function(){order=DEFAULT.filter(function(a){return agents.indexOf(a)>=0;});excluded={claude:true,chatgpt:true};drawOrder();};
 $('mInd').onclick=function(){setMode('independent');};$('mDis').onclick=function(){setMode('discussion');};
 $('bStop').onclick=controls.stop;
 $('bHold').onclick=function(){if(speech.held)controls.resume();else controls.hold();};

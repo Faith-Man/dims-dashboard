@@ -8,14 +8,39 @@
   "workers_dev": true,
   "preview_urls": false,
   "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],
+  "compatibility_flags": ["enable_request_signal"],
   "ai": { "binding": "AI" },
   "observability": { "enabled": true },
+  // Persistent, concurrency-safe ledger: one SQLite-backed Durable Object holds every counter.
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "RelayBudget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RelayBudget"] }],
   "vars": {
     "SUPABASE_URL": "https://sdquzhsylqpbhrmqjqgk.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How",
     "ANTHROPIC_MODEL": "claude-sonnet-5-5",
-    "OPENAI_MODEL": "",
-    "TRANSCRIPT_FOLDER_ID": "1o1VY9R3xZO9Q1oCSxu0IZoHkGJPpVUXn"
+    "OPENAI_MODEL": "gpt-6.2-sol",
+    "OPENAI_REASONING_EFFORT": "low",
+    "TRANSCRIPT_FOLDER_ID": "1o1VY9R3xZO9Q1oCSxu0IZoHkGJPpVUXn",
+
+    // Mandatory master switch: anything other than "on" (or missing) refuses every paid call.
+    "RELAY_ENABLED": "on",
+    // Safeguards: ALL required. Missing or out-of-range values switch the relay off (fail closed).
+    // Code ceilings: DAILY_RESPONSE_LIMIT <= 150, PER_MINUTE_LIMIT <= 6, output fixed at 600 tokens.
+    "RELAY_TIME_ZONE": "America/New_York",
+    "DAILY_RESPONSE_LIMIT": "150",
+    "PER_MINUTE_LIMIT": "6",
+    "MAX_INPUT_TOKENS": "6000",
+    "DAILY_TRANSCRIBE_LIMIT": "200",
+    // Standard API prices, USD per million tokens (checked 2026-12-17).
+    "ANTHROPIC_PRICE_IN_PER_MTOK": "2",
+    "ANTHROPIC_PRICE_OUT_PER_MTOK": "10",
+    "OPENAI_PRICE_IN_PER_MTOK": "2",
+    "OPENAI_PRICE_OUT_PER_MTOK": "10",
+    // App-level budgets per provider. Set each provider's own hard cap a little above the monthly figure.
+    "ANTHROPIC_DAILY_USD": "0.50",
+    "ANTHROPIC_MONTHLY_USD": "5",
+    "OPENAI_DAILY_USD": "0.50",
+    "OPENAI_MONTHLY_USD": "5"
   }
   // Secrets (entered by Dominion1st, never committed): ANTHROPIC_API_KEY, OPENAI_API_KEY
 }

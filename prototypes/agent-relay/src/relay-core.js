@@ -5,7 +5,8 @@ export const AGENTS = {
   claude: { id: 'claude', name: 'Claude', aliases: ['claude', 'cloud', 'clod'] },
   chatgpt: { id: 'chatgpt', name: 'ChatGPT', aliases: ['chatgpt', 'chat gpt', 'gpt', 'chat'] },
 };
-export const DEFAULT_ORDER = ['claude', 'chatgpt']; // Nikao joins later; default only when he picks nothing.
+// Display order of the agents only. Nobody answers by default: Dominion1st chooses who speaks each time. Nikao joins later.
+export const DEFAULT_ORDER = ['claude', 'chatgpt'];
 export const CONTROLS = ['stop', 'hold', 'resume', 'next', 'wrap', 'over'];
 export const MODES = ['independent', 'discussion'];
 
@@ -61,13 +62,15 @@ function cutPrefix(original, normalizedRest) {
 export function resolveOrder({ order, only } = {}, available = DEFAULT_ORDER) {
   if (only && available.includes(only)) return [only];
   const picked = (Array.isArray(order) ? order : []).filter((a, i, arr) => available.includes(a) && arr.indexOf(a) === i);
-  return picked.length ? picked : DEFAULT_ORDER.filter((a) => available.includes(a));
+  return picked; // nothing picked => nobody answers
 }
 
 export const BRIEF = `You are taking part in the Dominion1st Agent Voice Relay (TEST ONLY, TASK-0375).
 Dominion1st (H. Michael Daniels) is the Founder and Executive Authority of Dominion1st Ministries and of DIMS/DOME, his ministry management system. He makes every final decision.
 Your answer will be read aloud to him, so: speak plainly, no markdown, no lists of more than a few items, no URLs, and keep it under about 150 words unless he asks for more.
 You are one of several AI agents answering in turn. Answer for yourself only; do not speak for the other agents.
+You speak only because Dominion1st called on you for this turn. Speak only for this turn.
+End every answer with the single word "Over." as its last word, so he knows you have finished.
 You cannot take actions from this relay. You can only advise. Never claim something was done.
 Use only the DIMS records given below as facts about his system; if they don't answer it, say what is unverified.
 In ministry wording, Adam's sin is called "man's rebellion", never "the fall".`;
@@ -98,4 +101,11 @@ export function transcriptMarkdown({ startedAt, rounds }) {
     lines.push('');
   });
   return lines.join('\n');
+}
+
+// Speaking protocol: every agent turn ends with "Over." (added if the model forgot).
+// An agent's own "Over." is never parsed as a control; only Dominion1st's input is.
+export function ensureOver(text) {
+  const t = String(text || '').trim().replace(/(^|[.!?]["')\]]*\s+)over(\s+and\s+out)?[.!]*$/i, '$1').trim();
+  return (t ? t + ' ' : '') + 'Over.';
 }

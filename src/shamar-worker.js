@@ -1,4 +1,5 @@
 import { kjvCheck, kjvReportText, kjvRestFilter } from './kjv-check.js';
+import { parseKjvRef, refsOverlap, refLabel, firstPersonDivine } from '../assets/rhema-validate.js';
 const SOURCES = [
   { name: 'UN News — Peace and Security', url: 'https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml' },
   { name: 'UN News — Middle East', url: 'https://news.un.org/feed/subscribe/en/news/region/middle-east/feed/rss.xml' },
@@ -93,6 +94,33 @@ async function kjvLookup(ref) {
   if (!j || !j.text || !Array.isArray(j.verses) || !j.verses.length) return null;
   return { ref: `${j.reference} (KJV)`, text: j.text.replace(/\s+/g, ' ').trim(), source: 'King James Version via bible-api.com (public domain)' };
 }
+// Server-side read of kjv_verses with the existing service-role key (ruling E3, A1 v1.2 B3A).
+// GET only, the four needed columns, the referenced range only, 3 s timeout, fail closed, no fallback.
+// The key is referenced nowhere else for RHEMA and never reaches a response or a log line.
+async function kjvFromTable(env, parsed, { fetchImpl = fetch, timeoutMs = 3000 } = {}) {
+  const fail = (reason, status = null) => { console.error(JSON.stringify({ event: 'rhema_kjv_fail', reason, status })); return { ok: false, reason, status }; };
+  const want = parsed.end - parsed.start + 1;
+  const q = new URLSearchParams();
+  q.append('select', 'book,chapter,verse,text');
+  q.append('book', `eq.${parsed.book}`);
+  q.append('chapter', `eq.${parsed.chapter}`);
+  q.append('verse', `gte.${parsed.start}`);
+  q.append('verse', `lte.${parsed.end}`);
+  q.append('order', 'verse.asc');
+  q.append('limit', String(want));
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetchImpl(`${env.SUPABASE_URL}/rest/v1/kjv_verses?${q.toString()}`, { method: 'GET', signal: ctl.signal, headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, accept: 'application/json' } });
+  } catch { clearTimeout(timer); return fail('kjv_unreachable'); }
+  clearTimeout(timer);
+  if (!res || !res.ok) return fail('kjv_unreachable', res ? res.status : null);
+  let rows;
+  try { rows = await res.json(); } catch { return fail('kjv_unreachable', res.status); }
+  const good = Array.isArray(rows) && rows.length === want && rows.every((x, i) => x && x.book === parsed.book && Number(x.chapter) === parsed.chapter && Number(x.verse) === parsed.start + i && typeof x.text === 'string' && x.text.trim());
+  if (!good) return fail('missing_verse', res.status);
+  return { ok: true, rows };
+}
 async function handleLogos(request, env) {
   const body = await request.json().catch(() => ({}));
   const context = String(body.context || '').slice(0, 1500);
@@ -128,20 +156,38 @@ async function handleLogos(request, env) {
 
 // RHEMA draft (Founder ruling 2026-12-05): AI may DRAFT a RHEMA word; H discerns it and owns it.
 // The draft never carries authority on its own — the page labels it a draft until H owns it.
-async function handleRhemaDraft(request, env) {
-  if (!env.AI) return json({ error: 'DI² is not available' }, 503);
+// RHEMA daily word (A1 v1.2 + v1.3, TASK-0378). Exposition grounded in its own supporting KJV passage, verified
+// against the DIMS kjv_verses table only. Fails closed with a reason code; no fallback text is ever returned.
+// On-Demand is deferred (ruling E1): any purpose other than 'daily' is refused before any AI call.
+const RHEMA_INSTRUCTION = "Write devotional exposition and application grounded in the supporting passage. Speak about God in the third person. Do not speak as God, do not use 'Thus saith the Lord' to introduce your words, and do not give prophecies, promises, predictions or personal divine instructions. Choose a supporting KJV passage that is different from today's LOGOS passage and does not overlap it. Return JSON with exactly these fields: title, supporting_ref, exposition, application.";
+const rhemaFail = reason => json({ error: 'rhema_unverified', reason }, 422);
+async function handleRhemaDraft(request, env, deps = {}) {
   const body = await request.json().catch(() => ({}));
+  if (body.purpose !== undefined && body.purpose !== 'daily') return json({ error: 'on_demand_deferred' }, 400);
+  if (!env.AI && !deps.ai) return json({ error: 'DI² is not available' }, 503);
   const ref = String(body.logos_ref || '').slice(0, 80), text = String(body.logos_text || '').slice(0, 900), context = String(body.context || '').slice(0, 1200);
   if (!ref || !text) return json({ error: 'A LOGOS verse is required to ground the RHEMA draft' }, 400);
-  const r = await diAI(env, [
-    { role: 'system', content: 'You draft a short RHEMA word for a Christian ministry leader to pray over and discern. It must flow from and agree with the given KJV verse, be encouraging and edifying, and stay consistent with Scripture. Write it as a prophetic word that may begin "Thus says the Lord:". Do not predict specific events, dates, deaths, disasters, or outcomes; do not give medical, legal, or financial instructions; do not quote other verses. Reply with JSON only: {"title":"a 3 to 7 word title","word":"4 to 6 sentences"}.' },
+  const logos = parseKjvRef(ref);
+  if (!logos) return rhemaFail('logos_ref_unparseable');
+  const ai = deps.ai || (m => diAI(env, m, 700, 20000));
+  const r = await ai([
+    { role: 'system', content: RHEMA_INSTRUCTION },
     { role: 'user', content: `LOGOS for today — ${ref}: "${text}"${context ? `\nToday’s context: ${context}` : ''}` }
-  ], 400, 20000);
-  const raw = (r.text || '').replace(/```json|```/g, '').trim();
+  ]);
+  const raw = String((r && r.text) || '').replace(/```json|```/g, '').trim();
   let out = null;
   try { out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { out = null; }
-  if (!out || !out.word) return json({ error: 'DI² did not return a usable draft' }, 502);
-  return json({ title: String(out.title || '').slice(0, 90), word: String(out.word).slice(0, 1600), grounded_in: ref, drafted_by: 'DI²', status: 'draft — awaiting the Founder’s discernment', model: r.model });
+  // Only these four fields are read; anything else the model returns (verse text, shares_logos, …) is discarded.
+  const pick = k => (out && typeof out[k] === 'string') ? out[k].trim() : '';
+  const draft = { title: pick('title').slice(0, 90), supporting_ref: pick('supporting_ref'), exposition: pick('exposition').slice(0, 1600), application: pick('application').slice(0, 900) };
+  if (!draft.supporting_ref || !draft.exposition || !draft.application) return rhemaFail('incomplete_draft');
+  const sup = parseKjvRef(draft.supporting_ref);
+  if (!sup) return rhemaFail('unparseable_ref');
+  if (refsOverlap(sup, logos)) return rhemaFail('same_as_logos'); // no exception of any kind (ruling B3.4)
+  if (firstPersonDivine(draft.exposition) || firstPersonDivine(draft.application)) return rhemaFail('first_person_divine');
+  const k = await kjvFromTable(env, sup, { fetchImpl: deps.fetchImpl });
+  if (!k.ok) return rhemaFail(k.reason);
+  return json({ title: draft.title, supporting_ref: refLabel(sup), supporting_text: k.rows.map(x => x.text).join(' '), exposition: draft.exposition, application: draft.application, logos_ref: refLabel(logos), purpose: 'daily', source: 'King James Version (DIMS kjv_verses)', drafted_by: 'DI²', model: (r && r.model) || null, generated_at: new Date().toISOString() });
 }
 
 // Batch KJV lookup for the briefing's fixed scripture sections (Foundation, anchors, Everyday Everything,
@@ -1207,14 +1253,14 @@ async function handleDi(request, env) {
   return json({answer,citations,module_status:status,mode:env.AI?'grounded-ai-or-fallback':'deterministic-fallback',ai_model:aiModel,route:routeInfo});
 }
 
-export { diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
+export { handleRhemaDraft, kjvFromTable, diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/gegraptai/rhema' && request.method === 'POST') {
       try { return await handleRhemaDraft(request, env); }
-      catch (error) { console.error(JSON.stringify({ event: 'gegraptai_rhema_failed', error: String(error) })); return json({ error: 'RHEMA draft could not be prepared' }, 503); }
+      catch { console.error(JSON.stringify({ event: 'gegraptai_rhema_failed', reason: 'unhandled' })); return json({ error: 'RHEMA draft could not be prepared' }, 503); }
     }
     if (url.pathname === '/api/gegraptai/kjv' && request.method === 'POST') {
       try { return await handleKjvBatch(request); }

@@ -1,0 +1,19 @@
+{
+ "captured_at": "2026-12-20T22:09:18.728041+00:00",
+ "capture": "read-only SELECT on public.kjv_verses (project sdquzhsylqpbhrmqjqgk) by Claude, A1 build 2026-12-20",
+ "query": "select book,chapter,verse,text from kjv_verses where book='Proverbs' and chapter=3 and verse between 5 and 6 order by verse",
+ "rows": [
+  {
+   "book": "Proverbs",
+   "chapter": 3,
+   "verse": 5,
+   "text": "Trust in the LORD with all thine heart; and lean not unto thine own understanding."
+  },
+  {
+   "book": "Proverbs",
+   "chapter": 3,
+   "verse": 6,
+   "text": "In all thy ways acknowledge him, and he shall direct thy paths."
+  }
+ ]
+}

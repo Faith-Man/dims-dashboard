@@ -40,6 +40,8 @@
   ];
 
   const teaching = {
+    // Module 02 About (DIMS-STD-0009 lines 58–61, verbatim; A1 v1.2 B6). NESHAMAH stays below as the engine.
+    rhema: { about: { heading:'RHEMA — The Spoken Word', sub:'Thus Saith the Lord', text:'RHEMA invites us to move beyond the mere hearing of Scripture into its practical expression in our lives. Receive the written Word. Hear its message. Examine its meaning. Meditate on its principles. Apply it in faith. Let the principles of God\'s written Word guide your preparation, decisions and actions.' } },
     gegraptai: {
       label:'Greek:', name:'γέγραπται · <i>gegraptai</i> · “It is written”',
       why:'GEGRAPTAI was chosen because Scripture is the written authority against which teaching, intelligence, direction, and confession are tested and grounded. Jesus repeatedly answered temptation and error with the governing declaration, “It is written.”',
@@ -90,7 +92,7 @@
     }
   };
 
-  const moduleKey = Object.keys(teaching).find(key => current.includes('/' + key)) || (current.includes('/rhema') ? 'neshamah' : undefined); // /rhema/ uses the approved module-02 About text
+  const moduleKey = Object.keys(teaching).find(key => current.includes('/' + key)) || (current.includes('/rhema') ? 'rhema' : undefined); // /rhema/ uses the approved module-02 About text
   if (moduleKey) document.body.classList.add('dome-module-page');
 
   const style = document.createElement('style');
@@ -168,7 +170,7 @@
       const section = document.createElement('section');
       section.className = 'dome-module-identity';
       section.setAttribute('aria-label','Module identity and teaching');
-      section.innerHTML = `<div class="dome-module-identity-inner"><div class="label">${t.label}</div><div class="value">${t.name}</div><div class="label">Why This Name:</div><div class="value">${t.why}</div><div class="label">${t.scriptureLabel}</div><div class="value">${t.scripture}</div><div class="label">Function:</div><div class="value">${t.function}</div></div>`;
+      section.innerHTML = t.about ? `<div class="dome-module-identity-inner"><div class="label">${t.about.heading}</div><div class="value"><b>${t.about.sub}</b><br>${t.about.text}</div></div>` : `<div class="dome-module-identity-inner"><div class="label">${t.label}</div><div class="value">${t.name}</div><div class="label">Why This Name:</div><div class="value">${t.why}</div><div class="label">${t.scriptureLabel}</div><div class="value">${t.scripture}</div><div class="label">Function:</div><div class="value">${t.function}</div></div>`;
       const header = document.querySelector('.head,.orel-head,.topbar,.top,.hero');
       if (header) header.insertAdjacentElement('afterend', section);
     }
@@ -217,6 +219,7 @@
     about.innerHTML = `<summary>ⓘ About ${esc(title)}</summary><div class="dome-global-about-body"></div>`;
     const body = about.querySelector('.dome-global-about-body');
     if (aboutTpl) body.appendChild(aboutTpl.content.cloneNode(true));
+    else if (t && t.about) body.innerHTML = `<div class="dome-about-identity"><div class="label">${t.about.heading}</div><div class="value"><b>${t.about.sub}</b><br>${t.about.text}</div></div>`;
     else if (t) body.innerHTML = `<div class="dome-about-identity"><div class="label">${t.label}</div><div class="value">${t.name}</div><div class="label">Why This Name:</div><div class="value">${t.why}</div><div class="label">${t.scriptureLabel}</div><div class="value">${t.scripture}</div><div class="label">Function:</div><div class="value">${t.function}</div></div>`;
     backdrop.querySelector('.dome-global-list').prepend(about);
   }

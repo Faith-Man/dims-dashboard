@@ -1,0 +1,33 @@
+{
+ "captured_at": "2026-12-20T22:09:18.728041+00:00",
+ "capture": "read-only SELECT on public.kjv_verses (project sdquzhsylqpbhrmqjqgk) by Claude, A1 build 2026-12-20",
+ "query": "select run_date, array_agg(run_id order by generated_at) from ddbb_runs group by run_date having count(*)>1",
+ "dates": [
+  {
+   "run_date": "2026-12-06",
+   "runs": [
+    "DDBB-20261206-033545",
+    "DDBB-20261206-033652"
+   ]
+  },
+  {
+   "run_date": "2026-12-07",
+   "runs": [
+    "DDBB-20261207-061006",
+    "DDBB-20261207-061542",
+    "DDBB-20261207-062615",
+    "DDBB-20261207-062714",
+    "DDBB-20261207-075212",
+    "DDBB-20261207-110521",
+    "DDBB-20261207-113443"
+   ]
+  },
+  {
+   "run_date": "2026-12-08",
+   "runs": [
+    "DDBB-20261208-064634",
+    "DDBB-20261208-065033"
+   ]
+  }
+ ]
+}

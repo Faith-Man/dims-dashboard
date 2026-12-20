@@ -1,0 +1,19 @@
+{
+ "rows": [
+  {
+   "run_id": "DDBB-20261207-061006",
+   "run_date": "2026-12-07",
+   "html": "<section id=\"sec-02\">A</section>"
+  },
+  {
+   "run_id": "DDBB-20261207-075212",
+   "run_date": "2026-12-07",
+   "html": "<section id=\"sec-02\">B</section>"
+  },
+  {
+   "run_id": "DDBB-20261207-113443",
+   "run_date": "2026-12-07",
+   "html": "<section id=\"sec-02\">C</section>"
+  }
+ ]
+}

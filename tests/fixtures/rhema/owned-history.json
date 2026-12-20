@@ -1,0 +1,19 @@
+{
+ "captured_at": "2026-12-20T22:09:18.728041+00:00",
+ "capture": "read-only SELECT on public.kjv_verses (project sdquzhsylqpbhrmqjqgk) by Claude, A1 build 2026-12-20",
+ "query": "select id,briefing_date,status,rhema_revelation from ddbb_briefings where briefing_date in ('2026-12-07','2026-12-08')",
+ "rows": [
+  {
+   "id": "384404bb-9f6e-4d30-8cce-bd7a330354f6",
+   "briefing_date": "2026-12-07",
+   "status": "owned",
+   "rhema_revelation": "Restoration for the Kingdom\n\nThus says the Lord: I have set your hands upon the work of rebuilding and restoring, that through each brick laid and each system renewed, My love may be made tangible to those in need. As you open doors of shelter and provide safe havens, you are feeding the hungry, giving drink to the thirsty, and clothing the naked with the comfort of a secure home. Each act of kindness in your projects is a testimony that I am present among the strangers you welcome and the prisoners of circumstance you release. Therefore, press on with steadfast heart, for the kingdom I prepared from the foundation of the world is being manifested in the lives you touch. Know that My angels rejoice over your labor, and I will reward you with My peace and the joy of seeing My kingdom advance through your faithful service."
+  },
+  {
+   "id": "905dd7d0-b45f-47cc-bbdd-815c0ce656b7",
+   "briefing_date": "2026-12-08",
+   "status": "owned",
+   "rhema_revelation": "Divine Foundation for the Work\n\nThus says the Lord: I am the Master Builder of every house, and without My hand your labor is empty. When you set your plans upon My purpose, I will lay each stone with perfect wisdom. Do not weary yourself with endless striving, for I will guard your endeavors as a watchman watches the city. Rest in My promise, for My beloved receive peaceful sleep even amid the tasks of renovation. Therefore, commit each step to Me, and I will turn your diligent efforts into a dwelling that glorifies My name."
+  }
+ ]
+}

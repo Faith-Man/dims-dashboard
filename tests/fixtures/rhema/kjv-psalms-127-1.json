@@ -1,0 +1,13 @@
+{
+ "captured_at": "2026-12-20T22:09:18.728041+00:00",
+ "capture": "read-only SELECT on public.kjv_verses (project sdquzhsylqpbhrmqjqgk) by Claude, A1 build 2026-12-20",
+ "query": "select book,chapter,verse,text from kjv_verses where book='Psalms' and chapter=127 and verse=1",
+ "rows": [
+  {
+   "book": "Psalms",
+   "chapter": 127,
+   "verse": 1,
+   "text": "Except the LORD build the house, they labour in vain that build it: except the LORD keep the city, the watchman waketh but in vain."
+  }
+ ]
+}

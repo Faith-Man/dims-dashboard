@@ -4,6 +4,7 @@
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { present } from './ddbb-present.js?v=20261207l'; // mobile presentation (design only)
+import { ruleB } from '/assets/dome-rule-b.js?v=20261220'; // Rule B counting (Dominion1st 2026-12-19, TASK-0378)
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,7 +15,8 @@ const longDate = d => { const x = day(d); return x ? x.toLocaleDateString(undefi
 const shortDate = d => { const x = day(d); return x ? x.toLocaleDateString() : ''; };
 const todayISO = () => { const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const nowStamp = () => new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const OPEN = ['completed', 'complete', 'closed', 'cancelled', 'verified_closed'];
+// Rule B (2026-12-19): a row counts as open only when ruleB(row) === 'open'. Deferred = parked, not open.
+const isOpenRow = r => ruleB(r) === 'open';
 
 /* ---------------- Data sources the designer can report on ---------------- */
 const SOURCES = {
@@ -85,7 +87,7 @@ async function runDesign(d0) {
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   let rows = data || [];
-  if (d.openOnly) rows = rows.filter(r => !OPEN.includes(String(r.status || '').toLowerCase()));
+  if (d.openOnly) rows = rows.filter(isOpenRow);
   if (d.fields.includes('logos') || d.fields.includes('rhema')) await Promise.all(rows.map(resolveScripture));
   return { rows, d };
 }
@@ -115,7 +117,7 @@ function describeRecord(d, r) {
   if (has('status')) s.push(`Its status is ${esc(String(r.status).replace(/_/g, ' '))}.`);
   if (has('system_rac')) s.push(`It is rated RAC ${r.system_rac} — ${RAC_NAME[r.system_rac] || ''} risk${has('dea_rank_in_rac') ? `, ranked ${ord(r.dea_rank_in_rac)} at that level` : ''}.`);
   if (has('readiness') && READY[r.readiness]) s.push(READY[r.readiness]);
-  if (has('target_date')) s.push(r.target_date < todayISO() && !OPEN.includes(String(r.status || '').toLowerCase()) ? `Its target date passed ${plural(daysPast(r.target_date), 'day')} ago (${esc(shortDate(r.target_date))}), so it needs a decision: finish it, re-date it, or close it.` : `It is due ${esc(longDate(r.target_date))}.`);
+  if (has('target_date')) s.push(r.target_date < todayISO() && isOpenRow(r) ? `Its target date passed ${plural(daysPast(r.target_date), 'day')} ago (${esc(shortDate(r.target_date))}), so it needs a decision: finish it, re-date it, or close it.` : `It is due ${esc(longDate(r.target_date))}.`);
   if (has('completed_date')) s.push(`It was reported complete on ${esc(longDate(r.completed_date))}.`);
   if (has('percent_complete')) s.push(`It is ${r.percent_complete}% complete.`);
   if (has('action_owner')) s.push(`It is assigned to ${esc(String(r.action_owner).replace(/_/g, ' '))}.`);
@@ -517,13 +519,13 @@ async function liveContext(dateISO) {
   ctx.tcount = await teachingCounts();
   if (session) {
     const [{ data: projects }, { data: tasks }] = await Promise.all([
-      sb.from('projects').select('id,project_number,title,stream,status,action_owner,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('project_number', { ascending: true }).limit(120),
+      sb.from('projects').select('id,project_number,title,stream,status,verification_status,action_owner,system_rac,dea_rank_in_rac,readiness,next_action,percent_complete,target_date').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('project_number', { ascending: true }).limit(120),
       sb.from('tasks').select('task_number,project_id,title,status,action_owner,system_rac,dea_rank_in_rac,readiness,verification_status,target_date,completed_date,next_action,percent_complete').order('system_rac', { ascending: true, nullsFirst: false }).order('dea_rank_in_rac', { ascending: true, nullsFirst: false }).order('task_number', { ascending: true }).limit(500)
     ]);
-    const open = s => !OPEN.includes(String(s).toLowerCase()) && s !== 'reported_complete';
-    ctx.projects = (projects || []).filter(p => open(p.status)).map(p => ({ ...p, number: p.project_number, _kind: 'project' }));
-    ctx.tasks = (tasks || []).filter(x => open(x.status)).map(x => ({ ...x, number: x.task_number, _kind: 'task' }));
-    ctx.awaiting = (tasks || []).filter(x => x.status === 'reported_complete' && x.verification_status !== 'verified_closed').map(x => ({ ...x, number: x.task_number }));
+    // Rule B (Dominion1st 2026-12-19): status + verification_status read together; deferred is parked, not open.
+    ctx.projects = (projects || []).filter(isOpenRow).map(p => ({ ...p, number: p.project_number, _kind: 'project' }));
+    ctx.tasks = (tasks || []).filter(isOpenRow).map(x => ({ ...x, number: x.task_number, _kind: 'task' }));
+    ctx.awaiting = (tasks || []).filter(x => ruleB(x) === 'waiting').map(x => ({ ...x, number: x.task_number }));
     ctx.overdue = ctx.tasks.filter(x => x.target_date && x.target_date < t);
     ctx.high = [...ctx.projects, ...ctx.tasks].filter(isHigh);
   }
@@ -845,7 +847,7 @@ async function writtenDDBB(b, mode, ctx0) {
   return [
     grp('I', 'Spiritual Orientation'),
     M(part('scripture', '01 · The Word for Today — LOGOS', anchorBlock(ANCHOR.logos) + todayBreak('Today’s word') + (mode === 'now' && b && !b.logos_scripture_ref ? '<p class="rc-missing">⚠ Today’s LOGOS could not be retrieved from the King James Version just now. Tap ▶ Generate now to try again; the report will not show a reference or a verse it could not verify.</p>' : '') + wordBlock('What has God said today?', b && b.logos_scripture_ref, b && b.logos_scripture_text, b && b.logos_revelation) + (b && b.logos_scripture_ref && !b.logos_scripture_text ? '<p class="rc-missing">⚠ verse text missing</p>' : '') + logosNote), '01'),
-    M(part('rhema', '02 · Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + todayBreak('Today’s RHEMA') + rhemaBody, V('m l', '<a class="ddbb-more" href="/neshamah/">Read past RHEMA words and teaching →</a>')), '02'),
+    M(part('rhema', '02 · Today’s Emphasis — RHEMA', anchorBlock(ANCHOR.rhema) + todayBreak('Today’s RHEMA') + rhemaBody, V('m l', '<a class="ddbb-more" href="/rhema/">Read past RHEMA words and teaching →</a>')), '02'),
     cmd ? `<div data-modes="s m l">${cmd}</div>` : '',
     grp('II', 'Executive Briefing'),
     M(part('intel', '03 · In Brief', (S.executive_brief && !live) ? prose(S.executive_brief) : live ? briefKPIs(T0) + insights(inBrief(ctx, b)) : recordedKPIs(b) + insights(recordedBrief(b)), '', 'Status'), '03'),

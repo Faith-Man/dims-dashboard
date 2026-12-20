@@ -14,13 +14,14 @@
       items: [
         ['DOME Home · Foundation', 'dome-foundation/'],
         ['Explore DOME · Eight Modules', 'prototypes/dome-eight-module-home/'],
-        // Adopted order (2026-11-28); RHEMA is the display name of module 02 (code path stays /neshamah/ for now).
+        // Canonical order (2026-12-16, TASK-0373): 05 EKKLĒSIA · 06 OIKONOMOS. Module 02 is RHEMA™ at /rhema/ (TASK-0339;
+        // the old /neshamah/ addresses redirect there). NESHAMAH remains the underlying engine name.
         ['GEGRAPTAI™', 'gegraptai/'],
-        ['RHEMA™', 'neshamah/'],
+        ['RHEMA™', 'rhema/'],
         ['OrEl™', 'orel/'],
         ['YARATHĒKĒ™', 'yaratheke/'],
-        ['OIKONOMOS™', 'oikonomos/'],
         ['EKKLĒSIA™', 'ekklesia/'],
+        ['OIKONOMOS™', 'oikonomos/'],
         ['GRĒGOREŌ™', 'gregoreo/'],
         ['TETELESTAI™', 'tetelestai/']
       ]
@@ -89,7 +90,7 @@
     }
   };
 
-  const moduleKey = Object.keys(teaching).find(key => current.includes('/' + key));
+  const moduleKey = Object.keys(teaching).find(key => current.includes('/' + key)) || (current.includes('/rhema') ? 'neshamah' : undefined); // /rhema/ uses the approved module-02 About text
   if (moduleKey) document.body.classList.add('dome-module-page');
 
   const style = document.createElement('style');

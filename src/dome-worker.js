@@ -288,6 +288,13 @@ const worker = {
       }, { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'X-DOME-Deploy': DOME_DEPLOY_MARKER } });
     }
 
+    // TASK-0378 / TASK-0339 (RAQIA test, Dominion1st Gate 1 2026-12-19): module 02 is RHEMA™.
+    // /rhema/ is the real page; the old NESHAMAH addresses move there permanently.
+    const RHEMA_MOVES = ['/rhema', '/neshamah', '/neshamah/', '/neshamah/index.html', '/neshamah.html'];
+    if (RHEMA_MOVES.includes(url.pathname)) {
+      return Response.redirect(new URL('/rhema/' + url.search, url).href, 301);
+    }
+
     let response = await shamarWorker.fetch(request, env, ctx);
     if (url.pathname === '/med-marriage-evaluation-dome-secure.html' || url.pathname === '/med-marriage-evaluation-dome-secure') {
       response = await wireMedPasswordRecovery(response);

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RHEMA™ — Archive of Past Words</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../dims-shared.css">
+<style>
+:root{--navy:#06113f;--blue:#0d1f78;--blue2:#17399a;--gold:#d6b75d;--ink:#14213d;--muted:#64708b;--line:#cbd8f5;--paper:#f5f8f5}
+body{margin:0;background:#eef5ff;color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+.head{background:linear-gradient(135deg,#06113f,#0d1f78 66%,#17399a);color:#fff;border-bottom:3px solid var(--gold);padding:26px clamp(18px,4vw,44px)}
+.head small{letter-spacing:.14em;font:800 12px Arial,sans-serif;color:var(--gold)}
+.head h1{margin:.25rem 0 .35rem;font-size:clamp(30px,5vw,46px);letter-spacing:.04em}
+.head p{margin:0;max-width:760px;font:16px/1.55 Arial,sans-serif;opacity:.92}
+.anchor{margin-top:14px;padding:12px 16px;border-left:4px solid var(--gold);background:rgba(255,255,255,.08);font-style:italic;max-width:760px}
+.anchor cite{display:block;font:700 12px Arial,sans-serif;font-style:normal;color:var(--gold);margin-top:6px;letter-spacing:.06em}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px clamp(18px,4vw,44px);background:#fff;border-bottom:1px solid var(--line);font:14px Arial,sans-serif;color:var(--muted)}
+.bar b{color:var(--ink)}
+.btn{font:700 14px Arial,sans-serif;background:var(--blue);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+.wrap{max-width:900px;margin:0 auto;padding:22px clamp(14px,4vw,36px) 60px}
+.word{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 16px;box-shadow:0 2px 10px rgba(13,31,120,.06)}
+.word .date{font:800 12px Arial,sans-serif;letter-spacing:.1em;color:var(--blue2);text-transform:uppercase}
+.word h2{margin:.35rem 0 .5rem;font-size:22px;color:var(--navy)}
+.word .verse{margin:10px 0;padding:10px 14px;border-left:4px solid #c2477a;background:#fbf0f5;border-radius:6px}
+.word .verse b{display:block;font:700 13px Arial,sans-serif;color:#8a2a55;margin-bottom:4px}
+.word p{margin:.55rem 0;line-height:1.65;font-size:17px}
+.owner{font:700 13px Arial,sans-serif;color:#7a5a10;background:#fbf3dc;border:1px solid #ecd9a1;border-radius:999px;display:inline-block;padding:4px 11px}
+.owner.none{color:var(--muted);background:#f1f4fa;border-color:var(--line)}
+.src{font:12px Arial,sans-serif;color:var(--muted);margin-top:10px}
+.src a{color:var(--blue2)}
+.note{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:16px 18px;font:15px/1.6 Arial,sans-serif;color:var(--ink)}
+.err{border-color:#e2a0a0;background:#fff5f5}
+.foundation{font:13px Arial,sans-serif;color:var(--muted);margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+</style>
+</head>
+<body>
+<header class="head">
+  <small>DOME™ · MODULE 02</small>
+  <h1>RHEMA™</h1>
+  <p>The archive of past RHEMA words — one entry per day, newest first, each written out in full exactly as it was recorded with that day's Divine Daily Bread Briefing.</p>
+  <div class="anchor">“But he answered and said, It is written, Man shall not live by bread alone, but by every word that proceedeth out of the mouth of God.”<cite>MATTHEW 4:4 (KJV)</cite></div>
+</header>
+<div class="bar" id="bar"><span id="stamp">Loading…</span></div>
+<main class="wrap" id="list"><div class="note">Loading the RHEMA archive…</div></main>
+
+<script type="module">
+// TASK-0378 / TASK-0339 — RHEMA archive (RAQIA test build, Dominion1st Gate 1, 2026-12-19).
+// Source of truth: the rhema_* fields of ddbb_briefings (one entry per briefing date).
+// Dates with no briefing record fall back to the RHEMA section of that day's latest ddbb_runs edition.
+// neshamah_records is historical: only the June 2026 foundation record a1049c2c-… is noted, once.
+// Reads only. Nothing here writes to the database. No cached or sample text is ever shown.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
+const FOUNDATION_ID = 'a1049c2c-cd39-442b-877a-e028da41b56d';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const longDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const nowET = () => new Date().toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }) + ' ET';
+const bkt = { 'BRIEFING': '/gegraptai/' };
+
+function fail(msg) {
+  $('#stamp').innerHTML = `<b>RHEMA archive could not load — not showing old data.</b> ${esc(msg || '')}`;
+  $('#list').innerHTML = '<div class="note err">RHEMA archive could not load — not showing old data. Reload the page to try again.</div>';
+}
+
+function wordHTML(e) {
+  const lines = String(e.word || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const titled = lines.length > 1 && lines[0].length <= 90;
+  const title = e.title || (titled ? lines[0] : 'The word for this day');
+  const body = (titled && !e.title ? lines.slice(1) : lines).map(x => `<p>${esc(x)}</p>`).join('');
+  const verse = e.ref ? `<div class="verse"><b>${esc(e.ref)}</b>${esc(e.text || '')}</div>` : '';
+  const owner = e.owned
+    ? '<span class="owner">Discerned and owned by H. Michael Daniels</span>'
+    : e.word ? '<span class="owner none">Recorded with the briefing</span>' : '<span class="owner none">No word discerned and owned for this date</span>';
+  return `<article class="word"><div class="date">${esc(longDate(e.date))}</div>${e.word ? `<h2>${esc(title)}</h2>` : ''}${owner}${verse}${body}
+    <div class="src">${esc(e.from)} · <a href="${bkt.BRIEFING}">Open GEGRAPTAI™ — that day's briefing</a></div></article>`;
+}
+
+function fromRun(run) {
+  const doc = new DOMParser().parseFromString(run.html || '', 'text/html');
+  const sec = doc.getElementById('sec-02');
+  if (!sec) return { word: null, owned: false };
+  const owned = /Discerned and owned by H\. Michael Daniels/.test(sec.textContent || '');
+  if (!owned) return { word: null, owned: false };
+  const title = (sec.querySelector('.rh-title') || {}).textContent || null;
+  const paras = [...sec.querySelectorAll('p')].filter(p => !p.classList.contains('wr-label') && !p.classList.contains('rh-title') && !p.classList.contains('wr-source')).map(p => p.textContent.trim()).filter(Boolean);
+  return { title, word: paras.join('\n'), owned: true };
+}
+
+async function load() {
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess || !sess.session) {
+    $('#stamp').innerHTML = '<b>Signed out.</b> The RHEMA archive lives with the briefing records, which require signing in.';
+    $('#list').innerHTML = '<div class="note">Sign in to read the RHEMA archive. Nothing is shown until the live records load. <button class="btn" id="si">Sign in</button></div>';
+    $('#si').onclick = async () => { await import('/dome-sign-in.js'); const t = setInterval(async () => { const { data } = await sb.auth.getSession(); if (data && data.session) { clearInterval(t); load(); } }, 1500); };
+    return;
+  }
+  const [b, r, f] = await Promise.all([
+    sb.from('ddbb_briefings').select('briefing_date,status,rhema_scripture_ref,rhema_scripture_text,rhema_revelation').order('briefing_date', { ascending: false }).limit(500),
+    sb.from('ddbb_runs').select('run_id,run_date,generated_at,html').order('generated_at', { ascending: false }).limit(120),
+    sb.from('neshamah_records').select('id,title,created_at').eq('id', FOUNDATION_ID).limit(1)
+  ]);
+  if (b.error) return fail(b.error.message);
+  const entries = new Map();
+  for (const x of b.data || []) {
+    if (!(x.rhema_scripture_ref || x.rhema_scripture_text || x.rhema_revelation)) continue;
+    if (entries.has(x.briefing_date)) continue; // one entry per date
+    entries.set(x.briefing_date, { date: x.briefing_date, ref: x.rhema_scripture_ref, text: x.rhema_scripture_text, word: x.rhema_revelation, owned: x.status === 'owned', from: `Briefing record (${x.status})` });
+  }
+  const briefingDates = entries.size;
+  if (!r.error) {
+    for (const run of r.data || []) { // newest first, so the first run seen for a date is that date's latest edition
+      if (!run.run_date || entries.has(run.run_date)) continue;
+      const w = fromRun(run);
+      entries.set(run.run_date, { date: run.run_date, title: w.title, word: w.word, owned: w.owned, from: `Briefing edition ${run.run_id}` });
+    }
+  }
+  const list = [...entries.values()].sort((a, c) => c.date.localeCompare(a.date));
+  $('#stamp').innerHTML = `<b>${list.length}</b> days · <b>${briefingDates}</b> from briefing records${r.error ? ' (editions could not load)' : `, ${list.length - briefingDates} from briefing editions`} · Data as of <b>${esc(nowET())}</b>`;
+  if (!list.length) { $('#list').innerHTML = '<div class="note">No RHEMA word has been discerned and owned yet.</div>'; return; }
+  const fd = (f.data || [])[0];
+  $('#list').innerHTML = list.map(wordHTML).join('') +
+    (fd ? `<p class="foundation">Foundation record (June 2026): “${esc(fd.title)}” — the historical NESHAMAH v1 record, kept as history.</p>` : '');
+}
+load().catch(e => fail(e && e.message));
+</script>
+<script src="../dome-global-nav.js" defer></script>
+</body>
+</html>

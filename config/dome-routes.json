@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "governedBy": "TASK-0071 / TASK-0102 / TASK-0123 route reconciliation",
   "canonical": {
     "domeHome": "/dome-foundation/",
@@ -9,7 +9,7 @@
     "domeRing": "/dome-ring/",
     "domeClassic": "/dome-classic.html",
     "gegraptai": "/gegraptai/",
-    "neshamah": "/neshamah/",
+    "rhema": "/rhema/",
     "tetelestai": "/tetelestai/",
     "orel": "/orel/",
     "yaratheke": "/yaratheke/",
@@ -27,7 +27,7 @@
     {"key":"domeHome","label":"DOME Home · Foundation","path":"/dome-foundation/"},
     {"key":"domeExplore","label":"Explore DOME · Eight Modules","path":"/prototypes/dome-eight-module-home/"},
     {"key":"gegraptai","label":"GEGRAPTAI™","path":"/gegraptai/"},
-    {"key":"neshamah","label":"NESHAMAH™","path":"/neshamah/"},
+    {"key":"rhema","label":"RHEMA™","path":"/rhema/"},
     {"key":"tetelestai","label":"TETELESTAI™","path":"/tetelestai/"},
     {"key":"orel","label":"OrEl™","path":"/orel/"},
     {"key":"yaratheke","label":"YARATHĒKĒ™","path":"/yaratheke/"},
@@ -55,13 +55,15 @@
     "/orel-studio.html":"/orel/",
     "/yaratheke.html":"/yaratheke/",
     "/dashboard-v3.html":"/dashboard-v3-current.html",
-    "/shamar-intelligence-dome.html":"/gregoreo/"
+    "/shamar-intelligence-dome.html":"/gregoreo/",
+    "/neshamah/":"/rhema/",
+    "/neshamah.html":"/rhema/"
   },
   "currentUserSurfaces": [
     "dome-foundation/index.html",
     "prototypes/dome-eight-module-home/index.html",
     "gegraptai/index.html",
-    "neshamah/index.html",
+    "rhema/index.html",
     "tetelestai/index.html",
     "orel/index.html",
     "yaratheke/index.html",

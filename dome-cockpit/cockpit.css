@@ -86,3 +86,24 @@ html,body{margin:0;background:var(--navy);color:var(--ink);font:16px/1.5 system-
 .mod-list b{color:#fff;margin-right:.35rem}
 .foot{text-align:center;color:#c9c3ad;font-size:.85rem;padding:1.5rem 1rem 0}
 a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+/* TASK-0378 Gate 1 — live status tiles (live data only; states: live · stale · error · not yet live) */
+.live{max-width:900px;margin:1.2rem auto 0;padding:0 1rem}
+.live h2{font:700 1.05rem/1.2 "Cinzel",Georgia,serif;color:var(--gold);letter-spacing:.08em;margin:0 0 .6rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem}
+.tile{padding:.85rem 1rem;border-radius:.8rem;background:linear-gradient(150deg,rgba(23,57,154,.55),rgba(6,17,63,.75));border:1px solid rgba(255,255,255,.14);color:var(--ink);font-size:.9rem;line-height:1.45}
+.tile h3{margin:0 0 .45rem;font:700 .95rem/1.2 "Cinzel",Georgia,serif;color:#fff;letter-spacing:.06em}
+.tile.live-ok{border-color:rgba(47,212,138,.55)}
+.tile.stale{border-color:#ffb347;background:linear-gradient(150deg,rgba(120,72,0,.5),rgba(6,17,63,.8))}
+.tile.err{border-color:#ff6b6b}
+.tile.off{opacity:.8;border-style:dashed}
+.tile .big{color:#fff;font-size:1rem;margin-bottom:.35rem}
+.tile .big b{color:var(--gold);font-size:1.25rem}
+.tile .small{color:#c9d3f0;font-size:.82rem;margin:.15rem 0}
+.tile .asof{color:#9fb0dc;font-size:.78rem;margin-top:.45rem}
+.tile .lnk{display:inline-block;margin-top:.4rem;color:var(--gold);font-size:.85rem;text-decoration:none}
+.tile .badge{display:inline-block;margin-left:.3rem;padding:.05rem .5rem;border-radius:999px;background:#ffb347;color:#2a1600;font:700 .72rem/1.5 Arial,sans-serif;vertical-align:middle}
+.tile .stalebar{background:#ffb347;color:#2a1600;border-radius:.4rem;padding:.3rem .55rem;font-weight:700;font-size:.82rem;margin-bottom:.45rem}
+.tile .watch{margin:.35rem 0 0 1.1rem;padding:0;font-size:.84rem}
+.tile .watch li{margin:.18rem 0}
+.tile .pri{color:var(--gold);font-weight:700;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
+.lbtn{font:700 .82rem Arial,sans-serif;background:var(--gold);color:#1a1200;border:0;border-radius:.45rem;padding:.3rem .65rem;cursor:pointer;margin-left:.3rem}

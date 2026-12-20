@@ -204,7 +204,7 @@ function pairs(o, block) {
 }
 function sec(letter, title, kind, body, extra = '') {
   if (!body) return '';
-  const tag = { scripture: 'Scripture', rhema: 'Rhema / Prophetic', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
+  const tag = { scripture: 'Scripture', rhema: 'RHEMA / Exposition', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
   return `<section class="ddbb-sec k-${kind || 'plain'}"><header><span class="ddbb-letter">${letter}</span><h3>${title}</h3>${tag ? `<span class="tag t-${kind}">${tag}</span>` : ''}</header><div class="ddbb-body">${body}</div>${extra}</section>`;
 }
 function word(ref, text, rev) {
@@ -264,7 +264,7 @@ function itemSentence(o) {
 }
 function part(kind, title, body, extra = '', label = '', num = '', sub = '') {
   if (!body) return '';
-  const tag = label || { scripture: 'Scripture', rhema: 'Rhema / Prophetic', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
+  const tag = label || { scripture: 'Scripture', rhema: 'RHEMA / Exposition', intel: 'Intelligence', directive: 'Directive' }[kind] || '';
   return `<section class="wr-part k-${kind || 'plain'}"><div class="wr-parthead">${num ? `<span class="wr-num" style="display:inline-block;font:800 12px Arial,sans-serif;letter-spacing:.08em;color:#17399a;background:#e8efff;border-radius:999px;padding:2px 9px;margin:0 8px 6px 0">${num}</span>` : ''}${tag ? `<span class="tag t-${kind}">${tag}</span>` : ''}<h3>${title}</h3>${sub ? `<p class="wr-sub" style="margin:2px 0 0"><i>${sub}</i></p>` : ''}</div>${body}${extra}</section>`;
 }
 function wordBlock(label, ref, text, rev) {
@@ -460,7 +460,7 @@ const FOUNDER_INTENT = { today: null, standing: null }; // provisional, configur
 function commandBlock(ctx, b, rows, alerts) {
   const T = riskTotals(ctx), top = ctx.signedIn ? ctx.projects.slice(0, 3) : [], D = b && b._rhemaWord;
   const owned = b && (b.rhema_revelation || b.rhema_scripture_text);
-  const rhemaStatus = owned ? `Recorded${b.status === 'owned' ? ' (owned under the Dec 5, 2026 practice)' : ''}${String(b.rhema_revelation || '').split('\n')[0].length <= 90 ? `: “${esc(String(b.rhema_revelation || '').split('\n')[0])}”` : ''}` : D ? `Verified against the King James Version (${esc(D.supporting_ref)})${D.title ? `: “${esc(D.title)}”` : ''}` : 'No RHEMA verified today';
+  const rhemaStatus = owned ? `Recorded${b.status === 'owned' ? ' (owned under the Dec 5, 2026 practice)' : ''}${String(b.rhema_revelation || '').split('\n')[0].length <= 90 ? `: “${esc(String(b.rhema_revelation || '').split('\n')[0])}”` : ''}` : D ? `Supporting Scripture verified against the King James Version (${esc(D.supporting_ref)})${D.title ? `: “${esc(D.title)}”` : ''}` : 'No RHEMA verified today';
   const lead = ctx.peace && (ctx.peace.watchpoints || [])[0];
   const fi = FOUNDER_INTENT.today || FOUNDER_INTENT.standing;
   const t0 = top[0], nx = t0 && t0.next_action ? String(dec(t0.next_action)).replace(/\s+/g, ' ').trim().replace(/[.]$/, '') : '';
@@ -798,7 +798,7 @@ async function writtenDDBB(b, mode, ctx0) {
   const rhemaBody = recorded
     ? `<p class="wr-label rh-recorded">${recLabel}</p>${drawn}${wordBlock('The word for this day', rhRepeat ? null : b.rhema_scripture_ref, rhRepeat ? null : b.rhema_scripture_text, b.rhema_revelation)}`
     : mode !== 'now' ? ''
-    : W ? `<div class="rh-word"><p class="wr-label">Scripture</p><blockquote class="ddbb-verse rh-scripture">“${esc(W.supporting_text)}”<cite>${esc(W.supporting_ref)} (KJV)</cite></blockquote>${W.title ? `<p class="rh-title">${esc(W.title)}</p>` : ''}<p class="wr-label">Exposition</p>${paras(W.exposition)}<p class="wr-label">Application</p>${paras(W.application)}<p class="wr-source">Exposition drafted by DI² · supporting passage verified word for word against the King James Version (DIMS kjv_verses).</p></div>`
+    : W ? `<div class="rh-word"><p class="wr-label">Scripture</p><blockquote class="ddbb-verse rh-scripture">“${esc(W.supporting_text)}”<cite>${esc(W.supporting_ref)} (KJV)</cite></blockquote>${W.title ? `<p class="rh-title">${esc(W.title)}</p>` : ''}<p class="wr-label">Exposition</p>${paras(W.exposition)}<p class="wr-label">Application</p>${paras(W.application)}<p class="wr-source">Exposition drafted by DI² · Supporting Scripture verified against the King James Version.</p></div>`
     : `<p class="rc-missing">${esc(MSG.unverified)}</p>`;
   // "Go deeper" names exactly the record being shown (A1 v1.3 A1.3-B): a briefing record, a stored edition, or a test preview.
   const deep = recorded && b.id ? { src: 'briefing', id: b.id, date: b.briefing_date }

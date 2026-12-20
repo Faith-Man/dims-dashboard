@@ -1,0 +1,238 @@
+{
+ "rhema:out": {
+  "today": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|",
+   "button||Sign in|"
+  ],
+  "ondemand": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "explore": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "hear": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "apply": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "library": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ]
+ },
+ "briefing:out": {
+  "open": [
+   "button|now|▶ Generate test preview|",
+   "button|print|🖨 Print|",
+   "button|menu|☰ Briefing menu|",
+   "button|signin-run|Sign in|"
+  ],
+  "preview": [
+   "button||Short|",
+   "button||Medium|",
+   "button||Long|",
+   "button|now|Generate test preview — builds today’s briefing in this brow|",
+   "button|listen|🔊 Listen|",
+   "button|menu|Briefing menu|",
+   "button||Return to top|",
+   "button||Box|",
+   "button||No box|",
+   "button||On|",
+   "button||Off|",
+   "button||On|",
+   "button||Off|",
+   "a||Go deeper in RHEMA →|/rhema/?src=preview&id=DDBB-<run>&date=<today>",
+   "a||Source record →|#sec-10",
+   "a||Source record →|#sec-10",
+   "a||Source record →|/gregoreo/",
+   "a||YARATHĒKĒ™ library →|/yaratheke/"
+  ],
+  "preview-menu-open": [
+   "button||Short|",
+   "button||Medium|",
+   "button||Long|",
+   "button|now|Generate test preview — builds today’s briefing in this brow|",
+   "button|listen|🔊 Listen|",
+   "button|menu|Briefing menu|",
+   "button|print|🖨 Print|",
+   "select|prefmode|Short Command BriefMediumLong — full briefing|",
+   "button|designer|🛠 Report Designer|",
+   "button|reports|📋 Other reports|",
+   "button||Return to top|",
+   "button||Box|",
+   "button||No box|",
+   "button||On|",
+   "button||Off|",
+   "button||On|",
+   "button||Off|",
+   "a||Go deeper in RHEMA →|/rhema/?src=preview&id=DDBB-<run>&date=<today>",
+   "a||Source record →|#sec-10",
+   "a||Source record →|#sec-10",
+   "a||Source record →|/gregoreo/",
+   "a||YARATHĒKĒ™ library →|/yaratheke/"
+  ]
+ },
+ "rhema:in": {
+  "today": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "ondemand": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "explore": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|",
+   "input||e.g. Psalms 127:1|",
+   "button||Open|"
+  ],
+  "explore-result": [
+   "input||e.g. Psalms 127:1|",
+   "button||Open|",
+   "a||Fixture teaching|/yaratheke/?t=T-FIXTURE"
+  ],
+  "hear": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|",
+   "button|play|▶ Play|",
+   "button|prev|⏮ Previous sentence|",
+   "button|next|Next sentence ⏭|",
+   "select|rate|0.8×1×1.2×1.5×|",
+   "input|scroll||"
+  ],
+  "apply": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|"
+  ],
+  "library": [
+   "button||Today's Word|",
+   "button||On-Demand Word|",
+   "button||Explore the Word|",
+   "button||Hear the Word|",
+   "button||Apply the Word|",
+   "button||My Word Library|",
+   "a||Open in Today's Word →|/rhema/?src=briefing&id=905dd7d0-b45f-47cc-bbdd-815c0ce656b7&date=2026-12-08",
+   "a||Open in Today's Word →|/rhema/?src=briefing&id=384404bb-9f6e-4d30-8cce-bd7a330354f6&date=2026-12-07"
+  ]
+ },
+ "briefing:in": {
+  "open": [
+   "button|now|▶ Generate test preview|",
+   "button|print|🖨 Print|",
+   "button|menu|☰ Briefing menu|"
+  ],
+  "preview": [
+   "button||Short|",
+   "button||Medium|",
+   "button||Long|",
+   "button|now|Generate test preview — builds today’s briefing in this brow|",
+   "button|listen|🔊 Listen|",
+   "button|menu|Briefing menu|",
+   "button||Return to top|",
+   "button||Box|",
+   "button||No box|",
+   "button||On|",
+   "button||Off|",
+   "button||On|",
+   "button||Off|",
+   "a||Go deeper in RHEMA →|/rhema/?src=preview&id=DDBB-<run>&date=<today>",
+   "a||Source record →|#sec-10",
+   "a||Source record →|#sec-10",
+   "a||Source record →|/gregoreo/",
+   "a||YARATHĒKĒ™ library →|/yaratheke/"
+  ],
+  "preview-menu-open": [
+   "button||Short|",
+   "button||Medium|",
+   "button||Long|",
+   "button|now|Generate test preview — builds today’s briefing in this brow|",
+   "button|listen|🔊 Listen|",
+   "button|menu|Briefing menu|",
+   "select|pick|Choose a published briefing|",
+   "button|print|🖨 Print|",
+   "select|prefmode|Short Command BriefMediumLong — full briefing|",
+   "button|designer|🛠 Report Designer|",
+   "button|reports|📋 Other reports|",
+   "button||Return to top|",
+   "button||Box|",
+   "button||No box|",
+   "button||On|",
+   "button||Off|",
+   "button||On|",
+   "button||Off|",
+   "a||Go deeper in RHEMA →|/rhema/?src=preview&id=DDBB-<run>&date=<today>",
+   "a||Source record →|#sec-10",
+   "a||Source record →|#sec-10",
+   "a||Source record →|/gregoreo/",
+   "a||YARATHĒKĒ™ library →|/yaratheke/"
+  ],
+  "published": [
+   "button||Short|",
+   "button||Medium|",
+   "button||Long|",
+   "button|now|Generate test preview — builds today’s briefing in this brow|",
+   "button|listen|🔊 Listen|",
+   "button|menu|Briefing menu|",
+   "button||Return to top|",
+   "button||Box|",
+   "button||No box|",
+   "button||On|",
+   "button||Off|",
+   "button||On|",
+   "button||Off|",
+   "a||Go deeper in RHEMA →|/rhema/?src=briefing&id=384404bb-9f6e-4d30-8cce-bd7a330354f6&date=2026-12-07",
+   "a||YARATHĒKĒ™ library →|/yaratheke/"
+  ]
+ }
+}

@@ -37,6 +37,12 @@ export function downloadButtonHtml(t) {
   return '<button class="tb-btn" id="audioDownload" type="button" title="Download the recorded audio">⬇ <span class="lbl">Download audio</span></button>';
 }
 
+// "✨ Living Emblem" beside Download: same rule — only teachings with recorded audio.
+export function emblemLinkHtml(t) {
+  if (!hasRecordedAudio(t) || !t.id) return '';
+  return '<a class="tb-btn" id="livingEmblem" href="./emblem/?t=' + encodeURIComponent(t.id) + '" title="Play with the Living Emblem">✨ <span class="lbl">Living Emblem</span></a>';
+}
+
 export function audioDownloadHref(t) {
   return t && t.id ? '/api/yaratheke/audio?id=' + encodeURIComponent(t.id) : '';
 }

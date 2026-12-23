@@ -95,3 +95,23 @@ test('Worker routes /api/yaratheke/audio', () => {
   const src = readFileSync(new URL('../src/dome-worker.js', import.meta.url), 'utf8');
   assert.match(src, /url\.pathname === '\/api\/yaratheke\/audio'\) return withDomeHeaders\(await handleAudioDownload\(request, env\)\)/);
 });
+
+// Living Emblem (Dec 23, 2026, test site only)
+import { emblemLinkHtml } from '../yaratheke/audio-download.js';
+import { teachingIdFrom, fmt } from '../yaratheke/emblem/emblem-util.js';
+test('Living Emblem link only for recorded-audio teachings', () => {
+  assert.match(emblemLinkHtml(LESSON), /href="\.\/emblem\/\?t=DIMS-TEACH-0092"/);
+  assert.equal(emblemLinkHtml(TTS_ONLY), '');
+  const src = readFileSync(new URL('../yaratheke/live-library.js', import.meta.url), 'utf8');
+  assert.match(src, /\$\{downloadButtonHtml\(t\)\}\$\{emblemLinkHtml\(t\)\}/);
+});
+test('Living Emblem plays the one library original by teaching id', () => {
+  const js = readFileSync(new URL('../yaratheke/emblem/emblem.js', import.meta.url), 'utf8');
+  assert.match(js, /audio\.src = src/);
+  assert.match(js, /const src = audioDownloadHref\(data\)/);
+  assert.doesNotMatch(js, /\.mp3['"]/);
+  assert.doesNotMatch(js, /\.(insert|update|upsert|delete|rpc)\(/);
+  assert.equal(teachingIdFrom('?t=DIMS-TEACH-0092'), 'DIMS-TEACH-0092');
+  assert.equal(teachingIdFrom('?t=a%27b'), '');
+  assert.equal(fmt(125), '2:05'); assert.equal(fmt(NaN), '0:00');
+});

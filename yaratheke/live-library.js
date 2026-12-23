@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { marked } from 'https://esm.sh/marked@12';
 import DOMPurify from 'https://esm.sh/dompurify@3';
-import { downloadButtonHtml, downloadAudio } from './audio-download.js';
+import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js';
 
 const supabase=createClient(
   'https://sdquzhsylqpbhrmqjqgk.supabase.co',
@@ -310,7 +310,7 @@ function openGoverned(id,opts={}){
   <span class="spacer"></span>
   <span class="tool-toast" id="docStatus" aria-live="polite"></span>
   <button class="tb-btn primary" id="ttsOpen">🔊 <span class="lbl">Listen</span></button>
-  ${downloadButtonHtml(t)}
+  ${downloadButtonHtml(t)}${emblemLinkHtml(t)}
   <button class="tb-btn" id="docCopy" title="Copy all">📋 <span class="lbl">Copy</span></button>
   <details class="tb-menu"><summary class="tb-btn" title="Save, print or edit">⬇️ <span class="lbl">Save</span> ▾</summary><div class="tb-menu-panel">
     <button id="docPdf">⬇️ Save as PDF</button><button id="docWord">⬇️ Download Word</button><button id="docPrint">🖨️ Print</button>

@@ -1,5 +1,6 @@
 import shamarWorker from './shamar-worker.js';
-import { handleAudioDownload } from './yaratheke-audio.js';
+import { handleAudioDownload, handleRhemaAudio } from './yaratheke-audio.js';
+import { handleTts } from './tts.js';
 import { withEmblemMeta } from './yaratheke-emblem-meta.js';
 
 const DOME_DEPLOY_MARKER = '2026-09-10-med-admin-provisioning-v1';
@@ -292,6 +293,9 @@ const worker = {
 
     // YARATHĒKĒ Download audio (Dominion1st 2026-12-23, test site only): same-site download with the teaching title.
     if (url.pathname === '/api/yaratheke/audio') return withDomeHeaders(await handleAudioDownload(request, env));
+    // Faithman voice (Speechify), test site only: status / owner-confirmed generation / cached RHEMA audio.
+    if (url.pathname === '/api/rhema/audio') return withDomeHeaders(await handleRhemaAudio(request, env));
+    if (url.pathname.startsWith('/api/tts/')) { const r = await handleTts(request, env); if (r) return withDomeHeaders(r); }
 
     // TASK-0378 / TASK-0339 (RAQIA test, Dominion1st Gate 1 2026-12-19): module 02 is RHEMA™.
     // /rhema/ is the real page; the old NESHAMAH addresses move there permanently.

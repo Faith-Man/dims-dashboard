@@ -316,9 +316,10 @@ function openGoverned(id,opts={}){
     <button id="docPdf">⬇️ Save as PDF</button><button id="docWord">⬇️ Download Word</button><button id="docPrint">🖨️ Print</button>
     <a id="docOrel" href="../orel/?id=${encodeURIComponent(t.id)}">✍️ Open in OrEl™</a></div></details>
 </div>
-<article class="reader" data-title="${esc(t.title||'Teaching')}"><div class="series-mark">${esc(t.series||'Dominion1st™')}</div><h2>${esc(t.title||'Teaching')}</h2><p class="reader-meta">${esc(meta)}</p><div class="subtitle">${esc(t.summary||'')}</div>${bar.trim()?`<div class="scripture">${esc(bar)}</div>`:''}<div class="reader-content governed-content">${renderContent(t)}</div></article>`;
+<article class="reader" data-title="${esc(t.title||'Teaching')}"><div class="series-mark">${esc(t.series||'Dominion1st™')}</div><h2>${esc(t.title||'Teaching')}</h2><p class="reader-meta">${esc(meta)}${t._ttsInfo?' · '+esc(t._ttsInfo):''}</p><div class="subtitle">${esc(t.summary||'')}</div>${bar.trim()?`<div class="scripture">${esc(bar)}</div>`:''}<div class="reader-content governed-content">${renderContent(t)}</div></article>`;
   document.getElementById('backGoverned').onclick=closeReader;
   bindTools(t);
+  ttsEnhance(t);
   window.dispatchEvent(new CustomEvent('yaratheke:opened',{detail:{id:t.id}})); // read-along hook (Kings read-along test, 2026-11-29)
   pane.scrollTop=0;
   if(isWide()){
@@ -399,7 +400,7 @@ function fillVoices(){
   const seen=new Set();
   const en=voices.filter(v=>/^en/i.test(v.lang)).filter(v=>{if(seen.has(v.name))return false;seen.add(v.name);return true;});
   const keep=sel.value;
-  const rec=(t&&t.audio_url)?`<option value="${RECORDED_VALUE}">H. Michael Daniels</option>`:'';
+  const rec=(t&&t.audio_url)?`<option value="${RECORDED_VALUE}">${t._ttsInfo?'Faithman voice':'H. Michael Daniels'}</option>`:'';
   sel.innerHTML=rec+'<option value="">Device default</option>'+en.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${/samantha/i.test(v.name)?' · US':''}</option>`).join('');
   const sam=en.find(v=>/samantha/i.test(v.name));
   sel.value=keep||(rec?RECORDED_VALUE:(sam?sam.name:''));
@@ -525,3 +526,36 @@ function bindPlayer(){
 // those teachings remain findable through search, type filters and the series menu.
 if(nav)nav.innerHTML='';
 loadGoverned();
+
+// ---- Faithman voice (Speechify) — generate once, cache, reuse (test site only, 2026-12-23) ----
+// Ready: Listen / Download / Living Emblem all use the one cached MP3 at /api/yaratheke/audio.
+// Not ready: only a signed-in DIMS administrator sees "Create Faithman audio", with the cost shown first.
+async function ttsEnhance(t){
+  if(!t||t.audio_url||t._ttsChecked)return;
+  t._ttsChecked=true;
+  let s; try{s=await (await fetch('/api/tts/status?kind=teaching&id='+encodeURIComponent(t.id),{cache:'no-store'})).json();}catch(e){return;}
+  if(String(currentId)!==String(t.id))return;
+  if(s.state==='ready'){
+    t.audio_url=location.origin+'/api/yaratheke/audio?id='+encodeURIComponent(t.id);
+    t._ttsInfo='Faithman voice · cached '+(s.generated_at?new Date(s.generated_at).toLocaleDateString():'');
+    openGoverned(t.id,{quiet:true});return;
+  }
+  let admin=false,token='';
+  try{const {data}=await supabase.auth.getSession();const u=data&&data.session&&data.session.user;admin=!!(u&&u.app_metadata&&u.app_metadata.dims_role==='administrator');token=data&&data.session?data.session.access_token:'';}catch(e){}
+  if(!admin||!['none','error','ready'].includes(s.state))return;
+  const bar=document.querySelector('.reader-toolbar');if(!bar||document.getElementById('ttsCreate'))return;
+  const b=document.createElement('button');b.className='tb-btn';b.id='ttsCreate';b.type='button';
+  b.innerHTML=(s.state==='error'?'↻ ':'🎙 ')+'<span class="lbl">'+(s.state==='error'?'Retry Faithman audio':'Create Faithman audio')+'</span>';
+  b.title=s.configured&&!s.configured.speechify?'Speechify key / voice not configured on the server yet':'Generate once, then reuse';
+  bar.insertBefore(b,document.getElementById('docCopy'));
+  b.onclick=async()=>{
+    if(s.configured&&!s.configured.speechify){alert('Speechify is not configured on the server yet (SPEECHIFY_API_KEY and SPEECHIFY_VOICE_ID). Nothing was generated.');return;}
+    const ok=confirm('Create Faithman audio for "'+(t.title||'this teaching')+'"?\n\n'+s.chars.toLocaleString()+' characters in '+s.parts+' part(s). Estimated cost: about $'+Number(s.estimated_usd).toFixed(2)+' (Speechify).\n\nIt is generated once and reused for Listen, Download and Living Emblem.');
+    if(!ok)return;
+    b.disabled=true;b.innerHTML='⏳ <span class="lbl">Generating…</span>';
+    let r,j={};try{r=await fetch('/api/tts/generate',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({kind:'teaching',id:t.id,key:s.key,confirm:true})});j=await r.json();}catch(e){}
+    if(j.state==='ready'){t._ttsChecked=false;ttsEnhance(t);return;}
+    b.disabled=false;b.innerHTML='↻ <span class="lbl">Retry Faithman audio</span>';
+    const el=document.getElementById('docStatus');if(el)el.textContent=j.state==='generating'?'Already generating — check back shortly.':'Not created ('+(j.error||'error')+'). Nothing was marked ready.';
+  };
+}

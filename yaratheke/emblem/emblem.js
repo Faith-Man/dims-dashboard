@@ -19,7 +19,12 @@ async function main() {
   $('title').textContent = data.title || 'Teaching';
   document.title = (data.title || 'Teaching') + ' — Living Emblem';
   if (data.series && String(data.series).toLowerCase() !== 'standalone') $('series').textContent = data.series;
-  if (!hasRecordedAudio(data)) { msg('This teaching has no recorded audio yet, so the Living Emblem has nothing to play.'); return; }
+  if (!hasRecordedAudio(data)) {
+    // No recording: use the one cached Faithman MP3 if it has been generated (never generates here).
+    let st = {}; try { st = await (await fetch('/api/tts/status?kind=teaching&id=' + encodeURIComponent(id), { cache: 'no-store' })).json(); } catch (e) {}
+    if (st.state !== 'ready') { msg('This teaching has no audio yet, so the Living Emblem has nothing to play.'); return; }
+    data.audio_url = location.origin + '/api/yaratheke/audio?id=' + encodeURIComponent(id);
+  }
 
   const src = audioDownloadHref(data);
   const dl = $('download'); dl.href = src; dl.download = audioFilename(data); dl.hidden = false;

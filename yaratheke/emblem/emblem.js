@@ -59,9 +59,9 @@ async function main() {
   audio.onpause = () => { play.textContent = '▶'; play.setAttribute('aria-label', 'Play'); setIdle(true); cancelAnimationFrame(raf); app.style.setProperty('--e', '0'); };
   audio.onended = () => { msg('Finished.'); };
   audio.onerror = () => { msg('The audio could not be loaded.'); };
-  audio.ontimeupdate = () => { const d = audio.duration; if (isFinite(d) && d > 0) seek.value = String(Math.round(audio.currentTime / d * 1000)); time.textContent = fmt(audio.currentTime) + ' / ' + fmt(d); };
+  audio.ontimeupdate = () => { const d = audio.duration; if (isFinite(d) && d > 0) { seek.value = String(Math.round(audio.currentTime / d * 1000)); seek.style.setProperty('--p', (audio.currentTime / d * 100).toFixed(2) + '%'); } time.textContent = fmt(audio.currentTime) + ' / ' + fmt(d); };
   audio.onloadedmetadata = audio.ontimeupdate;
-  seek.oninput = () => { const d = audio.duration; if (isFinite(d) && d > 0) audio.currentTime = seek.value / 1000 * d; };
+  seek.oninput = () => { const d = audio.duration; seek.style.setProperty('--p', (seek.value / 10) + '%'); if (isFinite(d) && d > 0) audio.currentTime = seek.value / 1000 * d; };
 }
 
 main();

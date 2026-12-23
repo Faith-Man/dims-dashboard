@@ -1,5 +1,6 @@
 import shamarWorker from './shamar-worker.js';
 import { handleAudioDownload } from './yaratheke-audio.js';
+import { withEmblemMeta } from './yaratheke-emblem-meta.js';
 
 const DOME_DEPLOY_MARKER = '2026-09-10-med-admin-provisioning-v1';
 
@@ -302,6 +303,10 @@ const worker = {
     let response = await shamarWorker.fetch(request, env, ctx);
     if (url.pathname === '/med-marriage-evaluation-dome-secure.html' || url.pathname === '/med-marriage-evaluation-dome-secure') {
       response = await wireMedPasswordRecovery(response);
+    }
+    // Living Emblem share preview (test site only): title + 1200x630 card in <head> for link previews.
+    if (url.pathname === '/yaratheke/emblem/' || url.pathname === '/yaratheke/emblem/index.html') {
+      response = await withEmblemMeta(response, request, env);
     }
     return withDomeHeaders(response);
   },

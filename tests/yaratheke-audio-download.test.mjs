@@ -115,3 +115,29 @@ test('Living Emblem plays the one library original by teaching id', () => {
   assert.equal(teachingIdFrom('?t=a%27b'), '');
   assert.equal(fmt(125), '2:05'); assert.equal(fmt(NaN), '0:00');
 });
+
+// Living Emblem share preview (Dec 23, 2026, test site only)
+import { buildEmblemMeta, lookupTeaching, OG_RENDERED } from '../src/yaratheke-emblem-meta.js';
+import { existsSync } from 'node:fs';
+test('share metadata: dynamic title, 1200x630 card, absolute URLs', () => {
+  const m = buildEmblemMeta({ origin: 'https://x.test', id: 'DIMS-TEACH-0092', title: 'The First Family', series: 'In the Beginning' });
+  assert.match(m, /property="og:title" content="The First Family — Living Emblem"/);
+  assert.match(m, /property="og:image" content="https:\/\/x\.test\/yaratheke\/emblem\/og\/DIMS-TEACH-0092\.png"/);
+  assert.match(m, /og:image:width" content="1200"/); assert.match(m, /og:image:height" content="630"/);
+  assert.match(m, /twitter:card" content="summary_large_image"/);
+  assert.match(buildEmblemMeta({ origin: 'https://x.test', id: 'OTHER', title: 'A "quoted" <b>' }), /og\/default\.png.*|content="A &quot;quoted&quot; &lt;b&gt; — Living Emblem"/s);
+  for (const id of [...OG_RENDERED, 'default']) assert.ok(existsSync(new URL(`../yaratheke/emblem/og/${id}.png`, import.meta.url)), id);
+});
+test('share metadata lookup is a read-only GET and rejects bad ids', async () => {
+  const calls = [];
+  const f = async (u, init) => { calls.push(init.method); return new Response(JSON.stringify([{ id: 'DIMS-TEACH-0092', title: 'The First Family' }])); };
+  assert.equal((await lookupTeaching({ SUPABASE_URL: 'https://sb', SUPABASE_PUBLISHABLE_KEY: 'k' }, 'DIMS-TEACH-0092', f)).title, 'The First Family');
+  assert.equal(await lookupTeaching({ SUPABASE_URL: 'https://sb', SUPABASE_PUBLISHABLE_KEY: 'k' }, "x'y", f), null);
+  assert.deepEqual(calls, ['GET']);
+});
+test('player: bottom controls with 44px targets', () => {
+  const h = readFileSync(new URL('../yaratheke/emblem/index.html', import.meta.url), 'utf8');
+  assert.match(h, /<div class="bar">\s*<div class="controls">/);
+  assert.match(h, /button\.play\{width:56px;height:56px;min-width:44px;min-height:44px/);
+  assert.match(h, /input\[type=range\]\{[^}]*height:44px/);
+});

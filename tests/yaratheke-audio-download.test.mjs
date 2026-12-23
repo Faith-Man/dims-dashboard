@@ -88,7 +88,7 @@ test('reader toolbar places the button beside Listen and binds it', () => {
   const src = readFileSync(new URL('../yaratheke/live-library.js', import.meta.url), 'utf8');
   assert.match(src, /id="ttsOpen">🔊 <span class="lbl">Listen<\/span><\/button>\n  \$\{downloadButtonHtml\(t\)\}/);
   assert.match(src, /getElementById\('audioDownload'\)/);
-  assert.match(src, /from '\.\/audio-download\.js'/);
+  assert.match(src, /from '\.\/audio-download\.js(\?v=\w+)?'/);
 });
 
 test('Worker routes /api/yaratheke/audio', () => {

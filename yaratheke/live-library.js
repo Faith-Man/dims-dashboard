@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { marked } from 'https://esm.sh/marked@12';
 import DOMPurify from 'https://esm.sh/dompurify@3';
-import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js';
+import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js?v=20261223d';
 
 const supabase=createClient(
   'https://sdquzhsylqpbhrmqjqgk.supabase.co',

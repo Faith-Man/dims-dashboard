@@ -1,4 +1,5 @@
 import shamarWorker from './shamar-worker.js';
+import { handleAudioDownload } from './yaratheke-audio.js';
 
 const DOME_DEPLOY_MARKER = '2026-09-10-med-admin-provisioning-v1';
 
@@ -287,6 +288,9 @@ const worker = {
         med_runtime_failed_checks: medVerification.failed
       }, { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'X-DOME-Deploy': DOME_DEPLOY_MARKER } });
     }
+
+    // YARATHĒKĒ Download audio (Dominion1st 2026-12-23, test site only): same-site download with the teaching title.
+    if (url.pathname === '/api/yaratheke/audio') return withDomeHeaders(await handleAudioDownload(request, env));
 
     // TASK-0378 / TASK-0339 (RAQIA test, Dominion1st Gate 1 2026-12-19): module 02 is RHEMA™.
     // /rhema/ is the real page; the old NESHAMAH addresses move there permanently.

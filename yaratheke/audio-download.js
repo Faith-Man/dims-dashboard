@@ -37,30 +37,20 @@ export function downloadButtonHtml(t) {
   return '<button class="tb-btn" id="audioDownload" type="button" title="Download the recorded audio">⬇ <span class="lbl">Download audio</span></button>';
 }
 
-// Fetch the real file and save it under the teaching's title. If the audio host
-// does not allow the fetch (CORS), fall back to opening the file itself, where
-// the browser (and iOS Safari's share sheet) offers to save it.
-export async function downloadAudio(t, { doc = document, fetchImpl = fetch, status = () => {} } = {}) {
-  const url = recordedAudioUrl(t);
-  if (!url) { status('No recorded audio for this teaching.'); return { ok: false, reason: 'no_audio' }; }
+export function audioDownloadHref(t) {
+  return t && t.id ? '/api/yaratheke/audio?id=' + encodeURIComponent(t.id) : '';
+}
+
+// The site itself serves the recorded file as an attachment named after the teaching
+// (see src/yaratheke-audio.js), so a plain same-site link saves it, iPhone included,
+// without loading the whole file into page memory.
+export async function downloadAudio(t, { doc = document, status = () => {} } = {}) {
+  const href = hasRecordedAudio(t) ? audioDownloadHref(t) : '';
+  if (!href) { status('No recorded audio for this teaching.'); return { ok: false, reason: 'no_audio' }; }
   const name = audioFilename(t);
-  status('Preparing download…');
-  try {
-    const res = await fetchImpl(url, { mode: 'cors' });
-    if (!res.ok) throw new Error('http_' + res.status);
-    const blob = await res.blob();
-    const href = URL.createObjectURL(blob);
-    const a = doc.createElement('a');
-    a.href = href; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
-    doc.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 60000);
-    status('Downloaded “' + name + '”.');
-    return { ok: true, method: 'blob', name };
-  } catch (e) {
-    const a = doc.createElement('a');
-    a.href = url; a.download = name; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'none';
-    doc.body.appendChild(a); a.click(); a.remove();
-    status('Opened the audio file — use Save/Download (on iPhone: Share › Save to Files).');
-    return { ok: true, method: 'open', name };
-  }
+  const a = doc.createElement('a');
+  a.href = href; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+  doc.body.appendChild(a); a.click(); a.remove();
+  status('Downloading “' + name + '”…');
+  return { ok: true, method: 'attachment', name, href };
 }

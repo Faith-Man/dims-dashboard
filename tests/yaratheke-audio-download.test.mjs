@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { recordedAudioUrl, hasRecordedAudio, audioFilename, downloadButtonHtml, downloadAudio } from '../yaratheke/audio-download.js';
+import { handleAudioDownload, contentDisposition } from '../src/yaratheke-audio.js';
 
 // Live rows as read from Supabase teachings on 2026-12-23 (read-only).
 const LESSON = { id: 'DIMS-TEACH-0092', title: 'The First Family', audio_url: 'https://pub-73f5e18aa55c45d5825ffdec0dc70026.r2.dev/the-first-family-lesson-one.mp3' };
@@ -29,30 +30,58 @@ test('filename is title-based and safe', () => {
 
 function fakeDoc() {
   const clicks = [];
-  return { clicks, body: { appendChild() {} }, createElement() { const a = { style: {}, click() { clicks.push({ href: a.href, download: a.download, target: a.target }); }, remove() {} }; return a; } };
+  return { clicks, body: { appendChild() {} }, createElement() { const a = { style: {}, click() { clicks.push({ href: a.href, download: a.download }); }, remove() {} }; return a; } };
 }
 
-test('downloads the actual file as a blob with the title filename', async () => {
-  const doc = fakeDoc(); const calls = [];
-  const r = await downloadAudio(LESSON, { doc, fetchImpl: async (u) => { calls.push(u); return { ok: true, blob: async () => new Blob(['ID3']) }; } });
-  assert.deepEqual(calls, [LESSON.audio_url]);
-  assert.equal(r.method, 'blob');
-  assert.equal(doc.clicks[0].download, 'The First Family.mp3');
-  assert.match(doc.clicks[0].href, /^blob:/);
-});
-
-test('falls back to opening the file when the host blocks fetch (iOS/CORS)', async () => {
+test('Download saves through the site with the title filename', async () => {
   const doc = fakeDoc();
-  const r = await downloadAudio(LESSON, { doc, fetchImpl: async () => { throw new TypeError('Failed to fetch'); } });
-  assert.equal(r.method, 'open');
-  assert.equal(doc.clicks[0].href, LESSON.audio_url);
-  assert.equal(doc.clicks[0].target, '_blank');
+  const r = await downloadAudio(LESSON, { doc });
+  assert.equal(r.method, 'attachment');
+  assert.equal(doc.clicks[0].href, '/api/yaratheke/audio?id=DIMS-TEACH-0092');
+  assert.equal(doc.clicks[0].download, 'The First Family.mp3');
 });
 
-test('no audio: no fetch, no click', async () => {
-  const doc = fakeDoc(); let fetched = false;
-  const r = await downloadAudio(TTS_ONLY, { doc, fetchImpl: async () => { fetched = true; } });
-  assert.equal(r.ok, false); assert.equal(fetched, false); assert.equal(doc.clicks.length, 0);
+test('no audio: no link clicked', async () => {
+  const doc = fakeDoc();
+  const r = await downloadAudio(TTS_ONLY, { doc });
+  assert.equal(r.ok, false); assert.equal(doc.clicks.length, 0);
+});
+
+const ENV = { SUPABASE_URL: 'https://sb.test', SUPABASE_PUBLISHABLE_KEY: 'pk' };
+function fakeFetch(row, audioStatus = 200) {
+  const calls = [];
+  const f = async (u, init = {}) => {
+    calls.push({ u: String(u), method: init.method });
+    if (String(u).startsWith('https://sb.test/')) return new Response(JSON.stringify(row ? [row] : []), { status: 200 });
+    return new Response('ID3audio', { status: audioStatus, headers: { 'content-type': 'audio/mpeg', 'content-length': '8' } });
+  };
+  f.calls = calls; return f;
+}
+
+test('Worker: Lesson One streams as an attachment named after the title', async () => {
+  const f = fakeFetch(LESSON);
+  const res = await handleAudioDownload(new Request('https://x.test/api/yaratheke/audio?id=DIMS-TEACH-0092'), ENV, { fetchImpl: f });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(res.headers.get('content-disposition'), contentDisposition('The First Family.mp3'));
+  assert.match(res.headers.get('content-disposition'), /^attachment; filename="The First Family.mp3"/);
+  assert.equal(await res.text(), 'ID3audio');
+  assert.match(f.calls[0].u, /teachings\?select=id%2Ctitle%2Caudio_url&id=eq.DIMS-TEACH-0092/);
+  assert.equal(f.calls[0].method, 'GET');
+  assert.equal(f.calls[1].u, LESSON.audio_url);
+});
+
+test('Worker: TTS-only teaching returns 404 and never fetches audio', async () => {
+  const f = fakeFetch(TTS_ONLY);
+  const res = await handleAudioDownload(new Request('https://x.test/api/yaratheke/audio?id=DIMS-TEACH-0002'), ENV, { fetchImpl: f });
+  assert.equal(res.status, 404); assert.equal(f.calls.length, 1);
+});
+
+test('Worker: bad id, other hosts and writes are refused', async () => {
+  const f = fakeFetch({ ...LESSON, audio_url: 'https://evil.test/x.mp3' });
+  assert.equal((await handleAudioDownload(new Request('https://x.test/api/yaratheke/audio?id=a%27b'), ENV, { fetchImpl: f })).status, 400);
+  assert.equal((await handleAudioDownload(new Request('https://x.test/api/yaratheke/audio?id=X'), ENV, { fetchImpl: f })).status, 403);
+  assert.equal((await handleAudioDownload(new Request('https://x.test/api/yaratheke/audio?id=X', { method: 'POST' }), ENV, { fetchImpl: f })).status, 405);
 });
 
 test('reader toolbar places the button beside Listen and binds it', () => {
@@ -60,4 +89,9 @@ test('reader toolbar places the button beside Listen and binds it', () => {
   assert.match(src, /id="ttsOpen">🔊 <span class="lbl">Listen<\/span><\/button>\n  \$\{downloadButtonHtml\(t\)\}/);
   assert.match(src, /getElementById\('audioDownload'\)/);
   assert.match(src, /from '\.\/audio-download\.js'/);
+});
+
+test('Worker routes /api/yaratheke/audio', () => {
+  const src = readFileSync(new URL('../src/dome-worker.js', import.meta.url), 'utf8');
+  assert.match(src, /url\.pathname === '\/api\/yaratheke\/audio'\) return withDomeHeaders\(await handleAudioDownload\(request, env\)\)/);
 });

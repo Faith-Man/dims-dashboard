@@ -1,0 +1,80 @@
+{
+  "as_of": "2026-12-23T19:00:00-05:00",
+  "as_of_label": "Dec 23, 2026 · 7:00 PM ET",
+  "source": "Snapshot of the TASK-0391 tracking log (Overview + Teachings tabs) and the v4 problem report, correction log and color-code inventory. These numbers are not computed live; update this file when the tracking log changes.",
+  "library": {
+    "teachings_total": 122,
+    "teachings_reviewed": 122,
+    "live_teachings": 105,
+    "flag_records": 729,
+    "applied": 8,
+    "applied_teachings": 7,
+    "withdrawn": 4,
+    "open": { "must_fix": 38, "should_fix": 385, "optional": 294 },
+    "held": { "scripture": 27, "archived_transcript": 12, "questionable_context": 2 },
+    "newly_spotted": 1,
+    "next_decisions": [
+      "27 Scripture quotation items: restore the KJV words or label the translation (2 are KJV spelling-edition questions)",
+      "2 questionable punctuation items: DIMS-TEACH-0052 (stray closing quote) and DR-V2-L01 (unclosed quote before Genesis 1:26)",
+      "Should the archived DR-L1-ORIGINAL transcript be edited at all? (12 items)",
+      "Wording for the garbled sentence found in DIMS-TEACH-0032"
+    ]
+  },
+  "color": {
+    "live": { "formatted": 17, "partial": 13, "missing": 75, "total": 105 },
+    "all": { "formatted": 24, "partial": 19, "missing": 79, "total": 122 },
+    "live_before_pilot": { "formatted": 16, "partial": 13, "missing": 76 },
+    "bulk_authorized": false,
+    "pilot": {
+      "id": "DIMS-TEACH-0074",
+      "title": "BLESSED — Above and Not Beneath",
+      "status": "Applied and verified 2026-12-23 6:53 PM ET",
+      "detail": "7 Scripture quotations set as bold reference line + blockquote. Markup only; wording identical. Backup #12. Google Doc in sync. No callout tags added."
+    },
+    "tiers": [
+      { "name": "Tier 1 — Scripture blockquotes (markup only)", "scope": "About 47 live teachings (40 missing + 7 partial); 193+ standalone verse lines", "state": "Not authorized" },
+      { "name": "Tier 2 — Rename [PRINCIPLE] to [DOMINION PRINCIPLE]", "scope": "12 tags in 5 published Divine Healing teachings (they show no color today)", "state": "Not authorized" },
+      { "name": "Tier 3 — Add callout tags (editorial)", "scope": "35 live teachings with no standalone verses; proposals for review first", "state": "Not authorized" }
+    ],
+    "approvals": [
+      "Approve or reject the pilot look on DIMS-TEACH-0074",
+      "Approve Tier 1, 2 and/or 3, and the batch size",
+      "Rule on the Scripture color: policy says Rich Rose Pink, the reader shows gold",
+      "Rule on the extra reader tags [APPLICATION], [PRAYER], [REFLECTION], [SCRIPTURE]",
+      "Approve fixing the Google Docs builder quirk (bold-italic after blockquotes) before any bulk rollout"
+    ]
+  },
+  "audio": {
+    "standard": { "version": "v0.1a", "status": "Draft — not in effect", "rules": 22, "decisions_open": ["D1 how to say ² (proposed: squared)", "D2 read (KJV) labels aloud? (proposed: no)", "D3 pronunciation list for system names", "D4 read callout labels? (proposed: yes, as a lead-in)", "D5 read tables? (proposed: no)"] },
+    "eligible_teachings": 103,
+    "batches": 12,
+    "batches_started": 0,
+    "pilot_batch": { "name": "A0", "teachings": 3, "characters": 18252, "est_usd_10_per_million": 0.18, "est_usd_placeholder": 0.64 },
+    "characters": 920551,
+    "est_usd_10_per_million": 9.21,
+    "est_usd_placeholder": 32.30,
+    "existing_audio": { "faithman_cached": 1, "faithman_cached_id": "DIMS-TEACH-0050", "recorded_mp3": 1, "recorded_mp3_id": "DIMS-TEACH-0092" },
+    "blockers": [
+      "Narration standard approval (D1–D5)",
+      "Real Speechify rate (the $0.02 per 570 characters figure is a placeholder)",
+      "Cost confirmation for each batch, pilot A0 first",
+      "Each teaching's held Scripture items decided (or waived) before its audio"
+    ]
+  },
+  "links": {
+    "tracking_log": "https://docs.google.com/spreadsheets/d/1I-lh1_HzCxDhRvXxJOg3B5NuT6x1Q-04x16vLmtnSWo/edit",
+    "review_folder": "https://drive.google.com/drive/folders/1eQnlftbj67cykYIZtBPtV3K0ZbaSyi0k",
+    "problem_report": "https://drive.google.com/file/d/1gyG0p-yWu_gaTejkzU4-Ckfwv9i7hcaW/view",
+    "flags_csv": "https://drive.google.com/file/d/1wIetVNaHmOW1cOnb97e98p-U_wl88yaa/view",
+    "summary_csv": "https://drive.google.com/file/d/1IsTp9zGe6CCz9hxG73-Cdhdum8krGjPx/view",
+    "correction_log": "https://drive.google.com/file/d/1Ny6dNuBA2iyE_PMKwxqkYjQGSSJYJN1p/view",
+    "color_assessment": "https://drive.google.com/file/d/1VeFz-NQcEwKgUESUB4HhsznlFZnNlGGL/view",
+    "color_inventory_csv": "https://drive.google.com/file/d/1eALq6eF5AGsHoCHtxtci_CCNjh_css1i/view",
+    "format_policy": "https://docs.google.com/document/d/1eDJhED2Ki1vSDG1_z9ubCHURWtiFjsJ9dpgl1HJifh0/edit",
+    "pilot_reader": "/yaratheke/?t=DIMS-TEACH-0074",
+    "pilot_doc": "https://docs.google.com/document/d/1Ks_sXukCIlyxd4ZQRfh3HTSvfOXfpAt_oDLaLadBinc/edit",
+    "narration_standard": "https://drive.google.com/file/d/13QzoOAnEC1G6E5KGmgzwDWvG0liVDq8G/view",
+    "batch_plan": "https://drive.google.com/file/d/1Ac3kM0S9Xn6XFh64-VGapqIJMWSgOpd_/view",
+    "task": "/tetelestai/?task=TASK-0391"
+  }
+}

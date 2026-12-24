@@ -2,6 +2,32 @@
 <title>Executive Dashboard — DOME™</title>
 <link rel="stylesheet" href="dims-shared.css">
 <script type="module" src="./dome-sign-in.js"></script>
+<style>
+/* Library review · color format · audio progress (TASK-0391, 2026-12-23) — royal blue & gold */
+.lrp{background:linear-gradient(135deg,#071a5c 0%,#0b2a8a 55%,#123a9e 100%);border:2px solid #d4af37;border-radius:18px;padding:18px 18px 14px;margin:0 0 22px;color:#f3f6ff;box-shadow:0 10px 28px rgba(7,26,92,.28)}
+.lrp-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 14px;margin-bottom:12px}
+.lrp-head h2{margin:0;font-family:'Cinzel',Georgia,serif;font-size:1.15rem;letter-spacing:.06em;color:#f2d16b}
+.lrp-asof{font-size:.76rem;color:#dfe6ff}
+.lrp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.lrp-card{background:rgba(4,16,64,.55);border:1px solid rgba(212,175,55,.75);border-top:4px solid #d4af37;border-radius:14px;padding:14px 15px;display:flex;flex-direction:column;gap:9px}
+.lrp-card h3{margin:0;font-size:.98rem;color:#f2d16b;letter-spacing:.04em;text-transform:uppercase}
+.lrp-big{font-size:1.9rem;font-weight:900;color:#ffffff;line-height:1}
+.lrp-big small{font-size:.8rem;font-weight:600;color:#dfe6ff;margin-left:6px}
+.lrp-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#20357a;border:1px solid rgba(212,175,55,.55)}
+.lrp-bar span{display:block;height:100%}
+.lrp-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.78rem;color:#eef2ff}
+.lrp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lrp-row{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;border-bottom:1px dashed rgba(212,175,55,.3);padding:3px 0}
+.lrp-row b{color:#ffffff}
+.lrp-note{font-size:.8rem;color:#e8edff;line-height:1.45}
+.lrp-flag{display:inline-block;background:#d4af37;color:#071a5c;font-weight:800;font-size:.72rem;padding:3px 8px;border-radius:999px;letter-spacing:.03em}
+.lrp-list{margin:0;padding-left:1.1rem;font-size:.8rem;color:#eef2ff;line-height:1.45}
+.lrp-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.lrp-links a{font-size:.75rem;color:#071a5c;background:#f2d16b;border:1px solid #d4af37;border-radius:8px;padding:5px 9px;text-decoration:none;font-weight:700}
+.lrp-links a:hover,.lrp-links a:focus{background:#ffffff;outline:2px solid #f2d16b}
+.lrp-err{color:#ffd9d9;font-size:.85rem}
+@media (max-width:560px){.lrp{padding:14px 12px}.lrp-big{font-size:1.6rem}}
+</style>
 </head><body>
 <div class="page-header">
   <div><div class="page-title">📊 Executive Dashboard</div><div class="page-sub">Executive KPI's — full operational system view</div></div>
@@ -16,6 +42,10 @@
   <a class="nav-pill" href="dashboard-v3.html">⚙ System</a>
 </nav>
 <div class="wrap">
+  <section class="lrp" id="libraryReviewProgress" aria-labelledby="lrpTitle">
+    <div class="lrp-head"><h2 id="lrpTitle">👑 YARATHĒKĒ™ Library Progress</h2><div class="lrp-asof" id="lrpAsOf">Loading…</div></div>
+    <div class="lrp-grid" id="lrpGrid"><div class="lrp-card"><span class="lrp-note">Loading progress…</span></div></div>
+  </section>
   <div class="grid3" id="kpiCards">
     <div class="card"><div class="card-title">Projects Active</div><div id="kpiProjects" class="loading">Loading…</div></div>
     <div class="card"><div class="card-title">Tasks Open</div><div id="kpiTasks" class="loading">Loading…</div></div>
@@ -89,5 +119,52 @@ async function loadKPIs(){
 }
 
 loadKPIs();
+</script>
+<script type="module">
+// Library review · color format · audio progress cards (TASK-0391). Data: /dashboard-data/library-review-progress.json (labeled snapshot).
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=(n,d)=>d?Math.round(n*1000/d)/10:0;
+const bar=parts=>{const t=parts.reduce((a,p)=>a+p.n,0);return `<div class="lrp-bar" role="img" aria-label="${E(parts.map(p=>p.label+' '+p.n).join(', '))}">${parts.map(p=>`<span style="width:${t?p.n*100/t:0}%;background:${p.c}" title="${E(p.label)}: ${p.n}"></span>`).join('')}</div><div class="lrp-legend">${parts.map(p=>`<span><i style="background:${p.c}"></i>${E(p.label)} ${p.n} (${pct(p.n,t)}%)</span>`).join('')}</div>`;};
+const row=(k,v)=>`<div class="lrp-row"><span>${E(k)}</span><b>${E(v)}</b></div>`;
+const links=a=>`<div class="lrp-links">${a.map(([t,u])=>`<a href="${E(u)}" target="_blank" rel="noopener">${E(t)} ↗</a>`).join('')}</div>`;
+const list=a=>`<ul class="lrp-list">${a.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`;
+try{
+  const d=await (await fetch('/dashboard-data/library-review-progress.json?v=20261223a',{cache:'no-store'})).json();
+  const L=d.library,C=d.color,A=d.audio,K=d.links;
+  document.getElementById('lrpAsOf').textContent=`As of ${d.as_of_label} · snapshot of the TASK-0391 tracking log`;
+  const open=L.open.must_fix+L.open.should_fix+L.open.optional, held=L.held.scripture+L.held.archived_transcript+L.held.questionable_context;
+  const lib=`<article class="lrp-card"><h3>1 · Library Review</h3>
+    <div class="lrp-big">${L.teachings_reviewed}/${L.teachings_total}<small>teachings reviewed in full (${pct(L.teachings_reviewed,L.teachings_total)}%)</small></div>
+    ${bar([{label:'Reviewed',n:L.teachings_reviewed,c:'#d4af37'},{label:'Not reviewed',n:L.teachings_total-L.teachings_reviewed,c:'#3b4f9a'}])}
+    <div class="lrp-note"><b>${open}</b> open flags by severity:</div>
+    ${bar([{label:'Must-fix',n:L.open.must_fix,c:'#e5484d'},{label:'Should-fix',n:L.open.should_fix,c:'#f2d16b'},{label:'Optional',n:L.open.optional,c:'#8fb2ff'}])}
+    ${row('Flag records tracked',L.flag_records)}${row('Fixes applied (Dominion1st 3-in-1)',`${L.applied} in ${L.applied_teachings} teachings`)}${row('Withdrawn (excerpt cut off)',L.withdrawn)}
+    ${row('Held for Dominion1st',`${held} (Scripture ${L.held.scripture} · archived ${L.held.archived_transcript} · questionable ${L.held.questionable_context})`)}${row('Newly spotted, not yet flagged',L.newly_spotted)}
+    <div class="lrp-note"><b>Next decisions needed:</b></div>${list(L.next_decisions)}
+    ${links([['Tracking log',K.tracking_log],['Problem report v4',K.problem_report],['Flags v4',K.flags_csv],['Summary v4',K.summary_csv],['Correction log',K.correction_log],['Review folder',K.review_folder],['TASK-0391',K.task]])}</article>`;
+  const cl=C.live,ca=C.all;
+  const col=`<article class="lrp-card"><h3>2 · Color-Code Format</h3>
+    <div><span class="lrp-flag">NO BULK EDIT DONE · NONE AUTHORIZED</span></div>
+    <div class="lrp-big">${cl.formatted}/${cl.total}<small>live teachings formatted (${pct(cl.formatted,cl.total)}%)</small></div>
+    ${bar([{label:'Formatted',n:cl.formatted,c:'#d4af37'},{label:'Partial',n:cl.partial,c:'#8fb2ff'},{label:'Missing',n:cl.missing,c:'#3b4f9a'}])}
+    <div class="lrp-note">All ${ca.total} library rows (incl. drafts, archived, test copies):</div>
+    ${bar([{label:'Formatted',n:ca.formatted,c:'#d4af37'},{label:'Partial',n:ca.partial,c:'#8fb2ff'},{label:'Missing',n:ca.missing,c:'#3b4f9a'}])}
+    ${row('Pilot',`${C.pilot.id} · ${C.pilot.status}`)}<div class="lrp-note">${E(C.pilot.detail)}</div>
+    <div class="lrp-note"><b>Rollout tiers (all awaiting approval):</b></div>${list(C.tiers.map(t=>`${t.name}: ${t.scope} — ${t.state}`))}
+    <div class="lrp-note"><b>Dominion1st approvals needed:</b></div>${list(C.approvals)}
+    ${links([['Color assessment',K.color_assessment],['Inventory CSV',K.color_inventory_csv],['Pilot in reader',K.pilot_reader],['Pilot Google Doc',K.pilot_doc],['DIMS-POL-0004',K.format_policy],['TASK-0391',K.task]])}</article>`;
+  const done=A.existing_audio.faithman_cached+A.existing_audio.recorded_mp3;
+  const aud=`<article class="lrp-card"><h3>3 · Faithman Audio</h3>
+    <div><span class="lrp-flag">NO AUDIO GENERATED · NOTHING SPENT · NO BATCH STARTED</span></div>
+    <div class="lrp-big">${A.batches_started}/${A.batches}<small>batches started · ${A.eligible_teachings} teachings identified</small></div>
+    ${bar([{label:'Batches started',n:A.batches_started,c:'#d4af37'},{label:'Batches waiting',n:A.batches-A.batches_started,c:'#3b4f9a'}])}
+    ${row('Narration standard',`${A.standard.version} · ${A.standard.status}`)}${row('Pilot batch',`${A.pilot_batch.name}: ${A.pilot_batch.teachings} teachings · ${A.pilot_batch.characters.toLocaleString()} chars`)}
+    ${row('All batches',`${A.characters.toLocaleString()} characters`)}${row('Estimate (not approved)',`$${A.est_usd_10_per_million.toFixed(2)} at $10/million · $${A.est_usd_placeholder.toFixed(2)} at placeholder`)}
+    ${row('Audio that already exists',`${done} (Faithman cache ${A.existing_audio.faithman_cached_id}; recorded MP3 ${A.existing_audio.recorded_mp3_id})`)}
+    <div class="lrp-note"><b>Open narration decisions:</b></div>${list(A.standard.decisions_open)}
+    <div class="lrp-note"><b>Blockers:</b></div>${list(A.blockers)}
+    ${links([['Narration standard',K.narration_standard],['Batch plan v3',K.batch_plan],['Tracking log',K.tracking_log],['TASK-0391',K.task]])}</article>`;
+  document.getElementById('lrpGrid').innerHTML=lib+col+aud;
+}catch(e){document.getElementById('lrpGrid').innerHTML='<p class="lrp-err">Progress data could not load.</p>';document.getElementById('lrpAsOf').textContent='';}
 </script>
 </body></html>

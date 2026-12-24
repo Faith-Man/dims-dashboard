@@ -138,5 +138,15 @@
     "narration_standard": "https://drive.google.com/file/d/13QzoOAnEC1G6E5KGmgzwDWvG0liVDq8G/view",
     "batch_plan": "https://drive.google.com/file/d/1Ac3kM0S9Xn6XFh64-VGapqIJMWSgOpd_/view",
     "task": "/tetelestai/?task=TASK-0391"
+  },
+  "inventory": {
+    "active": 81,
+    "published": 22,
+    "approved": 3,
+    "institutionalized": 1,
+    "draft": 5,
+    "archived": 10,
+    "test_copies_in_library": 2,
+    "source": "Supabase teachings.status counts (unchanged since the 7:00 PM ET snapshot) + color inventory CSV population column (2 test/staging copies among active/approved)"
   }
 }

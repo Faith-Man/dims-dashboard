@@ -3,42 +3,75 @@
 <link rel="stylesheet" href="dims-shared.css">
 <script type="module" src="./dome-sign-in.js"></script>
 <style>
-/* Library review · color format · audio progress (TASK-0391, 2026-12-23) — royal blue & gold */
-.lrp{--lrp-navy:#0b1e6d;--lrp-deep:#061445;--lrp-gold:#c9a227;background:linear-gradient(160deg,#0b1e6d 0%,#061445 100%);border:2px solid #c9a227;border-radius:18px;padding:16px 14px 14px;margin:0 0 22px;color:#ffffff;box-shadow:0 10px 28px rgba(6,20,69,.35)}
-.lrp-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 14px;margin-bottom:10px}
-.lrp-head h2{margin:0;font-family:'Cinzel',Georgia,serif;font-size:1.15rem;letter-spacing:.06em;color:#c9a227}
-.lrp-asof{font-size:.8rem;color:#ffffff}
-.lrp-hub{display:flex;flex-direction:column;align-items:center;gap:14px;margin:4px 0 18px}
-.lrp-center{width:164px;height:164px;border-radius:50%;background:#061445;border:5px solid #c9a227;box-shadow:0 0 0 6px #0b1e6d,0 0 0 8px #c9a227;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;box-sizing:border-box}
-.lrp-center .k{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#c9a227;font-weight:800}
-.lrp-center .t{font-family:'Cinzel',Georgia,serif;font-size:1.05rem;font-weight:800;color:#ffffff;line-height:1.15;margin:4px 0}
-.lrp-center .d{font-size:.72rem;color:#ffffff;line-height:1.3}
-.lrp-rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:560px}
-.lrp-ring{display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:#ffffff;border-radius:14px;padding:6px 2px}
-.lrp-ring:hover,.lrp-ring:focus{outline:2px solid #c9a227;outline-offset:2px}
-.lrp-ring svg{width:100%;max-width:112px;height:auto;display:block}
-.lrp-ring .rv{font-size:18px;font-weight:900;fill:#ffffff;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
-.lrp-ring .rl{font-size:.86rem;font-weight:800;color:#c9a227;margin-top:6px;line-height:1.2}
-.lrp-ring .rc{font-size:.76rem;color:#ffffff;line-height:1.3;margin-top:2px}
+/* YARATHĒKĒ Library Progress v2.0 (TASK-0391; ChatGPT design spec, Dominion1st 2026-12-23) — navy #0b1e6d / #061445, gold #c9a227 only */
+.lrp{background:#061445;border:1px solid rgba(201,162,39,.38);border-radius:18px;padding:22px;margin:0 auto 22px;max-width:1180px;color:#ffffff;box-sizing:border-box}
+.lrp *,.lrp *::before,.lrp *::after{box-sizing:border-box}
+.lrp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 20px;margin-bottom:6px}
+.lrp-eyebrow{font-size:11px;font-weight:700;letter-spacing:.18em;color:#c9a227;text-transform:uppercase;margin:0 0 4px}
+.lrp-head h2{margin:0;font-size:30px;font-weight:800;line-height:1.15;color:#ffffff;font-family:inherit;letter-spacing:0}
+.lrp-sub{font-size:15px;color:#d9e1ff;margin:6px 0 0;line-height:1.45}
+.lrp-pill{display:inline-flex;align-items:center;min-height:32px;padding:4px 14px;border-radius:999px;background:#061445;border:1px solid #c9a227;color:#ffffff;font-size:12px;font-weight:700;white-space:nowrap}
+.lrp-legendline{font-size:13px;color:#cbd5ff;margin:10px 0 16px}
+.lrp-hero{display:grid;grid-template-columns:1fr;gap:14px;justify-items:stretch}
+.lrp-medal{justify-self:center;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#12308f 0%,#0b1e6d 55%,#061445 100%);border:2px solid #c9a227;box-shadow:inset 0 0 0 6px #0b1e6d,inset 0 0 0 7px #c9a227;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+.lrp-medal .n{font-size:42px;font-weight:800;line-height:1;color:#ffffff}
+.lrp-medal .l{font-size:13px;font-weight:700;text-transform:uppercase;color:#c9a227;margin-top:6px;line-height:1.2;letter-spacing:.04em}
+.lrp-medal .s{font-size:12px;color:#d9e1ff;margin-top:4px;line-height:1.3;max-width:112px}
+.lrp-rcard{background:#0b1e6d;border:1px solid rgba(201,162,39,.38);border-top:3px solid #c9a227;border-radius:16px;padding:18px;min-height:188px;display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform .15s ease,border-color .15s ease}
+.lrp-rcard:hover{border-color:rgba(201,162,39,.72);transform:translateY(-2px)}
+.lrp-ringwrap{position:relative;width:104px;height:104px}
+.lrp-ringwrap svg{display:block;width:100%;height:100%}
+.lrp-ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.lrp-ringc .f{font-size:18px;font-weight:800;color:#ffffff;line-height:1.05;letter-spacing:-.02em}
+.lrp-ringc .w{font-size:11px;font-weight:700;color:#c9a227;text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
+.lrp-rtitle{font-size:16px;font-weight:800;color:#ffffff;margin:12px 0 4px}
+.lrp-rexp{font-size:13.5px;color:#d9e1ff;line-height:1.45;margin:0}
+.lrp-more{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:800;color:#c9a227;text-decoration:none;padding:0 6px}
+.lrp-more:hover,.lrp-more:focus-visible{text-decoration:underline}
+.lrp-dec{background:#061445;border:1px solid rgba(201,162,39,.38);border-left:4px solid #c9a227;border-radius:14px;padding:16px;margin:16px 0}
+.lrp-dec h3{margin:0 0 10px;font-size:17px;font-weight:800;color:#ffffff}
+.lrp-decrows{display:grid;grid-template-columns:1fr;gap:12px}
+.lrp-decrow{display:flex;gap:12px;align-items:flex-start}
+.lrp-chip{flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#c9a227;color:#061445;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.lrp-decrow b{display:block;font-size:14px;color:#ffffff;line-height:1.35}
+.lrp-decrow span.d{display:block;font-size:13px;color:#cbd5ff;line-height:1.45;margin-top:2px}
+.lrp-inv{background:#0b1e6d;border:1px solid rgba(201,162,39,.38);border-top:3px solid #c9a227;border-radius:16px;padding:18px;margin:0 0 16px}
+.lrp-inv h3{margin:0 0 12px;font-size:16px;font-weight:800;color:#ffffff}
+.lrp-invbar{display:flex;height:18px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.10);border:1px solid rgba(201,162,39,.5)}
+.lrp-invbar span{display:block;height:100%;min-width:3px}
+.lrp-invleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:#eef1ff}
+.lrp-invleg li{display:inline-flex;align-items:center;gap:6px}
+.lrp-invleg i{display:inline-block;width:12px;height:12px;border-radius:2px;border:1px solid #c9a227}
+.lrp-invnote{font-size:13px;color:#cbd5ff;line-height:1.5;margin:10px 0 0}
 .lrp-grid{display:grid;grid-template-columns:1fr;gap:14px}
-.lrp-card{background:#061445;border:1px solid #c9a227;border-top:4px solid #c9a227;border-radius:14px;padding:14px 14px;display:flex;flex-direction:column;gap:9px;scroll-margin-top:12px}
-.lrp-card h3{margin:0;font-size:.98rem;color:#c9a227;letter-spacing:.04em;text-transform:uppercase}
-.lrp-big{font-size:1.7rem;font-weight:900;color:#ffffff;line-height:1.1}
-.lrp-big small{font-size:.82rem;font-weight:600;color:#ffffff;margin-left:6px}
-.lrp-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#0b1e6d;border:1px solid #c9a227}
+.lrp-card{background:#0b1e6d;border:1px solid rgba(201,162,39,.38);border-top:3px solid #c9a227;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:9px;scroll-margin-top:12px;font-size:14px;line-height:1.55;color:#eef1ff}
+.lrp-chead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lrp-card h3{margin:0;font-size:16px;font-weight:800;color:#ffffff}
+.lrp-st{flex:0 0 auto;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.lrp-st.done{background:#c9a227;color:#061445}
+.lrp-st.prog{background:transparent;border:1px solid #c9a227;color:#c9a227}
+.lrp-st.queue{background:rgba(255,255,255,.10);color:#ffffff}
+.lrp-big{font-size:26px;font-weight:800;color:#ffffff;line-height:1.15}
+.lrp-big small{font-size:13px;font-weight:600;color:#d9e1ff;margin-left:6px}
+.lrp-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.16);border:1px solid rgba(201,162,39,.5)}
 .lrp-bar span{display:block;height:100%}
-.lrp-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.8rem;color:#ffffff}
-.lrp-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid #c9a227}
-.lrp-row{display:flex;justify-content:space-between;gap:10px;font-size:.86rem;border-bottom:1px dashed rgba(201,162,39,.4);padding:3px 0}
+.lrp-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#eef1ff}
+.lrp-legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid #c9a227}
+.lrp-row{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px dashed rgba(201,162,39,.3);padding:3px 0}
 .lrp-row b{color:#ffffff;text-align:right}
-.lrp-note{font-size:.84rem;color:#ffffff;line-height:1.45}
-.lrp-flag{display:inline-block;background:#c9a227;color:#061445;font-weight:800;font-size:.74rem;padding:3px 9px;border-radius:999px;letter-spacing:.03em}
-.lrp-list{margin:0;padding-left:1.1rem;font-size:.84rem;color:#ffffff;line-height:1.45}
-.lrp-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
-.lrp-links a{font-size:.8rem;color:#061445;background:#c9a227;border:1px solid #c9a227;border-radius:8px;padding:6px 10px;text-decoration:none;font-weight:800}
-.lrp-links a:hover,.lrp-links a:focus{background:#ffffff;outline:2px solid #c9a227}
-.lrp-err{color:#ffffff;font-size:.85rem}
-@media (min-width:760px){.lrp{padding:20px 20px 16px}.lrp-hub{display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:"lib center col" ". aud .";align-items:center;justify-items:center;gap:8px 28px;max-width:760px;margin:4px auto 20px}.lrp-rings{display:contents}.lrp-center{grid-area:center;width:190px;height:190px}.lrp-ring{width:180px}.lrp-ring svg{max-width:140px}.lrp-ring .rc{min-height:2.7em}.lrp-r-lib{grid-area:lib}.lrp-r-col{grid-area:col}.lrp-r-aud{grid-area:aud}.lrp-grid{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}}
+.lrp-note{font-size:13px;color:#cbd5ff;line-height:1.5}
+.lrp-note b{color:#ffffff}
+.lrp-flag{display:inline-block;background:#c9a227;color:#061445;font-weight:800;font-size:11px;padding:4px 10px;border-radius:999px;letter-spacing:.05em;text-transform:uppercase}
+.lrp-list{margin:0;padding-left:1.1rem;font-size:14px;color:#eef1ff;line-height:1.55}
+.lrp-links{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:auto;padding-top:6px}
+.lrp-links a{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:800;color:#c9a227;background:transparent;border:1px solid rgba(201,162,39,.6);border-radius:10px;padding:0 12px;text-decoration:none}
+.lrp-links a:hover{border-color:#c9a227;text-decoration:underline}
+.lrp a:focus-visible{outline:3px solid #c9a227;outline-offset:3px}
+.lrp-err{color:#ffffff;font-size:14px}
+@media (max-width:767px){.lrp{border-radius:16px;padding:16px}.lrp-head{flex-direction:column}.lrp-head h2{font-size:26px}.lrp-sub{font-size:14px}}
+@media (min-width:768px){.lrp-medal{width:170px;height:170px}.lrp-medal .n{font-size:48px}.lrp-ringwrap{width:112px;height:112px}.lrp-ringc .f{font-size:20px}.lrp-decrows{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1024px){.lrp-hero{grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:stretch;gap:16px}.lrp-medal{align-self:center;margin-right:6px}.lrp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.lrp-rcard{transition:none}.lrp-rcard:hover{transform:none}}
 </style>
 </head><body>
 <div class="page-header">
@@ -55,9 +88,13 @@
 </nav>
 <div class="wrap">
   <section class="lrp" id="libraryReviewProgress" aria-labelledby="lrpTitle">
-    <div class="lrp-head"><h2 id="lrpTitle">👑 YARATHĒKĒ™ Library Progress</h2><div class="lrp-asof" id="lrpAsOf">Loading…</div></div>
-    <div class="lrp-hub" id="lrpHub"><div class="lrp-center"><span class="k">Library</span><span class="t">Overall Readiness</span><span class="d">Loading…</span></div></div>
+    <div class="lrp-head"><div><p class="lrp-eyebrow">Library Progress</p><h2 id="lrpTitle">Library Progress</h2><p class="lrp-sub">Review complete. Color formatting is the active workstream. Audio is queued.</p></div><span class="lrp-pill" id="lrpAsOf">Snapshot · loading…</span></div>
+    <p class="lrp-legendline">Each ring uses its own denominator — there is no combined percentage.</p>
+    <div class="lrp-hero" id="lrpHub"><div class="lrp-medal"><span class="l">Loading…</span></div></div>
+    <div id="lrpDec"></div>
+    <div id="lrpInv"></div>
     <div class="lrp-grid" id="lrpGrid"><div class="lrp-card"><span class="lrp-note">Loading progress…</span></div></div>
+    <p class="lrp-legendline" id="lrpSrc" style="margin:14px 0 0"></p>
   </section>
   <div class="grid3" id="kpiCards">
     <div class="card"><div class="card-title">Projects Active</div><div id="kpiProjects" class="loading">Loading…</div></div>
@@ -134,44 +171,67 @@ async function loadKPIs(){
 loadKPIs();
 </script>
 <script type="module">
-// Library review · color format · audio progress cards (TASK-0391). Data: /dashboard-data/library-review-progress.json (labeled snapshot).
+// YARATHĒKĒ Library Progress v2.0 (TASK-0391). Data: /dashboard-data/library-review-progress.json (labeled snapshot, Dec 23 2026 7:00 PM ET).
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=(n,d)=>d?Math.round(n*1000/d)/10:0;
+const G='#c9a227',GM='rgba(201,162,39,.55)',GL='rgba(201,162,39,.25)',TR='rgba(255,255,255,.16)';
 const bar=parts=>{const t=parts.reduce((a,p)=>a+p.n,0);return `<div class="lrp-bar" role="img" aria-label="${E(parts.map(p=>p.label+' '+p.n).join(', '))}">${parts.map(p=>`<span style="width:${t?p.n*100/t:0}%;background:${p.c}" title="${E(p.label)}: ${p.n}"></span>`).join('')}</div><div class="lrp-legend">${parts.map(p=>`<span><i style="background:${p.c}"></i>${E(p.label)} ${p.n} (${pct(p.n,t)}%)</span>`).join('')}</div>`;};
 const row=(k,v)=>`<div class="lrp-row"><span>${E(k)}</span><b>${E(v)}</b></div>`;
 const links=a=>`<div class="lrp-links">${a.map(([t,u])=>`<a href="${E(u)}" target="_blank" rel="noopener">${E(t)} ↗</a>`).join('')}</div>`;
 const list=a=>`<ul class="lrp-list">${a.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`;
-const ring=(cls,href,n,d,label,cap)=>{const r=50,c=2*Math.PI*r,f=d?Math.min(n/d,1):0;return `<a class="lrp-ring ${cls}" href="${href}" aria-label="${E(label)}: ${E(n)} of ${E(d)} (${pct(n,d)}%) — ${E(cap)}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="#061445" stroke="#061445" stroke-width="12"/><circle cx="60" cy="60" r="56.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".7"/><circle cx="60" cy="60" r="43.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".7"/>${f>0?`<circle cx="60" cy="60" r="${r}" fill="none" stroke="#c9a227" stroke-width="12" stroke-linecap="${f>=1?'butt':'round'}" stroke-dasharray="${(c*f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 60 60)"/>`:''}<text class="rv" x="60" y="60" text-anchor="middle" dominant-baseline="central">${E(n)}/${E(d)}</text></svg><span class="rl">${E(label)}</span><span class="rc">${E(cap)}</span></a>`;};
+const STC={done:'Complete',prog:'In progress',queue:'Queued'};
+const head=(title,st)=>`<div class="lrp-chead"><h3>${E(title)}</h3><span class="lrp-st ${st}">${STC[st]}</span></div>`;
+const ring=(n,d,word,aria)=>{const r=50.5,c=2*Math.PI*r,f=d?Math.min(n/d,1):0;
+  const arc=f>0?`<circle cx="56" cy="56" r="${r}" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 56 56)"/>`:`<circle cx="56" cy="${(56-r).toFixed(1)}" r="5.5" fill="${G}"/>`;
+  return `<div class="lrp-ringwrap"><svg viewBox="0 0 112 112" role="img" aria-label="${E(aria)}"><circle cx="56" cy="56" r="${r}" fill="none" stroke="${TR}" stroke-width="11"/>${arc}</svg><div class="lrp-ringc" aria-hidden="true"><span class="f">${E(n)}/${E(d)}</span><span class="w">${E(word)}</span></div></div>`;};
+const rcard=(o)=>`<article class="lrp-rcard">${ring(o.n,o.d,o.word,o.aria)}<div class="lrp-rtitle">${E(o.title)}</div><p class="lrp-rexp">${E(o.exp)}</p><a class="lrp-more" href="${o.href}">View details ↓</a></article>`;
 try{
-  const d=await (await fetch('/dashboard-data/library-review-progress.json?v=20261223b',{cache:'no-store'})).json();
-  const L=d.library,C=d.color,A=d.audio,K=d.links;
-  document.getElementById('lrpAsOf').textContent=`As of ${d.as_of_label} · snapshot of the TASK-0391 tracking log`;
+  const d=await (await fetch('/dashboard-data/library-review-progress.json?v=20261223c',{cache:'no-store'})).json();
+  const L=d.library,C=d.color,A=d.audio,K=d.links,I=d.inventory;
+  document.getElementById('lrpAsOf').textContent=`Snapshot · ${d.as_of_label}`;
+  document.getElementById('lrpSrc').textContent='Source: labeled snapshot of the TASK-0391 tracking log (not live). Each figure links to its current source file below.';
   const open=L.open.must_fix+L.open.should_fix+L.open.optional, held=L.held.scripture+L.held.archived_transcript+L.held.questionable_context;
-  const lib=`<article class="lrp-card" id="lrpCardLib"><h3>1 · Library Review</h3>
+  const cl=C.live,ca=C.all;
+  const inLib=I.active+I.published+I.approved+I.institutionalized, recs=inLib+I.draft+I.archived;
+  const rp=Math.round(pct(L.teachings_reviewed,L.teachings_total)),cp=Math.round(pct(cl.formatted,cl.total)),ap=Math.round(pct(A.batches_started,A.batches));
+  document.getElementById('lrpHub').innerHTML=
+    `<div class="lrp-medal" role="img" aria-label="${inLib} teachings in library; ${recs} records including draft and archived"><span class="n">${inLib}</span><span class="l">Teachings in library</span><span class="s">${recs} records incl. draft + archived</span></div>`+
+    rcard({n:L.teachings_reviewed,d:L.teachings_total,word:'Complete',title:'Review',exp:`All ${L.teachings_total} records have completed the Dec 23 review.`,href:'#lrpCardLib',aria:`Review: ${L.teachings_reviewed} of ${L.teachings_total}, ${rp} percent, complete`})+
+    rcard({n:cl.formatted,d:cl.total,word:'In progress',title:'Color format',exp:`${cl.formatted} of ${cl.total} eligible teachings are in the approved color format.`,href:'#lrpCardCol',aria:`Color format: ${cl.formatted} of ${cl.total}, ${cp} percent, in progress`})+
+    rcard({n:A.batches_started,d:A.batches,word:'Queued',title:'Audio',exp:`${A.batches} audio batches are queued; none have started yet.`,href:'#lrpCardAud',aria:`Audio: ${A.batches_started} of ${A.batches} batches started, ${ap} percent, queued`});
+  document.getElementById('lrpDec').innerHTML=`<section class="lrp-dec" aria-labelledby="lrpDecT"><h3 id="lrpDecT">Decisions / next actions</h3><div class="lrp-decrows">
+    <div class="lrp-decrow"><span class="lrp-chip">1</span><div><b>Approve the next color-format batch</b><span class="d">${cl.total-cl.formatted} eligible teachings remain outside the approved format.</span></div></div>
+    <div class="lrp-decrow"><span class="lrp-chip">2</span><div><b>Confirm audio generation order</b><span class="d">${A.batches_started} of ${A.batches} batches have started.</span></div></div>
+    <div class="lrp-decrow"><span class="lrp-chip">3</span><div><b>Review is closed for this snapshot</b><span class="d">${L.teachings_reviewed} of ${L.teachings_total} records are complete; no review decision is pending.</span></div></div></div></section>`;
+  const seg=[['Active',I.active,G],['Published',I.published,'rgba(201,162,39,.72)'],['Approved',I.approved,'rgba(201,162,39,.48)'],['Institutionalized',I.institutionalized,'rgba(201,162,39,.28)'],['Draft',I.draft,'rgba(255,255,255,.34)'],['Archived',I.archived,'rgba(255,255,255,.14)']];
+  document.getElementById('lrpInv').innerHTML=`<section class="lrp-inv" aria-labelledby="lrpInvT"><h3 id="lrpInvT">Library inventory — ${recs} records</h3>
+    <div class="lrp-invbar" role="img" aria-label="${E(seg.map(s=>s[0]+' '+s[1]).join(', '))}">${seg.map(s=>`<span style="width:${s[1]*100/recs}%;background:${s[2]}" title="${s[0]}: ${s[1]}"></span>`).join('')}</div>
+    <ul class="lrp-invleg">${seg.map(s=>`<li><i style="background:${s[2]}"></i>${s[0]} ${s[1]}</li>`).join('')}</ul>
+    <p class="lrp-invnote">${inLib} teachings in library = ${I.active} + ${I.published} + ${I.approved} + ${I.institutionalized}. Draft and archived records bring the reviewed total to ${recs}. ${I.test_copies_in_library} of the ${inLib} are test/staging copies, so color format counts ${cl.total}.</p></section>`;
+  const lib=`<article class="lrp-card" id="lrpCardLib">${head('1 · Library Review','done')}
     <div class="lrp-big">${L.teachings_reviewed}/${L.teachings_total}<small>teachings reviewed in full (${pct(L.teachings_reviewed,L.teachings_total)}%)</small></div>
-    ${bar([{label:'Reviewed',n:L.teachings_reviewed,c:'#c9a227'},{label:'Not reviewed',n:L.teachings_total-L.teachings_reviewed,c:'#0b1e6d'}])}
+    ${bar([{label:'Reviewed',n:L.teachings_reviewed,c:G},{label:'Not reviewed',n:L.teachings_total-L.teachings_reviewed,c:TR}])}
     <div class="lrp-note"><b>${open}</b> open flags by severity:</div>
-    ${bar([{label:'Must-fix',n:L.open.must_fix,c:'#c9a227'},{label:'Should-fix',n:L.open.should_fix,c:'rgba(201,162,39,.55)'},{label:'Optional',n:L.open.optional,c:'rgba(201,162,39,.25)'}])}
+    ${bar([{label:'Must-fix',n:L.open.must_fix,c:G},{label:'Should-fix',n:L.open.should_fix,c:GM},{label:'Optional',n:L.open.optional,c:GL}])}
     ${row('Flag records tracked',L.flag_records)}${row('Fixes applied (Dominion1st 3-in-1)',`${L.applied} in ${L.applied_teachings} teachings`)}${row('Withdrawn (excerpt cut off)',L.withdrawn)}
     ${row('Held for Dominion1st',`${held} (Scripture ${L.held.scripture} · archived ${L.held.archived_transcript} · questionable ${L.held.questionable_context})`)}${row('Newly spotted, not yet flagged',L.newly_spotted)}
     <div class="lrp-note"><b>Next decisions needed:</b></div>${list(L.next_decisions)}
     ${links([['Tracking log',K.tracking_log],['Problem report v4',K.problem_report],['Flags v4',K.flags_csv],['Summary v4',K.summary_csv],['Correction log',K.correction_log],['Review folder',K.review_folder],['TASK-0391',K.task]])}</article>`;
-  const cl=C.live,ca=C.all;
-  const col=`<article class="lrp-card" id="lrpCardCol"><h3>2 · Color-Code Format</h3>
-    <div><span class="lrp-flag">NO BULK EDIT DONE · NONE AUTHORIZED</span></div>
+  const col=`<article class="lrp-card" id="lrpCardCol">${head('2 · Color-Code Format','prog')}
+    <div><span class="lrp-flag">No bulk edit done · none authorized</span></div>
     <div class="lrp-big">${cl.formatted}/${cl.total}<small>live teachings formatted (${pct(cl.formatted,cl.total)}%)</small></div>
-    ${bar([{label:'Formatted',n:cl.formatted,c:'#c9a227'},{label:'Partial',n:cl.partial,c:'rgba(201,162,39,.55)'},{label:'Missing',n:cl.missing,c:'#0b1e6d'}])}
+    ${bar([{label:'Formatted',n:cl.formatted,c:G},{label:'Partial',n:cl.partial,c:GM},{label:'Missing',n:cl.missing,c:TR}])}
     <div class="lrp-note">All ${ca.total} library rows (incl. drafts, archived, test copies):</div>
-    ${bar([{label:'Formatted',n:ca.formatted,c:'#c9a227'},{label:'Partial',n:ca.partial,c:'rgba(201,162,39,.55)'},{label:'Missing',n:ca.missing,c:'#0b1e6d'}])}
+    ${bar([{label:'Formatted',n:ca.formatted,c:G},{label:'Partial',n:ca.partial,c:GM},{label:'Missing',n:ca.missing,c:TR}])}
     ${row('Pilot',`${C.pilot.id} · ${C.pilot.status}`)}<div class="lrp-note">${E(C.pilot.detail)}</div>
     <div class="lrp-note"><b>Rollout tiers (all awaiting approval):</b></div>${list(C.tiers.map(t=>`${t.name}: ${t.scope} — ${t.state}`))}
     <div class="lrp-note"><b>Dominion1st approvals needed:</b></div>${list(C.approvals)}
     ${links([['Color assessment',K.color_assessment],['Inventory CSV',K.color_inventory_csv],['Pilot in reader',K.pilot_reader],['Pilot Google Doc',K.pilot_doc],['DIMS-POL-0004',K.format_policy],['TASK-0391',K.task]])}</article>`;
   const done=A.existing_audio.faithman_cached+A.existing_audio.recorded_mp3;
-  const aud=`<article class="lrp-card" id="lrpCardAud"><h3>3 · Faithman Audio</h3>
-    <div><span class="lrp-flag">NO AUDIO GENERATED · NOTHING SPENT · NO BATCH STARTED</span></div>
+  const aud=`<article class="lrp-card" id="lrpCardAud">${head('3 · Faithman Audio','queue')}
+    <div><span class="lrp-flag">No audio generated · nothing spent · no batch started</span></div>
     <div class="lrp-big">${A.batches_started}/${A.batches}<small>batches started · ${A.eligible_teachings} teachings identified</small></div>
-    ${bar([{label:'Batches started',n:A.batches_started,c:'#c9a227'},{label:'Batches waiting',n:A.batches-A.batches_started,c:'#0b1e6d'}])}
+    ${bar([{label:'Batches started',n:A.batches_started,c:G},{label:'Batches waiting',n:A.batches-A.batches_started,c:TR}])}
     ${row('Narration standard',`${A.standard.version} · ${A.standard.status}`)}${row('Pilot batch',`${A.pilot_batch.name}: ${A.pilot_batch.teachings} teachings · ${A.pilot_batch.characters.toLocaleString()} chars`)}
     ${row('All batches',`${A.characters.toLocaleString()} characters`)}${row('Estimate (not approved)',`$${A.est_usd_10_per_million.toFixed(2)} at $10/million · $${A.est_usd_placeholder.toFixed(2)} at placeholder`)}
     ${row('Audio that already exists',`${done} (Faithman cache ${A.existing_audio.faithman_cached_id}; recorded MP3 ${A.existing_audio.recorded_mp3_id})`)}
@@ -179,8 +239,7 @@ try{
     <div class="lrp-note"><b>Open narration decisions:</b></div>${list(A.standard.decisions_open)}
     <div class="lrp-note"><b>Blockers:</b></div>${list(A.blockers)}
     ${links([['Narration standard',K.narration_standard],['Batch plan v3',K.batch_plan],['Tracking log',K.tracking_log],['TASK-0391',K.task]])}</article>`;
-  document.getElementById('lrpHub').innerHTML=`<div class="lrp-center" role="img" aria-label="Overall readiness — snapshot ${E(d.as_of_label)}"><span class="k">Library</span><span class="t">Overall Readiness</span><span class="d">Snapshot<br>${String(d.as_of_label).split(' · ').map(x=>`<span style="white-space:nowrap">${E(x)}</span>`).join('<br>')}</span></div><div class="lrp-rings">${ring('lrp-r-lib','#lrpCardLib',L.teachings_reviewed,L.teachings_total,'Library Review',`teachings reviewed (${pct(L.teachings_reviewed,L.teachings_total)}%)`)}${ring('lrp-r-col','#lrpCardCol',C.live.formatted,C.live.total,'Color Format',`live teachings formatted (${pct(C.live.formatted,C.live.total)}%)`)}${ring('lrp-r-aud','#lrpCardAud',A.batches_started,A.batches,'Audio Progress',`batches started (${pct(A.batches_started,A.batches)}%)`)}</div>`;
   document.getElementById('lrpGrid').innerHTML=lib+col+aud;
-}catch(e){document.getElementById('lrpHub').innerHTML='';document.getElementById('lrpGrid').innerHTML='<p class="lrp-err">Progress data could not load.</p>';document.getElementById('lrpAsOf').textContent='';}
+}catch(e){['lrpHub','lrpDec','lrpInv'].forEach(i=>document.getElementById(i).innerHTML='');document.getElementById('lrpGrid').innerHTML='<p class="lrp-err">Progress data could not load.</p>';document.getElementById('lrpAsOf').textContent='';}
 </script>
 </body></html>

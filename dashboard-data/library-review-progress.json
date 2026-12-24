@@ -10,8 +10,16 @@
     "applied": 8,
     "applied_teachings": 7,
     "withdrawn": 4,
-    "open": { "must_fix": 38, "should_fix": 385, "optional": 294 },
-    "held": { "scripture": 27, "archived_transcript": 12, "questionable_context": 2 },
+    "open": {
+      "must_fix": 38,
+      "should_fix": 385,
+      "optional": 294
+    },
+    "held": {
+      "scripture": 27,
+      "archived_transcript": 12,
+      "questionable_context": 2
+    },
     "newly_spotted": 1,
     "next_decisions": [
       "27 Scripture quotation items: restore the KJV words or label the translation (2 are KJV spelling-edition questions)",
@@ -21,9 +29,23 @@
     ]
   },
   "color": {
-    "live": { "formatted": 17, "partial": 13, "missing": 75, "total": 105 },
-    "all": { "formatted": 24, "partial": 19, "missing": 79, "total": 122 },
-    "live_before_pilot": { "formatted": 16, "partial": 13, "missing": 76 },
+    "live": {
+      "formatted": 17,
+      "partial": 13,
+      "missing": 75,
+      "total": 105
+    },
+    "all": {
+      "formatted": 24,
+      "partial": 19,
+      "missing": 79,
+      "total": 122
+    },
+    "live_before_pilot": {
+      "formatted": 16,
+      "partial": 13,
+      "missing": 76
+    },
     "bulk_authorized": false,
     "pilot": {
       "id": "DIMS-TEACH-0074",
@@ -32,9 +54,21 @@
       "detail": "7 Scripture quotations set as bold reference line + blockquote. Markup only; wording identical. Backup #12. Google Doc in sync. No callout tags added."
     },
     "tiers": [
-      { "name": "Tier 1 — Scripture blockquotes (markup only)", "scope": "About 47 live teachings (40 missing + 7 partial); 193+ standalone verse lines", "state": "Not authorized" },
-      { "name": "Tier 2 — Rename [PRINCIPLE] to [DOMINION PRINCIPLE]", "scope": "12 tags in 5 published Divine Healing teachings (they show no color today)", "state": "Not authorized" },
-      { "name": "Tier 3 — Add callout tags (editorial)", "scope": "35 live teachings with no standalone verses; proposals for review first", "state": "Not authorized" }
+      {
+        "name": "Tier 1 — Scripture blockquotes (markup only)",
+        "scope": "About 47 live teachings (40 missing + 7 partial); 193+ standalone verse lines",
+        "state": "Not authorized"
+      },
+      {
+        "name": "Tier 2 — Rename [PRINCIPLE] to [DOMINION PRINCIPLE]",
+        "scope": "12 tags in 5 published Divine Healing teachings (they show no color today)",
+        "state": "Not authorized"
+      },
+      {
+        "name": "Tier 3 — Add callout tags (editorial)",
+        "scope": "35 live teachings with no standalone verses; proposals for review first",
+        "state": "Not authorized"
+      }
     ],
     "approvals": [
       "Approve or reject the pilot look on DIMS-TEACH-0074",
@@ -45,21 +79,49 @@
     ]
   },
   "audio": {
-    "standard": { "version": "v0.1a", "status": "Draft — not in effect", "rules": 22, "decisions_open": ["D1 how to say ² (proposed: squared)", "D2 read (KJV) labels aloud? (proposed: no)", "D3 pronunciation list for system names", "D4 read callout labels? (proposed: yes, as a lead-in)", "D5 read tables? (proposed: no)"] },
+    "standard": {
+      "version": "v0.1a",
+      "status": "Draft — not in effect",
+      "rules": 22,
+      "decisions_open": [
+        "D1 how to say ² (proposed: squared)",
+        "D2 read (KJV) labels aloud? (proposed: no)",
+        "D3 pronunciation list for system names",
+        "D4 read callout labels? (proposed: yes, as a lead-in)",
+        "D5 read tables? (proposed: no)"
+      ]
+    },
     "eligible_teachings": 103,
     "batches": 12,
     "batches_started": 0,
-    "pilot_batch": { "name": "A0", "teachings": 3, "characters": 18252, "est_usd_10_per_million": 0.18, "est_usd_placeholder": 0.64 },
+    "pilot_batch": {
+      "name": "A0",
+      "teachings": 3,
+      "characters": 18252,
+      "est_usd_10_per_million": 0.18,
+      "est_usd_placeholder": 0.64
+    },
     "characters": 920551,
     "est_usd_10_per_million": 9.21,
-    "est_usd_placeholder": 32.30,
-    "existing_audio": { "faithman_cached": 1, "faithman_cached_id": "DIMS-TEACH-0050", "recorded_mp3": 1, "recorded_mp3_id": "DIMS-TEACH-0092" },
+    "est_usd_placeholder": 32.3,
+    "existing_audio": {
+      "faithman_cached": 1,
+      "faithman_cached_id": "DIMS-TEACH-0050",
+      "recorded_mp3": 1,
+      "recorded_mp3_id": "DIMS-TEACH-0092"
+    },
     "blockers": [
       "Narration standard approval (D1–D5)",
       "Real Speechify rate (the $0.02 per 570 characters figure is a placeholder)",
       "Cost confirmation for each batch, pilot A0 first",
       "Each teaching's held Scripture items decided (or waived) before its audio"
-    ]
+    ],
+    "readiness_flags": {
+      "records": 676,
+      "teachings": 121,
+      "handled_by_narration_standard": 675,
+      "source": "Teaching review flags v4 (category = audio-readiness)"
+    }
   },
   "links": {
     "tracking_log": "https://docs.google.com/spreadsheets/d/1I-lh1_HzCxDhRvXxJOg3B5NuT6x1Q-04x16vLmtnSWo/edit",

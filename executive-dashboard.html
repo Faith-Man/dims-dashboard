@@ -143,7 +143,7 @@ const links=a=>`<div class="lrp-links">${a.map(([t,u])=>`<a href="${E(u)}" targe
 const list=a=>`<ul class="lrp-list">${a.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`;
 const ring=(cls,href,n,d,label,cap)=>{const r=50,c=2*Math.PI*r,f=d?Math.min(n/d,1):0;return `<a class="lrp-ring ${cls}" href="${href}" aria-label="${E(label)}: ${E(n)} of ${E(d)} (${pct(n,d)}%) — ${E(cap)}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="#061445" stroke="#061445" stroke-width="12"/><circle cx="60" cy="60" r="56.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".7"/><circle cx="60" cy="60" r="43.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".7"/>${f>0?`<circle cx="60" cy="60" r="${r}" fill="none" stroke="#c9a227" stroke-width="12" stroke-linecap="${f>=1?'butt':'round'}" stroke-dasharray="${(c*f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 60 60)"/>`:''}<text class="rv" x="60" y="60" text-anchor="middle" dominant-baseline="central">${E(n)}/${E(d)}</text></svg><span class="rl">${E(label)}</span><span class="rc">${E(cap)}</span></a>`;};
 try{
-  const d=await (await fetch('/dashboard-data/library-review-progress.json?v=20261223a',{cache:'no-store'})).json();
+  const d=await (await fetch('/dashboard-data/library-review-progress.json?v=20261223b',{cache:'no-store'})).json();
   const L=d.library,C=d.color,A=d.audio,K=d.links;
   document.getElementById('lrpAsOf').textContent=`As of ${d.as_of_label} · snapshot of the TASK-0391 tracking log`;
   const open=L.open.must_fix+L.open.should_fix+L.open.optional, held=L.held.scripture+L.held.archived_transcript+L.held.questionable_context;
@@ -175,6 +175,7 @@ try{
     ${row('Narration standard',`${A.standard.version} · ${A.standard.status}`)}${row('Pilot batch',`${A.pilot_batch.name}: ${A.pilot_batch.teachings} teachings · ${A.pilot_batch.characters.toLocaleString()} chars`)}
     ${row('All batches',`${A.characters.toLocaleString()} characters`)}${row('Estimate (not approved)',`$${A.est_usd_10_per_million.toFixed(2)} at $10/million · $${A.est_usd_placeholder.toFixed(2)} at placeholder`)}
     ${row('Audio that already exists',`${done} (Faithman cache ${A.existing_audio.faithman_cached_id}; recorded MP3 ${A.existing_audio.recorded_mp3_id})`)}
+    ${A.readiness_flags?`<div class="lrp-note"><b>Not the same as the ${A.readiness_flags.records} “audio-readiness” flags:</b> those are review flags for symbols the narrator must handle (™, emoji, chapter:verse numbers, ALL-CAPS) in ${A.readiness_flags.teachings} teachings, not audio to generate. ${A.readiness_flags.handled_by_narration_standard} of them are handled by the narration standard once approved.</div>`:''}
     <div class="lrp-note"><b>Open narration decisions:</b></div>${list(A.standard.decisions_open)}
     <div class="lrp-note"><b>Blockers:</b></div>${list(A.blockers)}
     ${links([['Narration standard',K.narration_standard],['Batch plan v3',K.batch_plan],['Tracking log',K.tracking_log],['TASK-0391',K.task]])}</article>`;

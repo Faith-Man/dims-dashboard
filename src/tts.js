@@ -43,8 +43,36 @@ export function plainFromMarkdown(md) {
     .trim();
 }
 
+// Titles are supplied by the record, not repeated from an opening Markdown heading.
+function speechTitleKey(s) {
+  return String(s || '').normalize('NFKC').toLocaleLowerCase('en')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+function removeOpeningTitle(body, title) {
+  const key = speechTitleKey(title);
+  if (!key) return body;
+  let lines = String(body || '').split('\n');
+  // Support the title on one line or wrapped over two or three lines.
+  // Only remove exact normalized matches at the beginning, never body mentions.
+  while (lines.length) {
+    while (lines.length && !lines[0].trim()) lines.shift();
+    let count = 0;
+    for (let i = 1; i <= Math.min(5, lines.length); i++) {
+      if (speechTitleKey(lines.slice(0, i).join(' ')) === key) { count = i; break; }
+    }
+    if (!count) break;
+    lines.splice(0, count);
+  }
+  return lines.join('\n').trim();
+}
+function cleanSpokenDecorations(s) {
+  return String(s || '').replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu, '')
+    .replace(/[ \t]+\n/g, '\n').trim();
+}
 export function textForTeaching(row) {
-  return [row.title, plainFromMarkdown(row.content_md)].filter(Boolean).join('.\n\n').trim();
+  const title = cleanSpokenDecorations(row.title).trim();
+  const body = cleanSpokenDecorations(removeOpeningTitle(plainFromMarkdown(row.content_md), title));
+  return [title, body].filter(Boolean).join('.\n\n').trim();
 }
 export function textForRhema(row) {
   return [row.rhema_scripture_ref, row.rhema_scripture_text, row.rhema_revelation].map(s => String(s || '').trim()).filter(Boolean).join('.\n\n');

@@ -69,9 +69,13 @@ function cleanSpokenDecorations(s) {
   return String(s || '').replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu, '')
     .replace(/[ \t]+\n/g, '\n').trim();
 }
+// Translation labels remain in the written record; only narration omits them.
+function omitSpokenKjvLabels(s) {
+  return String(s || '').replace(/[ \t]*(?:\([ \t]*KJV[ \t]*\)|\[[ \t]*KJV[ \t]*\])/gi, '');
+}
 export function textForTeaching(row) {
-  const title = cleanSpokenDecorations(row.title).trim();
-  const body = cleanSpokenDecorations(removeOpeningTitle(plainFromMarkdown(row.content_md), title));
+  const title = cleanSpokenDecorations(omitSpokenKjvLabels(row.title)).trim();
+  const body = cleanSpokenDecorations(removeOpeningTitle(plainFromMarkdown(omitSpokenKjvLabels(row.content_md)), title));
   return [title, body].filter(Boolean).join('.\n\n').trim();
 }
 export function textForRhema(row) {

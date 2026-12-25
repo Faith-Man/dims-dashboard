@@ -186,10 +186,22 @@ function dateLine(t){
   return [pub?'Published '+fmtDate(pub):dateOf(t)?'Updated '+dateOf(t):'',t.teaching_date?'Originally taught '+fmtDate(t.teaching_date):''].filter(Boolean);
 }
 
+function titleKey(s){return String(s||'').normalize('NFKC').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu,' ').trim();}
+function withoutOpeningTitle(body,title){
+  const key=titleKey(title);if(!key)return String(body||'');
+  const lines=String(body||'').split('\n');
+  while(lines.length){
+    while(lines.length&&!lines[0].trim())lines.shift();
+    let count=0;
+    for(let i=1;i<=Math.min(5,lines.length);i++){
+      if(titleKey(lines.slice(0,i).join(' '))===key){count=i;break;}
+    }
+    if(!count)break;lines.splice(0,count);
+  }
+  return lines.join('\n');
+}
 function renderContent(t){
-  let md=String(t.content_md||'');
-  const first=md.match(/^\s*#\s+(.+)\n/);
-  if(first&&first[1].trim().toLowerCase()===String(t.title||'').trim().toLowerCase())md=md.slice(first[0].length);
+  let md=withoutOpeningTitle(t.content_md,t.title);
   // A tagged callout is the [TAG] line plus any lines directly under it (until a blank line),
   // so a box can hold a short list such as reflection questions.
   const lines=md.split('\n'),out=[];
@@ -388,7 +400,7 @@ function speakTTS(text,{voiceName,rate,onStart,onEnd,onError,from=0}={}){
   return true;
 }
 function speechText(t){
-  return [t.title,String(t.content_md||'')].filter(Boolean).join('\n\n')
+  return [t.title,withoutOpeningTitle(t.content_md,t.title)].filter(Boolean).join('\n\n')
     .replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>~|]/g,' ')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ')
     .replace(/\[(.*?)\]/g,'$1.').replace(/-{3,}/g,' ').replace(/[ \t]{2,}/g,' ').trim();
@@ -531,31 +543,40 @@ loadGoverned();
 // Ready: Listen / Download / Living Emblem all use the one cached MP3 at /api/yaratheke/audio.
 // Not ready: only a signed-in DIMS administrator sees "Create Faithman audio", with the cost shown first.
 async function ttsEnhance(t){
-  if(!t||t.audio_url||t._ttsChecked)return;
+  if(!t||(t.audio_url&&!t._ttsInfo))return;
+  if(t._ttsChecked){
+    if(t._ttsStatus?.text_changed)await ttsGenerationControl(t,t._ttsStatus);
+    return;
+  }
   t._ttsChecked=true;
-  let s; try{s=await (await fetch('/api/tts/status?kind=teaching&id='+encodeURIComponent(t.id),{cache:'no-store'})).json();}catch(e){return;}
-  if(String(currentId)!==String(t.id))return;
+  let s;try{s=await (await fetch('/api/tts/status?kind=teaching&id='+encodeURIComponent(t.id),{cache:'no-store'})).json();}catch(e){t._ttsChecked=false;return;}
+  if(String(currentId)!==String(t.id)){t._ttsChecked=false;return;}
+  t._ttsStatus=s;
   if(s.state==='ready'){
     t.audio_url=location.origin+'/api/yaratheke/audio?id='+encodeURIComponent(t.id);
-    t._ttsInfo='Faithman voice · cached '+(s.generated_at?new Date(s.generated_at).toLocaleDateString():'');
+    t._ttsInfo='Faithman voice · cached '+(s.generated_at?new Date(s.generated_at).toLocaleDateString():'')+(s.text_changed?' · earlier version (text changed)':'');
     openGoverned(t.id,{quiet:true});return;
   }
+  await ttsGenerationControl(t,s);
+}
+async function ttsGenerationControl(t,s){
   let admin=false,token='';
   try{const {data}=await supabase.auth.getSession();const u=data&&data.session&&data.session.user;admin=!!(u&&u.app_metadata&&u.app_metadata.dims_role==='administrator');token=data&&data.session?data.session.access_token:'';}catch(e){}
-  if(!admin||!['none','error','ready'].includes(s.state))return;
+  if(!admin||String(currentId)!==String(t.id)||!['none','error','ready'].includes(s.state)||(s.state==='ready'&&!s.text_changed))return;
   const bar=document.querySelector('.reader-toolbar');if(!bar||document.getElementById('ttsCreate'))return;
   const b=document.createElement('button');b.className='tb-btn';b.id='ttsCreate';b.type='button';
-  b.innerHTML=(s.state==='error'?'↻ ':'🎙 ')+'<span class="lbl">'+(s.state==='error'?'Retry Faithman audio':'Create Faithman audio')+'</span>';
+  const action=s.text_changed?'Regenerate Faithman audio':s.state==='error'?'Retry Faithman audio':'Create Faithman audio';
+  b.innerHTML=(s.text_changed||s.state==='error'?'↻ ':'🎙 ')+'<span class="lbl">'+action+'</span>';
   b.title=s.configured&&!s.configured.speechify?'Speechify key / voice not configured on the server yet':'Generate once, then reuse';
   bar.insertBefore(b,document.getElementById('docCopy'));
   b.onclick=async()=>{
-    if(s.configured&&!s.configured.speechify){alert('Speechify is not configured on the server yet (SPEECHIFY_API_KEY and SPEECHIFY_VOICE_ID). Nothing was generated.');return;}
-    const ok=confirm('Create Faithman audio for "'+(t.title||'this teaching')+'"?\n\n'+s.chars.toLocaleString()+' characters in '+s.parts+' part(s). Estimated cost: about $'+Number(s.estimated_usd).toFixed(2)+' (Speechify).\n\nIt is generated once and reused for Listen, Download and Living Emblem.');
+    if(s.configured&&!s.configured.speechify){alert('Speechify is not configured on the server yet. Nothing was generated.');return;}
+    const ok=confirm(action+' for "'+(t.title||'this teaching')+'"?\n\n'+s.chars.toLocaleString()+' characters in '+s.parts+' part(s). Estimated cost: about $'+Number(s.estimated_usd).toFixed(2)+' (Speechify).\n\nOne recording, reused for Listen, Download and Living Emblem. '+(s.text_changed?'The earlier recording is retained until the replacement is ready.':''));
     if(!ok)return;
     b.disabled=true;b.innerHTML='⏳ <span class="lbl">Generating…</span>';
     let r,j={};try{r=await fetch('/api/tts/generate',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({kind:'teaching',id:t.id,key:s.key,confirm:true})});j=await r.json();}catch(e){}
-    if(j.state==='ready'){t._ttsChecked=false;ttsEnhance(t);return;}
-    b.disabled=false;b.innerHTML='↻ <span class="lbl">Retry Faithman audio</span>';
-    const el=document.getElementById('docStatus');if(el)el.textContent=j.state==='generating'?'Already generating — check back shortly.':'Not created ('+(j.error||'error')+'). Nothing was marked ready.';
+    if(j.state==='ready'){t.audio_url=null;t._ttsInfo=null;t._ttsStatus=null;t._ttsChecked=false;ttsEnhance(t);return;}
+    b.innerHTML='↻ <span class="lbl">Check status after reload</span>';
+    const el=document.getElementById('docStatus');if(el)el.textContent=j.state==='generating'?'Already generating — check back shortly.':'Not confirmed ('+(j.error||'error')+'). Reload and check status before retrying.';
   };
 }

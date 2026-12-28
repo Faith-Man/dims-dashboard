@@ -228,7 +228,7 @@ function show(which) {
 }
 function viewerShell(title, sub, body, tools = '', opts = {}) {
   const back = opts.ddbb ? '' : '<button type="button" class="rc-btn ghost" data-act="back">← Back</button>';
-  const menuBtn = '<span class="rc-menuwrap"><button type="button" class="rc-btn ghost" data-act="menu" aria-haspopup="true" aria-expanded="false">☰ Briefing menu</button><span class="rc-pop" hidden>' + (opts.ddbb ? `<span class="rc-popset">${prefsSelect()}</span>` : '') + '<button type="button" data-go="designer">🛠 Report Designer</button><button type="button" data-go="reports">📋 Other reports</button>' + (opts.ddbb ? '' : '<button type="button" data-go="ddbb">🍞 Today’s briefing</button>') + '</span></span>';
+  const menuBtn = '<span class="rc-menuwrap"><button type="button" class="rc-btn ghost" data-act="menu" aria-haspopup="true" aria-expanded="false">☰ Briefing menu</button><span class="rc-pop" hidden>' + (opts.ddbb ? `<span class="rc-popset">${prefsSelect()}</span>` : '') + (opts.ddbb && !SHARED_WRITES_ENABLED ? '<button type="button" data-go="srvtest" title="The DIMS server builds today’s briefing now; nothing is saved">🛰 Test server delivery (nothing saved)</button>' : '') + '<button type="button" data-go="designer">🛠 Report Designer</button><button type="button" data-go="reports">📋 Other reports</button>' + (opts.ddbb ? '' : '<button type="button" data-go="ddbb">🍞 Today’s briefing</button>') + '</span></span>';
   view.innerHTML = `<div class="rc-viewbar no-print">${back}${tools}<button type="button" class="rc-btn ghost" data-act="print">🖨 Print</button><span class="rc-spacer"></span>${menuBtn}</div>
   <div class="rc-printhead"><div class="rc-kicker">GEGRAPTAI™ · REPORT</div><h2>${esc(title)}</h2><div class="rc-sub">${sub}</div></div>${body}`;
   const bk = view.querySelector('[data-act=back]'); if (bk) bk.onclick = () => openDDBB('now');
@@ -238,7 +238,7 @@ function viewerShell(title, sub, body, tools = '', opts = {}) {
 function wireMenu(root) { // the module menu: Report Designer and the other reports live here, not on the page
   const btn = root.querySelector('[data-act=menu]'), pop = root.querySelector('.rc-pop'); if (!btn || !pop) return;
   btn.onclick = () => { pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); };
-  pop.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { pop.hidden = true; const g = b.dataset.go; if (g === 'designer') openDesigner(null); else if (g === 'reports') { renderMenu(); show('menu'); } else openDDBB('now'); });
+  pop.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { pop.hidden = true; const g = b.dataset.go; if (g === 'srvtest') serverTestRun(); else if (g === 'designer') openDesigner(null); else if (g === 'reports') { renderMenu(); show('menu'); } else openDDBB('now'); });
 }
 /* ---------------- DDBB (report #1) — written report ----------------
    Owner direction 2026-12-04: the briefing reads like a written report with explanations —
@@ -934,7 +934,7 @@ let listenState = null;
 function listenReset(btn, msg) {
   try { speechSynthesis.cancel(); } catch { /* none */ }
   listenState = null;
-  for (const b of document.querySelectorAll('[data-act=listen]')) { b.setAttribute('aria-pressed', 'false'); b.textContent = '🔊 Listen'; }
+  for (const b of document.querySelectorAll('[data-act=listen]')) { b.setAttribute('aria-pressed', 'false'); b.removeAttribute('aria-label'); b.innerHTML = '<span class="wr-licon">🔊</span> <span class="wr-ltxt">Listen</span>'; }
   const n = document.getElementById('ddbbListenNote'); if (n) { n.textContent = msg || ''; n.hidden = !msg; }
 }
 function listen(btn) { // reads aloud exactly what the current version shows
@@ -950,7 +950,7 @@ function listen(btn) { // reads aloud exactly what the current version shows
   if (!parts.length) { listenReset(btn, 'There is nothing to read in this version.'); return; }
   const voices = synth.getVoices(), voice = voices.find(v => /^en[-_]US/i.test(v.lang) && v.localService) || voices.find(v => /^en/i.test(v.lang)) || null;
   const st = listenState = { i: 0, started: false };
-  for (const b of document.querySelectorAll('[data-act=listen]')) { b.setAttribute('aria-pressed', 'true'); b.textContent = '⏹ Stop'; }
+  for (const b of document.querySelectorAll('[data-act=listen]')) { b.setAttribute('aria-pressed', 'true'); b.innerHTML = '<span class="wr-licon">⏹</span> <span class="wr-ltxt">Stop</span>'; }
   const note = document.getElementById('ddbbListenNote'); if (note) note.hidden = true;
   const next = () => {
     if (listenState !== st) return;
@@ -973,12 +973,44 @@ function loadLocalRun() { let r = heldMem; try { r = JSON.parse(localStorage.get
 async function loadRun() {
   const local = loadLocalRun();
   if (!session) return null; // signed out: show nothing rather than an older copy held on this device
+  const cands = [];
   try {
     const { data } = await sb.from('ddbb_runs').select('run_id,run_date,generated_at,sub,html,meta').order('generated_at', { ascending: false }).limit(1);
     const r = data && data[0];
-    if (r && (!local || !local.at || local.id === r.run_id || new Date(r.generated_at) >= new Date(local.at))) return { date: r.run_date, id: r.run_id, sub: r.sub, html: r.html, b: (r.meta && r.meta.b) || null, at: r.generated_at };
-  } catch { /* fall back to this device's last run */ }
-  return local;
+    if (r) cands.push({ date: r.run_date, id: r.run_id, sub: r.sub, html: r.html, b: (r.meta && r.meta.b) || null, at: r.generated_at });
+  } catch { /* fall back below */ }
+  // TASK-0011 (King 2026-12-28): on the test site, the DIMS server's scheduled delivery saves runs to ddbb_test_runs
+  // (6:00 AM ET daily, or a manual test trigger). The page writes the document from the run's saved snapshot.
+  if (!SHARED_WRITES_ENABLED) {
+    try {
+      const { data } = await sb.from('ddbb_test_runs').select('run_id,run_date,generated_at,sub,meta,trigger').order('generated_at', { ascending: false }).limit(1);
+      const r = data && data[0];
+      if (r && r.meta && r.meta.b && r.meta.ctx) cands.push({ server: true, trigger: r.trigger, date: r.run_date, id: r.run_id, sub: r.sub, html: null, b: r.meta.b, ctx: r.meta.ctx, at: r.generated_at });
+    } catch { /* table not reachable: keep the other runs */ }
+  }
+  if (local && local.at) cands.push(local);
+  if (!cands.length) return local || null;
+  return cands.reduce((best, c) => (!best || new Date(c.at) > new Date(best.at)) ? c : best, null); // ties keep the shared run first
+}
+// TASK-0011 non-saving test trigger: the DIMS server builds today's briefing (same path as the 6 AM timer) and returns it.
+async function serverTestRun() {
+  if (!session) return signIn();
+  show('view'); view.innerHTML = '<div class="rc-note">The DIMS server is building today’s briefing (LOGOS, RHEMA verification and composition can take up to a minute)… Nothing is saved.</div>';
+  try {
+    const res = await fetch('/api/gegraptai/ddbb-scheduled', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ force: true }) });
+    const j = await res.json().catch(() => null);
+    if (!res.ok || !j || !j.run) { view.innerHTML = `<div class="rc-note">The server test run did not complete (${esc((j && (j.detail || j.error)) || 'HTTP ' + res.status)}). Nothing was saved.</div>`; return; }
+    const held = j.run; await ensureKJV(); held.html = await serverRunHTML(held);
+    const banner = `<div class="rc-preview-banner" role="status" style="margin:0 0 12px;padding:10px 14px;border:2px dashed #d6b75d;border-radius:10px;background:#fff8e6;color:#5a4410;font:700 14px/1.45 Arial,sans-serif">Server test run — built by the DIMS server in ${esc(String(j.seconds))} s and shown here only. Nothing was saved. Saving and the daily 6:00 AM delivery await the King’s approval.</div>`;
+    viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, banner + held.html, `<button type="button" class="rc-btn gold" data-act="now">${esc(GEN.btn)}</button>`, { ddbb: true });
+    wireDDBB(held.b, held); enhanceKPIs(held);
+  } catch (e) { view.innerHTML = `<div class="rc-note">The server test run did not complete (${esc(e.message || e)}). Nothing was saved.</div>`; }
+}
+// A server-delivered run stores the data snapshot; the document is written from it exactly as Generate would write it.
+async function serverRunHTML(held) {
+  const b = held.b, ctx = held.ctx;
+  const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(held.date))}</div><div class="wr-runid">Edition ${esc(held.date)} · Revision ${esc(b._runId || held.id)} · delivered by the DIMS server ${esc(b._runAt || '')} ET</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p>${modeBar()}</header>`;
+  return `<article class="wr-doc">${head}${await writtenDDBB(b, 'now', ctx)}<footer class="wr-foot">Delivered by the DIMS server’s scheduled run (${held.trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM ET'}) from the DIMS modules · test site. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it. <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
 }
 function saveRun(r) {
   r.at = r.at || new Date().toISOString(); heldMem = r;
@@ -1136,6 +1168,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
   }
   if (held) { // re-read: the latest run, word for word
     show('view');
+    if (held.server && !held.html) { await ensureKJV(); held.html = await serverRunHTML(held); }
     if (held.date !== todayISO()) held.sub = `${held.sub} · <strong>latest run (${esc(longDate(held.date))})</strong> — tap ${esc(GEN.btn)} for today`;
     const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
     viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, held.preview ? previewBanner(held.html) : held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">${esc(GEN.btn)}</button>`, { ddbb: true });

@@ -2,6 +2,7 @@ import shamarWorker from './shamar-worker.js';
 import { handleAudioDownload, handleRhemaAudio } from './yaratheke-audio.js';
 import { handleTts } from './tts.js';
 import { withEmblemMeta } from './yaratheke-emblem-meta.js';
+import { handleScheduledDDBB } from './ddbb-scheduled.js';
 
 const DOME_DEPLOY_MARKER = '2026-09-10-med-admin-provisioning-v1';
 
@@ -304,6 +305,12 @@ const worker = {
       return Response.redirect(new URL('/rhema/' + url.search, url).href, 301);
     }
 
+    // TASK-0011 (King 2026-12-28): DDBB scheduled delivery, test site only. Called by Supabase pg_cron at 6 AM ET
+    // (and by the manual test trigger). Saves to ddbb_test_runs only.
+    if (url.pathname === '/api/gegraptai/ddbb-scheduled') {
+      try { return withDomeHeaders(await handleScheduledDDBB(request, env, shamarWorker)); }
+      catch (error) { console.error(JSON.stringify({ event: 'ddbb_scheduled_failed', error: String(error && error.message || error) })); return withDomeHeaders(new Response(JSON.stringify({ error: 'scheduled briefing failed', detail: String(error && error.message || error).slice(0, 300) }), { status: 503, headers: { 'content-type': 'application/json' } })); }
+    }
     let response = await shamarWorker.fetch(request, env, ctx);
     if (url.pathname === '/med-marriage-evaluation-dome-secure.html' || url.pathname === '/med-marriage-evaluation-dome-secure') {
       response = await wireMedPasswordRecovery(response);

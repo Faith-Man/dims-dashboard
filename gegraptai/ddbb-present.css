@@ -32,7 +32,9 @@
 .dp .dp-top{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(243,215,122,.55);background:transparent;color:var(--gold);display:grid;place-items:center;cursor:pointer}
 .dp .dp-top .dp-ic{width:20px;height:20px}
 .dp .wr-listennote{margin:8px 12px 0;padding:10px 12px;border-radius:10px;background:#fff6d6;color:#6b4d05;font:600 .92rem/1.45 var(--sans)}
-@media(max-width:520px){.dp .dp-segbtn{font-size:.8rem;padding:0 2px}.dp .dp-tools .wr-listen{font-size:0;width:40px;padding:0}.dp .dp-tools .wr-listen::first-letter{font-size:1.1rem}}
+@media(max-width:520px){.dp .dp-segbtn{font-size:.85rem;padding:0 6px;white-space:nowrap}.dp .dp-tools .wr-listen{width:40px;padding:0;justify-content:center}.dp .dp-tools .wr-listen .wr-ltxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.dp .dp-tools .wr-listen .wr-licon{font-size:1.15rem;line-height:1}}
+/* TASK-0011 sound/dropdown fixes (2026-12-28): on narrow phones Short/Medium/Long get their own full-width row so the labels never run together */
+@media(max-width:430px){.dp .dp-bar{flex-wrap:wrap;row-gap:6px}.dp .dp-seg{flex:1 1 100%}.dp .dp-tools{margin-left:auto}}
 
 /* Divisions — one per phone screen */
 .dp .dp-div{scroll-margin-top:60px;padding-bottom:6px}

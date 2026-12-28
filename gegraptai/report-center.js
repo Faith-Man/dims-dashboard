@@ -957,7 +957,9 @@ function listen(btn) { // reads aloud exactly what the current version shows
     if (st.i >= parts.length) { listenReset(btn); return; }
     const u = new SpeechSynthesisUtterance(parts[st.i++]); u.lang = 'en-US'; u.rate = 1; if (voice) u.voice = voice;
     u.onstart = () => { st.started = true; };
-    u.onend = next;
+    // A line that "ends" without ever starting means the device made no sound (no speech engine, or speech blocked):
+    // stop and say so instead of racing silently through the whole briefing.
+    u.onend = () => { if (listenState === st && !st.started) { listenReset(btn, 'No audio played on this device. On iPhone, check that the side Ring/Silent switch is not on silent and the volume is up, then tap Listen again.'); return; } next(); };
     u.onerror = e => { if (listenState === st && e.error !== 'interrupted' && e.error !== 'canceled') listenReset(btn, `Audio stopped: ${e.error}.`); };
     synth.speak(u);
   };

@@ -85,9 +85,11 @@ export async function buildScheduledRun(inner, env, origin, ny) {
     b._logos = { selected_by: lg.j.selected_by, source: lg.j.source, revelation_by: lg.j.revelation_by };
   }
   // 3. RHEMA, supporting passage verified against the KJV (fails closed: none shown if unverified)
-  if (b.logos_scripture_text) {
+  // One retry: an unattended 6 AM run has no one to press Generate again.
+  for (let attempt = 0; b.logos_scripture_text && !b._rhemaWord && attempt < 2; attempt++) {
     const rh = await callApi(inner, env, origin, '/api/gegraptai/rhema', { purpose: 'daily', logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: [ctx.projects.slice(0, 3).map(p => p.title).join('; ')].filter(Boolean).join(' | ') });
     if (rh.ok && rh.j && rh.j.supporting_text && rh.j.exposition) b._rhemaWord = rh.j;
+    b._rhemaAttempts = attempt + 1;
   }
   // 4. Recommendation / Directives / Confession (mirrors composeLive)
   const lines = [

@@ -80,7 +80,7 @@ function render() {
   const eq = c => `${state.seeds.length} = ${ALL.map(s => `${s.label} ${c[s.key]}`).join(' + ')}`;
   const flagList = r.flags.map(x => `<li>${esc(x.text)}</li>`).join('');
   const head = `
-    <details class="cz-flags" open><summary>⚠ ${r.flags.length} governance flags: shown, not corrected</summary><ul>${flagList}</ul></details>
+    <details class="cz-flags"${mobile() ? '' : ' open'}><summary>⚠ ${r.flags.length} governance flags: shown, not corrected</summary><ul>${flagList}</ul></details>
     <div class="cz-recon">
       <div><h2>Approved fixture</h2><p class="eq">${esc(`${f.total} = ${ALL.map(s => `${s.label} ${r.approvedCounts[s.key]}`).join(' + ')}`)}</p>${r.fixtureConsistent ? '✅ Adds up' : '⚠ Fixture does not add up'}</div>
       <div><h2>Live ZERA (read-only)</h2><p class="eq">${esc(eq(r.liveCounts))}</p>${state.seeds.length === f.total && state.links.length === f.source_links ? '✅ 15 seeds and 24 source links preserved' : '⚠ Seed or link total differs from the approved fixture'}</div>

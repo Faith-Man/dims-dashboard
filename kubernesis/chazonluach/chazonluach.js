@@ -1,47 +1,43 @@
-// CHAZONLUACH™ test screen (TASK-0083). Reads the live ZERA tables (zera_seeds, zera_links,
-// zera_stage_history) with the signed-in session; RLS allows authenticated reads only.
-// The King promotion gate checks the request and describes the change. On RAQIA (test) it saves
-// nothing (ruling E2, guardedWrite). Saving needs an approved King-only database function first.
+// CHAZONLUACH™ guided DVP screen (TASK-0083, Screen Design Specification v1.0). TEST ONLY.
+// Reads ZERA read-only (zera_seeds, zera_links, zera_stage_history) with the signed-in session.
+// This file contains no database write of any kind: the promotion gate is locked and simulated.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SHARED_WRITES_ENABLED, guardedWrite } from '/assets/dome-write-guard.js?v=20261220a';
-import { DVP, HOLDING, ALL_STAGES, stageLabel, groupByStage, nextStage, isKing, checkPromotion, historyFor, linksFor } from './chazonluach-core.js?v=20261229a';
+import { DVP, DISPOSITIONS, ALL, stageOf, stageLabel, isDisposition, groupBy, reconcile, flagsFor, search,
+  historyFor, linksFor, historyNotes, isKing, transitions, blockersFor, evaluateGate } from './chazonluach-core.js?v=20261229c';
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const when = d => d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-const dateOnly = d => d ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
-const COLORS = { revelation: '#6a35c7', preparation: '#0c6fb8', communication: '#0d8a6b', implementation: '#c06a0a', manifestation: '#a97800', deferred: '#4b5876', retired: '#5a5a5a' };
-const pill = k => `<span class="cz-pill" style="background:${COLORS[k] || '#4b5876'}">${esc(stageLabel(k))}</span>`;
+const day = d => d ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
+const pill = k => `<span class="cz-pill">${isDisposition(k) ? 'Disposition · ' : 'Stage ' + (stageOf(k) || {}).step + ' · '}${esc(stageLabel(k))}</span>`;
 
-let session = null, data = { seeds: [], links: [], history: [] };
-
-const refLink = l => {
-  if (l.link_type === 'task') return `<a href="../../tetelestai/?task=${encodeURIComponent(l.ref)}">${esc(l.ref)}</a>`;
-  if (l.link_type === 'project') return `<a href="../../tetelestai/?project=${encodeURIComponent(l.ref)}">${esc(l.ref)}</a>`;
-  if (/^https:\/\//.test(l.ref)) return `<a href="${esc(l.ref)}" target="_blank" rel="noopener">${esc(l.ref)}</a>`;
-  return esc(l.ref);
-};
+const state = { session: null, fixture: null, seeds: [], links: [], history: [], recon: null, mode: 'live', active: 'revelation', q: '', lastFocus: null };
+const mobile = () => matchMedia('(max-width:767px)').matches;
+const stageFn = () => state.mode === 'approved' ? (s => state.fixture.seeds[s.seed_number] || s.stage) : (s => s.stage);
 
 async function load() {
-  $('#czStatus').textContent = 'Loading…';
-  try { ({ data: { session } } = await sb.auth.getSession()); } catch { session = null; }
-  if (!session) return signedOut();
+  state.fixture = await fetch('./approved-fixture.json', { cache: 'no-store' }).then(r => r.json());
+  try { ({ data: { session: state.session } } = await sb.auth.getSession()); } catch { state.session = null; }
+  if (!state.session) return signedOut();
   const [s, l, h] = await Promise.all([
     sb.from('zera_seeds').select('*').order('seed_number'),
     sb.from('zera_links').select('*'),
     sb.from('zera_stage_history').select('*').order('changed_at', { ascending: false })
   ]);
   const err = s.error || l.error || h.error;
-  if (err) { $('#czMain').innerHTML = `<div class="cz-note">Could not read ZERA: ${esc(err.message)}</div>`; $('#czStatus').textContent = 'Read failed'; return; }
-  data = { seeds: s.data || [], links: l.data || [], history: h.data || [] };
+  if (err) { $('#czBody').innerHTML = `<div class="cz-note" role="alert">Could not read ZERA: ${esc(err.message)}</div>`; return; }
+  Object.assign(state, { seeds: s.data || [], links: l.data || [], history: h.data || [] });
+  state.recon = reconcile(state.seeds, state.fixture);
   render();
-  $('#czStatus').textContent = `● Connected to ZERA · ${data.seeds.length} seeds · ${data.links.length} links · ${data.history.length} history entries · read ${when(new Date())}${isKing(session) ? ' · King' : ''}`;
 }
 
 function signedOut() {
-  $('#czStatus').textContent = 'Signed out';
-  $('#czMain').innerHTML = `<div class="cz-note">ZERA seeds are private. Sign in to see the board. <button type="button" class="cz-btn primary" id="czSignIn">Sign in</button></div>`;
+  const c = state.fixture.counts;
+  $('#czTotal').innerHTML = `Approved total <b>${state.fixture.total}</b>`;
+  renderSwitch(c);
+  $('#czBody').innerHTML = `<div class="cz-note">ZERA seeds are private. Sign in to see them. The approved counts above come from the approved fixture.
+    <p><button type="button" class="btn gold" id="czSignIn">Sign in</button></p></div>`;
   $('#czSignIn').onclick = async () => {
     await import('/dome-sign-in.js');
     const t = setInterval(async () => { const { data: d } = await sb.auth.getSession(); if (d && d.session) { clearInterval(t); load(); } }, 1500);
@@ -49,71 +45,133 @@ function signedOut() {
   };
 }
 
-const card = s => `<button type="button" class="cz-card" data-seed="${esc(s.id)}" style="border-left-color:${COLORS[s.stage] || '#d6b75d'}">
-  <div class="n">${esc(s.seed_number)}</div><div class="t">${esc(s.title)}</div>
-  <div class="m">${esc(s.domain_module || '')}${s.legacy_ref ? ' · from ' + esc(s.legacy_ref) : ''}</div></button>`;
-const column = (st, list) => `<section class="cz-col s-${st.key}" aria-label="${esc(st.label)}">
-  <header><h2><span>${esc(st.label)}</span><span>${list.length}</span></h2><p>${esc(st.hint)}</p></header>
-  <div class="list">${list.length ? list.map(card).join('') : '<div class="cz-empty">No seeds here yet.</div>'}</div></section>`;
+function renderSwitch(counts) {
+  const b = st => `<button type="button" class="btn${isDisposition(st.key) ? ' disp' : ''}" data-stage="${st.key}" aria-pressed="${st.key === state.active}">${st.step ? `<span class="num">${st.step}</span>` : ''}${esc(st.label)} <span class="num">${counts[st.key] ?? 0}</span></button>`;
+  $('#czSwitch').innerHTML = DVP.map(b).join('') + '<span class="sep" aria-hidden="true"></span>' + DISPOSITIONS.map(b).join('');
+  for (const el of document.querySelectorAll('#czSwitch .btn')) el.onclick = () => choose(el.dataset.stage);
+}
+
+function choose(key) {
+  state.active = key; state.q = ''; $('#czQ').value = '';
+  render();
+  const el = document.getElementById('st-' + key);
+  if (el && !mobile()) el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (el) el.querySelector('h2').focus();
+}
+
+const card = s => {
+  const f = flagsFor(state.recon.flags, s.seed_number);
+  const st = stageFn()(s);
+  return `<li><button type="button" class="cz-card" data-seed="${esc(s.id)}">
+    <span class="id">${esc(s.seed_number)}</span><span class="t">${esc(s.title)}</span>
+    <span class="m">${state.q ? pill(st) + ' · ' : ''}${esc(s.domain_module || '')}${s.legacy_ref ? ' · from ' + esc(s.legacy_ref) : ''}</span>
+    ${f.length ? `<span class="flag">⚠ ${f.length === 1 ? (f[0].kind === 'scope' ? 'Scope differs from approved' : 'Live differs from approved') : f.length + ' flags'}</span>` : ''}</button></li>`;
+};
+const stageBox = (st, list) => `<section class="cz-stage${isDisposition(st.key) ? ' disp' : ''}" id="st-${st.key}" ${mobile() && st.key !== state.active ? 'hidden' : ''} aria-labelledby="h-${st.key}">
+  <header><h2 id="h-${st.key}" tabindex="-1">${st.step ? `<span class="step">Step ${st.step} · ${esc(st.verb)}</span>` : '<span class="step">Disposition</span>'}<span>${esc(st.label)}</span><span class="count">${list.length}</span></h2>
+  <p class="purpose">${esc(st.purpose)}</p><p class="guide">${esc(st.guidance)}</p></header>
+  <ul class="list">${list.length ? list.map(card).join('') : '<li class="cz-empty">No seeds in this stage.</li>'}</ul></section>`;
 
 function render() {
-  const g = groupByStage(data.seeds);
-  $('#czMain').innerHTML = `
-    <div class="cz-counts">${ALL_STAGES.map(s => `<span class="cz-chip">${esc(s.label)}: ${g[s.key].length}</span>`).join('')}</div>
-    <div class="cz-board" role="list" aria-label="Divine Vision Process stages">${DVP.map(s => column(s, g[s.key])).join('')}</div>
-    <div class="cz-holding"><h3>Holding</h3><div class="cz-board">${HOLDING.map(s => column(s, g[s.key])).join('')}</div></div>`;
-  for (const b of document.querySelectorAll('.cz-card')) b.onclick = () => openDetail(b.dataset.seed);
+  const r = state.recon, f = state.fixture, fn = stageFn();
+  const counts = state.mode === 'approved' ? r.approvedCounts : r.liveCounts;
+  $('#czTotal').innerHTML = `Total <b>${state.seeds.length}</b> seeds · ${state.links.length} source links`;
+  renderSwitch(counts);
+  const eq = c => `${state.seeds.length} = ${ALL.map(s => `${s.label} ${c[s.key]}`).join(' + ')}`;
+  const flagList = r.flags.map(x => `<li>${esc(x.text)}</li>`).join('');
+  const head = `
+    <details class="cz-flags" open><summary>⚠ ${r.flags.length} governance flags: shown, not corrected</summary><ul>${flagList}</ul></details>
+    <div class="cz-recon">
+      <div><h2>Approved fixture</h2><p class="eq">${esc(`${f.total} = ${ALL.map(s => `${s.label} ${r.approvedCounts[s.key]}`).join(' + ')}`)}</p>${r.fixtureConsistent ? '✅ Adds up' : '⚠ Fixture does not add up'}</div>
+      <div><h2>Live ZERA (read-only)</h2><p class="eq">${esc(eq(r.liveCounts))}</p>${state.seeds.length === f.total && state.links.length === f.source_links ? '✅ 15 seeds and 24 source links preserved' : '⚠ Seed or link total differs from the approved fixture'}</div>
+      <div><h2>You are viewing</h2><p>${state.mode === 'approved' ? 'Approved stages. Seed content is still read live.' : 'Live stages, exactly as ZERA holds them.'}</p></div>
+    </div>`;
+  if (state.q) {
+    const res = search(state.seeds, state.links, state.q);
+    $('#czBody').innerHTML = head + `<section class="cz-results" aria-live="polite"><h2>${res.length} result${res.length === 1 ? '' : 's'} for “${esc(state.q)}”</h2>
+      <ul class="cz-stage list" style="list-style:none;padding:10px">${res.length ? res.map(card).join('') : '<li class="cz-empty">No seed matches.</li>'}</ul></section>`;
+  } else {
+    const g = groupBy(state.seeds, fn);
+    $('#czBody').innerHTML = head + `<div class="cz-board dvp">${DVP.map(s => stageBox(s, g[s.key])).join('')}</div>
+      <h2 class="cz-disp-title">Dispositions<small>Not stages. A seed set aside here returns to Revelation when its time comes.</small></h2>
+      <div class="cz-board">${DISPOSITIONS.map(s => stageBox(s, g[s.key])).join('')}</div>`;
+  }
+  for (const b of document.querySelectorAll('.cz-card')) b.onclick = () => openDetail(b.dataset.seed, b);
 }
 
-function openDetail(id) {
-  const s = data.seeds.find(x => x.id === id); if (!s) return;
-  const links = linksFor(data.links, id), hist = historyFor(data.history, id);
-  const king = isKing(session), next = nextStage(s.stage);
-  const opts = ALL_STAGES.filter(x => x.key !== s.stage).map(x => `<option value="${x.key}"${x.key === next ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+function openDetail(id, from) {
+  const s = state.seeds.find(x => x.id === id); if (!s) return;
+  state.lastFocus = from || null;
+  const links = linksFor(state.links, id), hist = historyFor(state.history, id);
+  const flags = flagsFor(state.recon.flags, s.seed_number), approved = state.fixture.seeds[s.seed_number];
+  const blockers = blockersFor(s, state.recon.flags), t = transitions(s.stage), king = isKing(state.session);
+  const ev = (stageOf(s.stage) || {}).evidence || [];
+  const ref = l => l.link_type === 'task' ? `<a href="../../tetelestai/?task=${encodeURIComponent(l.ref)}">${esc(l.ref)}</a>` : l.link_type === 'project' ? `<a href="../../tetelestai/?project=${encodeURIComponent(l.ref)}">${esc(l.ref)}</a>` : /^https:\/\//.test(l.ref) ? `<a href="${esc(l.ref)}" target="_blank" rel="noopener">${esc(l.ref)}</a>` : esc(l.ref);
+  const radio = (a, label, to) => `<label><input type="radio" name="czAct" value="${a}" ${to ? '' : 'disabled'}><span><b>${label}</b> ${to ? '→ ' + esc(stageLabel(to)) : '(not available here)'}</span></label>`;
   $('#czPanel').innerHTML = `
-    <header><div class="n">${esc(s.seed_number)} · ZERA SEED</div><h2 id="czDetailTitle">${esc(s.title)}</h2><div style="margin-top:8px">${pill(s.stage)}</div>
-      <button type="button" class="close" id="czClose" aria-label="Close">×</button></header>
+    <header><div class="id">${esc(s.seed_number)} · ZERA SEED</div><h2 id="czDetailTitle">${esc(s.title)}</h2>
+      <div>Live: ${pill(s.stage)} ${approved && approved !== s.stage ? ` · Approved: ${pill(approved)}` : ''}</div>
+      <button type="button" class="btn cz-close" id="czClose" aria-label="Close seed detail">✕</button></header>
+    ${flags.length ? `<div class="cz-sec"><h3>Governance flags</h3>${flags.map(x => `<div class="cz-warn"><b>⚠</b> ${esc(x.text)}</div>`).join('')}</div>` : ''}
     <div class="cz-sec"><h3>Description</h3><div class="txt">${esc(s.description || '—')}</div></div>
-    ${s.why_it_matters ? `<div class="cz-sec"><h3>Why it matters</h3><div class="txt">${esc(s.why_it_matters)}</div></div>` : ''}
     <div class="cz-sec"><h3>Record</h3><dl class="cz-kv">
       <dt>Type</dt><dd>${esc(s.idea_type || '—')}</dd><dt>Area</dt><dd>${esc(s.domain_module || '—')}</dd>
-      <dt>Captured</dt><dd>${esc(dateOnly(s.captured_at))} by ${esc(s.captured_by || '—')}</dd><dt>Source</dt><dd>${esc(s.source || '—')}</dd>
-      <dt>Came from</dt><dd>${s.legacy_ref ? esc(s.legacy_ref) : '—'}</dd><dt>Decision</dt><dd>${esc(s.decision || '—')}</dd>
-      ${s.review_date ? `<dt>Review date</dt><dd>${esc(dateOnly(s.review_date))}</dd>` : ''}${s.manifested_as ? `<dt>Manifested as</dt><dd>${esc(s.manifested_as)}</dd>` : ''}
-    </dl></div>
-    <div class="cz-sec"><h3>Linked records (${links.length})</h3>${links.length ? `<ul>${links.map(l => `<li>${esc(l.link_type)}: ${refLink(l)}${l.note ? ' — ' + esc(l.note) : ''}</li>`).join('')}</ul>` : '<div class="cz-empty">None.</div>'}</div>
-    <div class="cz-sec"><h3>Stage history (${hist.length})</h3>${hist.length ? `<ul class="cz-hist">${hist.map(h => `<li>${h.from_stage ? pill(h.from_stage) + ' → ' : 'Planted in '}${pill(h.to_stage)}<div class="w">${esc(when(h.changed_at))} · ${esc(h.changed_by || 'system')}${h.note ? ' · ' + esc(h.note) : ''}</div></li>`).join('')}</ul>` : '<div class="cz-empty">No history yet.</div>'}</div>
+      <dt>Captured</dt><dd>${esc(day(s.captured_at))} by ${esc(s.captured_by || '—')}</dd><dt>Source</dt><dd>${esc(s.source || '—')}</dd>
+      <dt>Original record</dt><dd>${s.legacy_ref ? esc(s.legacy_ref) + ' (kept; never deleted)' : '—'}</dd><dt>Why it matters</dt><dd>${esc(s.why_it_matters || 'Not recorded yet')}</dd>
+      <dt>Decision</dt><dd>${esc(s.decision || '—')}</dd></dl></div>
+    <div class="cz-sec"><h3>Source links (${links.length})</h3>${links.length ? `<ul class="cz-links">${links.map(l => `<li>${esc(l.link_type)}: ${ref(l)}${l.note ? ' — ' + esc(l.note) : ''}</li>`).join('')}</ul>` : '<p class="cz-empty">None.</p>'}</div>
+    <div class="cz-sec"><h3>Stage history (${hist.length})</h3>${historyNotes(s, hist).map(n => `<div class="cz-warn"><b>Note:</b> ${esc(n)}</div>`).join('')}
+      <ul class="cz-hist">${hist.map(h => `<li>${h.from_stage ? esc(stageLabel(h.from_stage)) + ' → ' : 'Recorded in '}<b>${esc(stageLabel(h.to_stage))}</b><div class="w">${esc(when(h.changed_at))} · ${esc(h.changed_by || 'system')}${h.note ? ' · ' + esc(h.note) : ''}</div></li>`).join('')}</ul></div>
     ${s.notes ? `<div class="cz-sec"><h3>Notes</h3><div class="txt">${esc(s.notes)}</div></div>` : ''}
-    <div class="cz-sec cz-gate"><h3>👑 King promotion gate</h3>
-      ${king ? `<label for="czTo">Move to stage</label><select id="czTo">${opts}</select>
-        <label for="czNote">Reason (kept in the history)</label><textarea id="czNote" rows="2"></textarea>
-        <label for="czConfirm">Type ${esc(s.seed_number)} to confirm</label><input id="czConfirm" autocomplete="off">
-        <div style="margin-top:10px"><button type="button" class="cz-btn gold" id="czPromote">Promote</button></div><div id="czGateMsg" aria-live="polite"></div>`
-      : `<div class="locked">🔒 Only the King can move a seed between stages. You can read everything here.</div>`}
-    </div>`;
-  $('#czDrawer').classList.add('open'); $('#czDrawer').setAttribute('aria-hidden', 'false');
+    <form class="cz-sec cz-gate" id="czGate" novalidate>
+      <h3>👑 Governed promotion gate</h3>
+      <div class="lock">🔒 Locked · test simulation · nothing is saved</div>
+      <p>Only Dominion1st, or authority he expressly delegates, approves. 3N1 agreement alone is not authorization. One step at a time: no skipping, no dragging.</p>
+      <fieldset><legend>Decision</legend>${radio('approve', 'Approve', t.approve)}${radio('hold', 'Hold', t.hold)}${radio('return', 'Return', t.return)}</fieldset>
+      <fieldset><legend>Evidence to leave ${esc(stageLabel(s.stage))}</legend>${ev.length ? ev.map((e, i) => `<label><input type="checkbox" name="czEv" value="${esc(e)}" id="ev${i}"><span>${esc(e)}</span></label>`).join('') : '<p class="cz-empty">Manifestation is the last stage.</p>'}</fieldset>
+      <fieldset><legend>Blockers (${blockers.length})</legend>${blockers.length ? `<ul>${blockers.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '<p>None found in the record.</p>'}</fieldset>
+      <label class="field"><span>Reason (for the record)</span><textarea id="czReason" rows="2"></textarea></label>
+      <label class="field"><span>Proposed by</span><input type="text" id="czProposer" placeholder="e.g. Nikao, ChatGPT, Claude"></label>
+      <label><input type="checkbox" id="cz3n1"><span>3N1 agreement recorded (shown for the record; it does not authorize)</span></label>
+      <p class="field"><span>Approver</span>${king ? 'Dominion1st (signed in)' : 'Dominion1st only · you are not signed in as Dominion1st'}</p>
+      <div class="row"><button type="submit" class="btn gold">Simulate decision</button></div>
+      <div id="czGateMsg" aria-live="polite"></div>
+    </form>`;
+  $('#czSheet').classList.add('open'); $('#czSheet').setAttribute('aria-hidden', 'false');
   $('#czClose').onclick = closeDetail; $('#czClose').focus();
-  if (king) $('#czPromote').onclick = () => promote(s);
+  $('#czGate').onsubmit = e => { e.preventDefault(); simulate(s, blockers); };
 }
-function closeDetail() { $('#czDrawer').classList.remove('open'); $('#czDrawer').setAttribute('aria-hidden', 'true'); }
 
-async function promote(s) {
-  const r = checkPromotion({ session, seed: s, to: $('#czTo').value, confirmText: $('#czConfirm').value, note: $('#czNote').value });
+function simulate(s, blockers) {
+  const act = ($('input[name=czAct]:checked') || {}).value;
+  const r = evaluateGate({ session: state.session, seed: s, action: act, checks: [...document.querySelectorAll('input[name=czEv]:checked')].map(x => x.value),
+    reason: $('#czReason').value, proposer: $('#czProposer').value, blockers, agreement3n1: $('#cz3n1').checked });
   const out = $('#czGateMsg');
-  if (!r.ok) { out.innerHTML = `<div class="why">${r.reasons.map(esc).join('<br>')}</div>`; return; }
-  // Production needs a King-only database function (zera_promote) created under its own approval.
-  const res = await guardedWrite(() => sb.rpc('zera_promote', { p_seed_id: r.change.seed_id, p_to_stage: r.change.to_stage, p_note: r.change.note }));
-  if (res && res.skipped) {
-    out.innerHTML = `<div class="ok">✅ Gate passed: the King is signed in, the seed number was confirmed and a reason was given.<br><b>${esc(r.change.seed_number)}</b>: ${esc(stageLabel(r.change.from_stage))} → <b>${esc(stageLabel(r.change.to_stage))}</b><br>Test site: <b>nothing was saved</b>. Saving is off here (ruling E2), and production saving waits for the King's approval.</div>`;
-    return;
-  }
-  if (res && res.error) { out.innerHTML = `<div class="why">${esc(res.error.message)}</div>`; return; }
-  out.innerHTML = '<div class="ok">Saved.</div>'; await load();
+  out.innerHTML = r.ok
+    ? `<div class="ok">✅ Simulation passed: ${esc(r.decision.action)} ${esc(r.decision.seed_number)} ${esc(stageLabel(r.decision.from_stage))} → ${esc(stageLabel(r.decision.to_stage))}. Proposed by ${esc(r.decision.proposer)}; approver ${esc(r.decision.approver)}.<br><b>Locked: nothing was saved.</b> The test gate never writes to ZERA.</div>`
+    : `<div class="why" role="alert"><b>The gate stays closed:</b><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${r.agreement3n1 ? '<p>3N1 agreement is noted, but it is not authorization.</p>' : ''}<p>Nothing was saved.</p></div>`;
 }
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
-$('#czDrawer').addEventListener('click', e => { if (e.target.id === 'czDrawer') closeDetail(); });
-$('#czReload').onclick = load;
-sb.auth.onAuthStateChange((_e, s) => { const was = !!session; session = s; if (!!s !== was) load(); });
-if (!SHARED_WRITES_ENABLED) document.title += ' (test)';
+function closeDetail() {
+  $('#czSheet').classList.remove('open'); $('#czSheet').setAttribute('aria-hidden', 'true');
+  if (state.lastFocus && document.body.contains(state.lastFocus)) state.lastFocus.focus();
+}
+
+document.addEventListener('keydown', e => {
+  if (!$('#czSheet').classList.contains('open')) return;
+  if (e.key === 'Escape') return closeDetail();
+  if (e.key === 'Tab') { // keep focus inside the open dialog
+    const f = [...$('#czPanel').querySelectorAll('a,button,input,textarea,select')].filter(x => !x.disabled);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+$('#czSheet').addEventListener('click', e => { if (e.target.id === 'czSheet') closeDetail(); });
+$('#czQ').addEventListener('input', e => { state.q = e.target.value; if (state.recon) render(); });
+const setMode = m => { state.mode = m; $('#czModeLive').setAttribute('aria-pressed', m === 'live'); $('#czModeFix').setAttribute('aria-pressed', m === 'approved'); if (state.recon) render(); };
+$('#czModeLive').onclick = () => setMode('live');
+$('#czModeFix').onclick = () => setMode('approved');
+matchMedia('(max-width:767px)').addEventListener('change', () => { if (state.recon) render(); });
+sb.auth.onAuthStateChange((_e, s) => { const had = !!state.session; state.session = s; if (!!s !== had) load(); });
 load();

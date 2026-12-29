@@ -1,0 +1,26 @@
+{
+  "_about": "CHAZONLUACH approved fixture (TASK-0083, Screen Design Specification v1.0, test only). Seed numbers and approved dispositions only: seed content stays private in ZERA (signed-in read). The screen compares live ZERA against this and flags differences; it never corrects either side.",
+  "approved_at": "2026-12-29",
+  "approved_by": "3N1 reconciliation (ChatGPT DOME Continuity Record, 2026-12-29 11:37 AM ET)",
+  "total": 15,
+  "source_links": 24,
+  "counts": { "revelation": 3, "preparation": 2, "communication": 0, "implementation": 0, "manifestation": 0, "deferred": 10, "retired": 0 },
+  "seeds": {
+    "ZERA-0001": "deferred", "ZERA-0002": "deferred", "ZERA-0003": "deferred", "ZERA-0004": "revelation",
+    "ZERA-0006": "preparation", "ZERA-0007": "deferred", "ZERA-0009": "preparation", "ZERA-0012": "deferred",
+    "ZERA-0013": "deferred", "ZERA-0015": "deferred", "ZERA-0016": "revelation", "ZERA-0017": "revelation",
+    "ZERA-0018": "deferred", "ZERA-0019": "deferred", "ZERA-0020": "deferred"
+  },
+  "scope": {
+    "ZERA-0019": {
+      "approved": "Near-Real-Time DMI Mail Intelligence only",
+      "live_issue": "The live record also includes a dedicated-email (dmi@) proposal, which is outside the approved scope."
+    }
+  },
+  "record_flags": [
+    {
+      "ref": "TASK-0298",
+      "issue": "Closure evidence incomplete: the artwork handoff to TASK-0373 is noted but not yet re-verified by ChatGPT. Treat the closure as not certified."
+    }
+  ]
+}

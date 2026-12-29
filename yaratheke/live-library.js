@@ -71,7 +71,7 @@ style.textContent=`
 .governed-content ul,.governed-content ol{margin:1em 0 1.25em;padding-left:2.2em}
 .governed-content li{padding-left:.25em;margin:.32em 0}
 .governed-content hr{border:0;border-top:1px solid #dbe4f5;margin:1.8em 0}
-.governed-content blockquote{margin:1.55em 0;padding:20px 24px;border-left:5px solid #c5a23b;background:#fffaf0;border-radius:0 12px 12px 0}
+.governed-content blockquote{margin:1.55em 0;padding:20px 24px;border-left:5px solid #C74778;background:#FFF1F6;color:#55152D;border-radius:0 12px 12px 0}
 .governed-content blockquote p{margin:.3rem 0}
 .governed-content table{border-collapse:collapse;width:100%;font-family:Inter,sans-serif;font-size:.9rem;margin:1.2rem 0;display:block;overflow-x:auto}
 .governed-content th,.governed-content td{border:1px solid #d8e1f2;padding:8px 10px;text-align:left;vertical-align:top}
@@ -82,7 +82,9 @@ style.textContent=`
 .special p{margin:0}
 .special ol,.special ul{margin:.2rem 0 0;padding-left:1.4rem}
 .special li{margin:.45rem 0}
-.special-scripture{background:#fffaf0;border-left:6px solid #c5a23b}
+.special-scripture{background:#FFF1F6;border-left:6px solid #C74778;color:#55152D}
+.special-scripture>strong{color:#55152D}
+.governed-content blockquote a,.special-scripture a{color:#7B1646;text-decoration:underline}
 .special-wordstudy{background:#f6f1ff;border-left:6px solid #7355a6}
 .special-principle{background:linear-gradient(135deg,#08155f,#102a86);color:#fff;border-left:6px solid #d3ad3d}
 .special-principle>strong,.special-principle p,.special-principle li{color:#fff}

@@ -3,12 +3,12 @@
 // This file contains no database write of any kind: the promotion gate is locked and simulated.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { DVP, DISPOSITIONS, ALL, stageOf, stageLabel, isDisposition, groupBy, reconcile, flagsFor, search,
-  historyFor, linksFor, historyNotes, isKing, transitions, blockersFor, evaluateGate } from './chazonluach-core.js?v=20261229c';
+  historyFor, linksFor, historyNotes, isKing, transitions, blockersFor, evaluateGate, displayFor, fmtET, reactivationCondition,
+  previousStage, evidenceFor, REACTIVATION_UNKNOWN } from './chazonluach-core.js?v=20261229e';
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const when = d => d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 const day = d => d ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
 const pill = k => `<span class="cz-pill">${isDisposition(k) ? 'Disposition · ' : 'Stage ' + (stageOf(k) || {}).step + ' · '}${esc(stageLabel(k))}</span>`;
 
@@ -60,10 +60,10 @@ function choose(key) {
 }
 
 const card = s => {
-  const f = flagsFor(state.recon.flags, s.seed_number);
-  const st = stageFn()(s);
+  const f = flagsFor(state.recon.flags, s.seed_number).filter(x => !(state.mode === 'approved' && x.kind === 'scope'));
+  const st = stageFn()(s), d = displayFor(s, state.fixture, state.mode);
   return `<li><button type="button" class="cz-card" data-seed="${esc(s.id)}">
-    <span class="id">${esc(s.seed_number)}</span><span class="t">${esc(s.title)}</span>
+    <span class="id">${esc(s.seed_number)}${d.narrowed ? ' · approved scope' : ''}</span><span class="t">${esc(d.title)}</span>
     <span class="m">${state.q ? pill(st) + ' · ' : ''}${esc(s.domain_module || '')}${s.legacy_ref ? ' · from ' + esc(s.legacy_ref) : ''}</span>
     ${f.length ? `<span class="flag">⚠ ${f.length === 1 ? (f[0].kind === 'scope' ? 'Scope differs from approved' : 'Live differs from approved') : f.length + ' flags'}</span>` : ''}</button></li>`;
 };
@@ -78,7 +78,7 @@ function render() {
   $('#czTotal').innerHTML = `Total <b>${state.seeds.length}</b> seeds · ${state.links.length} source links`;
   renderSwitch(counts);
   const eq = c => `${state.seeds.length} = ${ALL.map(s => `${s.label} ${c[s.key]}`).join(' + ')}`;
-  const flagList = r.flags.map(x => `<li>${esc(x.text)}</li>`).join('');
+  const flagList = r.flags.map(x => `<li>${esc(x.text)}${x.requirements && x.requirements.length ? `<ul>${x.requirements.map(q => `<li><b>${esc(q.item)}:</b> ${esc(q.disposition)}</li>`).join('')}</ul>` : ''}</li>`).join('');
   const head = `
     <details class="cz-flags"${mobile() ? '' : ' open'}><summary>⚠ ${r.flags.length} governance flags: shown, not corrected</summary><ul>${flagList}</ul></details>
     <div class="cz-recon">
@@ -87,7 +87,7 @@ function render() {
       <div><h2>You are viewing</h2><p>${state.mode === 'approved' ? 'Approved stages. Seed content is still read live.' : 'Live stages, exactly as ZERA holds them.'}</p></div>
     </div>`;
   if (state.q) {
-    const res = search(state.seeds, state.links, state.q);
+    const res = search(state.seeds.map(x => ({ ...x, alt_title: displayFor(x, f, 'approved').title })), state.links, state.q);
     $('#czBody').innerHTML = head + `<section class="cz-results" aria-live="polite"><h2>${res.length} result${res.length === 1 ? '' : 's'} for “${esc(state.q)}”</h2>
       <ul class="cz-stage list" style="list-style:none;padding:10px">${res.length ? res.map(card).join('') : '<li class="cz-empty">No seed matches.</li>'}</ul></section>`;
   } else {
@@ -103,17 +103,23 @@ function openDetail(id, from) {
   const s = state.seeds.find(x => x.id === id); if (!s) return;
   state.lastFocus = from || null;
   const links = linksFor(state.links, id), hist = historyFor(state.history, id);
-  const flags = flagsFor(state.recon.flags, s.seed_number), approved = state.fixture.seeds[s.seed_number];
-  const blockers = blockersFor(s, state.recon.flags), t = transitions(s.stage), king = isKing(state.session);
-  const ev = (stageOf(s.stage) || {}).evidence || [];
+  const d = displayFor(s, state.fixture, state.mode);
+  const flags = flagsFor(state.recon.flags, s.seed_number).filter(x => !(d.narrowed && x.kind === 'scope')), approved = state.fixture.seeds[s.seed_number];
+  const prev = previousStage(s, hist);
+  const blockers = blockersFor(s, state.recon.flags), t = transitions(s.stage, prev), king = isKing(state.session);
+  const ev = evidenceFor(s, prev);
   const ref = l => l.link_type === 'task' ? `<a href="../../tetelestai/?task=${encodeURIComponent(l.ref)}">${esc(l.ref)}</a>` : l.link_type === 'project' ? `<a href="../../tetelestai/?project=${encodeURIComponent(l.ref)}">${esc(l.ref)}</a>` : /^https:\/\//.test(l.ref) ? `<a href="${esc(l.ref)}" target="_blank" rel="noopener">${esc(l.ref)}</a>` : esc(l.ref);
-  const radio = (a, label, to) => `<label><input type="radio" name="czAct" value="${a}" ${to ? '' : 'disabled'}><span><b>${label}</b> ${to ? '→ ' + esc(stageLabel(to)) : '(not available here)'}</span></label>`;
+  const radio = (a, label, desc) => `<label><input type="radio" name="czAct" value="${a}" ${desc ? '' : 'disabled'}><span><b>${label}</b> ${desc || '(not available here)'}</span></label>`;
+  const here = esc(stageLabel(s.stage));
   $('#czPanel').innerHTML = `
-    <header><div class="id">${esc(s.seed_number)} · ZERA SEED</div><h2 id="czDetailTitle">${esc(s.title)}</h2>
+    <header><div class="id">${esc(s.seed_number)} · ZERA SEED${d.narrowed ? ' · APPROVED SCOPE' : ''}</div><h2 id="czDetailTitle">${esc(d.title)}</h2>
       <div>Live: ${pill(s.stage)} ${approved && approved !== s.stage ? ` · Approved: ${pill(approved)}` : ''}</div>
       <button type="button" class="btn cz-close" id="czClose" aria-label="Close seed detail">✕</button></header>
     ${flags.length ? `<div class="cz-sec"><h3>Governance flags</h3>${flags.map(x => `<div class="cz-warn"><b>⚠</b> ${esc(x.text)}</div>`).join('')}</div>` : ''}
-    <div class="cz-sec"><h3>Description</h3><div class="txt">${esc(s.description || '—')}</div></div>
+    ${d.narrowed ? `<div class="cz-sec"><div class="cz-warn"><b>Approved view:</b> ${esc(d.note)}</div></div>` : ''}
+    <div class="cz-sec"><h3>${d.narrowed ? 'Approved scope' : 'Description'}</h3><div class="txt">${esc(d.description || '—')}</div></div>
+    ${isDisposition(s.stage) ? `<div class="cz-sec"><h3>Reactivation</h3><dl class="cz-kv">${reactivationCondition(s).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}
+      <dt>Came from</dt><dd>${prev ? esc(stageLabel(prev)) : 'Not in its history'}</dd></dl></div>` : ''}
     <div class="cz-sec"><h3>Record</h3><dl class="cz-kv">
       <dt>Type</dt><dd>${esc(s.idea_type || '—')}</dd><dt>Area</dt><dd>${esc(s.domain_module || '—')}</dd>
       <dt>Captured</dt><dd>${esc(day(s.captured_at))} by ${esc(s.captured_by || '—')}</dd><dt>Source</dt><dd>${esc(s.source || '—')}</dd>
@@ -121,14 +127,19 @@ function openDetail(id, from) {
       <dt>Decision</dt><dd>${esc(s.decision || '—')}</dd></dl></div>
     <div class="cz-sec"><h3>Source links (${links.length})</h3>${links.length ? `<ul class="cz-links">${links.map(l => `<li>${esc(l.link_type)}: ${ref(l)}${l.note ? ' — ' + esc(l.note) : ''}</li>`).join('')}</ul>` : '<p class="cz-empty">None.</p>'}</div>
     <div class="cz-sec"><h3>Stage history (${hist.length})</h3>${historyNotes(s, hist).map(n => `<div class="cz-warn"><b>Note:</b> ${esc(n)}</div>`).join('')}
-      <ul class="cz-hist">${hist.map(h => `<li>${h.from_stage ? esc(stageLabel(h.from_stage)) + ' → ' : 'Recorded in '}<b>${esc(stageLabel(h.to_stage))}</b><div class="w">${esc(when(h.changed_at))} · ${esc(h.changed_by || 'system')}${h.note ? ' · ' + esc(h.note) : ''}</div></li>`).join('')}</ul></div>
+      <ul class="cz-hist">${hist.map(h => `<li>${h.from_stage ? esc(stageLabel(h.from_stage)) + ' → ' : 'Recorded in '}<b>${esc(stageLabel(h.to_stage))}</b><div class="w">${esc(fmtET(h.changed_at))} · ${esc(h.changed_by || 'system')}${h.note ? ' · ' + esc(h.note) : ''}</div></li>`).join('')}</ul></div>
     ${s.notes ? `<div class="cz-sec"><h3>Notes</h3><div class="txt">${esc(s.notes)}</div></div>` : ''}
     <form class="cz-sec cz-gate" id="czGate" novalidate>
       <h3>👑 Governed promotion gate</h3>
       <div class="lock">🔒 Locked · test simulation · nothing is saved</div>
       <p>Only Dominion1st, or authority he expressly delegates, approves. 3N1 agreement alone is not authorization. One step at a time: no skipping, no dragging.</p>
-      <fieldset><legend>Decision</legend>${radio('approve', 'Approve', t.approve)}${radio('hold', 'Hold', t.hold)}${radio('return', 'Return', t.return)}</fieldset>
-      <fieldset><legend>Evidence to leave ${esc(stageLabel(s.stage))}</legend>${ev.length ? ev.map((e, i) => `<label><input type="checkbox" name="czEv" value="${esc(e)}" id="ev${i}"><span>${esc(e)}</span></label>`).join('') : '<p class="cz-empty">Manifestation is the last stage.</p>'}</fieldset>
+      <fieldset><legend>Decision</legend>
+        ${radio('approve', t.reactivation ? 'Reactivate' : 'Approve', t.approve ? '→ ' + esc(stageLabel(t.approve)) + (t.reactivation && !t.knownPrevious ? ' (previous stage not recorded)' : '') : '')}
+        ${radio('hold', 'Hold', `(stays in ${here})`)}
+        ${radio('return', 'Return for revision', `(back to the proposer; stays in ${here}. Moving backward is a separate audited approval.)`)}</fieldset>
+      ${t.reactivation && !t.knownPrevious ? `<div class="cz-warn"><b>Note:</b> ${esc(REACTIVATION_UNKNOWN)}</div>` : ''}
+      <fieldset><legend>Evidence to ${t.reactivation ? 'reactivate' : 'leave ' + here}</legend>${ev.length ? ev.map((e, i) => `<div class="ev"><label><input type="checkbox" name="czEv" value="${esc(e)}" id="ev${i}"><span>${esc(e)}</span></label>
+        <label class="field" for="evr${i}"><span>Reference for this evidence (link, TASK/PROJ or document)</span></label><input type="text" id="evr${i}" data-ev="${i}" class="cz-evref"></div>`).join('') : '<p class="cz-empty">Manifestation is the last stage.</p>'}</fieldset>
       <fieldset><legend>Blockers (${blockers.length})</legend>${blockers.length ? `<ul>${blockers.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '<p>None found in the record.</p>'}</fieldset>
       <label class="field"><span>Reason (for the record)</span><textarea id="czReason" rows="2"></textarea></label>
       <label class="field"><span>Proposed by</span><input type="text" id="czProposer" placeholder="e.g. Nikao, ChatGPT, Claude"></label>
@@ -139,16 +150,17 @@ function openDetail(id, from) {
     </form>`;
   $('#czSheet').classList.add('open'); $('#czSheet').setAttribute('aria-hidden', 'false');
   $('#czClose').onclick = closeDetail; $('#czClose').focus();
-  $('#czGate').onsubmit = e => { e.preventDefault(); simulate(s, blockers); };
+  $('#czGate').onsubmit = e => { e.preventDefault(); simulate(s, blockers, prev); };
 }
 
-function simulate(s, blockers) {
+function simulate(s, blockers, prev) {
   const act = ($('input[name=czAct]:checked') || {}).value;
-  const r = evaluateGate({ session: state.session, seed: s, action: act, checks: [...document.querySelectorAll('input[name=czEv]:checked')].map(x => x.value),
+  const checks = [...document.querySelectorAll('input[name=czEv]:checked')].map(x => ({ item: x.value, ref: (document.getElementById('evr' + x.id.slice(2)) || {}).value || '' }));
+  const r = evaluateGate({ session: state.session, seed: s, action: act, checks, prevStage: prev,
     reason: $('#czReason').value, proposer: $('#czProposer').value, blockers, agreement3n1: $('#cz3n1').checked });
   const out = $('#czGateMsg');
   out.innerHTML = r.ok
-    ? `<div class="ok">✅ Simulation passed: ${esc(r.decision.action)} ${esc(r.decision.seed_number)} ${esc(stageLabel(r.decision.from_stage))} → ${esc(stageLabel(r.decision.to_stage))}. Proposed by ${esc(r.decision.proposer)}; approver ${esc(r.decision.approver)}.<br><b>Locked: nothing was saved.</b> The test gate never writes to ZERA.</div>`
+    ? `<div class="ok">✅ Simulation passed: ${esc(r.decision.action === 'approve' ? 'approve' : r.decision.action === 'hold' ? 'hold' : 'return for revision')} ${esc(r.decision.seed_number)} ${r.decision.to_stage === r.decision.from_stage ? '(stays in ' + esc(stageLabel(r.decision.from_stage)) + ')' : esc(stageLabel(r.decision.from_stage)) + ' → ' + esc(stageLabel(r.decision.to_stage))}.${r.decision.evidence.length ? ' Evidence: ' + r.decision.evidence.map(e => esc(e.ref)).join('; ') + '.' : ''} Proposed by ${esc(r.decision.proposer)}; approver ${esc(r.decision.approver)}.<br><b>Locked: nothing was saved.</b> The test gate never writes to ZERA.</div>`
     : `<div class="why" role="alert"><b>The gate stays closed:</b><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${r.agreement3n1 ? '<p>3N1 agreement is noted, but it is not authorization.</p>' : ''}<p>Nothing was saved.</p></div>`;
 }
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { DVP, DISPOSITIONS, KEYS, countBy, groupBy, reconcile, search, historyNotes, transitions, blockersFor, evaluateGate, isKing } from '../kubernesis/chazonluach/chazonluach-core.js';
+import { DVP, DISPOSITIONS, KEYS, countBy, groupBy, reconcile, search, historyNotes, transitions, blockersFor, evaluateGate, isKing, displayFor, fmtET, reactivationCondition, previousStage, evidenceFor, isVerifiedResolution } from '../kubernesis/chazonluach/chazonluach-core.js';
 const read = p => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const fixture = JSON.parse(read('kubernesis/chazonluach/approved-fixture.json'));
 const king = { user: { app_metadata: { dims_role: 'administrator' } } };
@@ -62,29 +62,33 @@ test('Z8: history is labeled incomplete; ZERA copy date is not passed off as the
   assert.match(n[0], /incomplete/); assert.match(n[0], /PROJ-0039/); assert.match(n[1], /copied into ZERA/);
   assert.equal(historyNotes({ captured_at: '2026-08-20' }, [{ changed_at: '2026-12-29T13:40:16Z' }]).length, 1);
 });
-test('Z9: one step at a time — no skipping; dispositions only return to Revelation', () => {
-  assert.deepEqual(transitions('revelation'), { approve: 'preparation', hold: 'revelation', return: null });
-  assert.deepEqual(transitions('communication'), { approve: 'implementation', hold: 'communication', return: 'preparation' });
+test('Z9: one step forward only; Return for revision keeps the current stage (no backward simulation)', () => {
+  assert.deepEqual(transitions('revelation'), { approve: 'preparation', hold: 'revelation', return: 'revelation' });
+  assert.deepEqual(transitions('communication'), { approve: 'implementation', hold: 'communication', return: 'communication' });
   assert.equal(transitions('manifestation').approve, null);
-  assert.deepEqual(transitions('deferred'), { approve: 'revelation', hold: 'deferred', return: null });
+  const r = evaluateGate({ session: king, seed: { seed_number: 'ZERA-0006', stage: 'preparation' }, action: 'return', reason: 'Needs a clearer strategy', proposer: 'ChatGPT' });
+  assert.equal(r.ok, true); assert.equal(r.decision.to_stage, 'preparation'); assert.equal(r.decision.from_stage, 'preparation');
 });
 test('Z10: gate — only Dominion1st decides; 3N1 agreement alone never authorizes', () => {
   const seed = { seed_number: 'ZERA-0006', stage: 'preparation' };
   const ev = DVP[1].evidence;
-  const r = evaluateGate({ session: reader, seed, action: 'approve', checks: ev, reason: 'r', proposer: 'Nikao', agreement3n1: true });
+  const r = evaluateGate({ session: reader, seed, action: 'approve', checks: ev.map(item => ({ item, ref: 'x' })), reason: 'r', proposer: 'Nikao', agreement3n1: true });
   assert.equal(r.ok, false); assert.equal(r.agreementCounted, false); assert.match(r.reasons.join(' '), /3N1 agreement alone is not authorization/);
   assert.equal(isKing(king), true); assert.equal(isKing(reader), false);
 });
 test('Z11: gate — Approve needs every evidence item, a reason, a proposer and no blockers', () => {
   const seed = { seed_number: 'ZERA-0006', stage: 'preparation' };
   const ev = DVP[1].evidence;
-  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: ev.slice(1), reason: 'r', proposer: 'p' }).ok, false);
-  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: ev, reason: '', proposer: 'p' }).ok, false);
-  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: ev, reason: 'r', proposer: '' }).ok, false);
-  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: ev, reason: 'r', proposer: 'p', blockers: ['x'] }).ok, false);
-  const ok = evaluateGate({ session: king, seed, action: 'approve', checks: ev, reason: 'Ready', proposer: 'Nikao' });
-  assert.equal(ok.ok, true); assert.deepEqual(ok.decision, { seed_number: 'ZERA-0006', action: 'approve', from_stage: 'preparation', to_stage: 'communication', reason: 'Ready', proposer: 'Nikao', approver: 'Dominion1st' });
-  assert.equal(evaluateGate({ session: king, seed: { seed_number: 'Z', stage: 'revelation' }, action: 'return', reason: 'r', proposer: 'p' }).ok, false);
+  const refd = ev.map((item, i) => ({ item, ref: 'TASK-09' + i }));
+  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: refd.slice(1), reason: 'r', proposer: 'p' }).ok, false);
+  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: refd, reason: '', proposer: 'p' }).ok, false);
+  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: refd, reason: 'r', proposer: '' }).ok, false);
+  assert.equal(evaluateGate({ session: king, seed, action: 'approve', checks: refd, reason: 'r', proposer: 'p', blockers: ['x'] }).ok, false);
+  const noRef = evaluateGate({ session: king, seed, action: 'approve', checks: ev.map(item => ({ item, ref: ' ' })), reason: 'r', proposer: 'p' });
+  assert.equal(noRef.ok, false); assert.match(noRef.reasons.join(' '), /needs a reference/);
+  const ok = evaluateGate({ session: king, seed, action: 'approve', checks: refd, reason: 'Ready', proposer: 'Nikao' });
+  assert.equal(ok.ok, true); assert.deepEqual(ok.decision, { seed_number: 'ZERA-0006', action: 'approve', from_stage: 'preparation', to_stage: 'communication', reason: 'Ready', proposer: 'Nikao', approver: 'Dominion1st', evidence: refd });
+  assert.equal(evaluateGate({ session: king, seed: { seed_number: 'Z', stage: 'manifestation' }, action: 'approve', reason: 'r', proposer: 'p' }).ok, false);
 });
 test('Z12: a flagged seed carries its flag as a blocker', () => {
   const r = reconcile(live, fixture);
@@ -112,4 +116,63 @@ test('Z15: placed under KUBERNĒSIS in the DOME menu, not under RHEMA or the pri
   assert.ok(nav.slice(nav.indexOf("label: 'ENTERPRISE / SYSTEM'")).includes("'kubernesis/chazonluach/'"));
   assert.ok(!nav.slice(nav.indexOf("label: 'PRIMARY DOME MODULES'"), nav.indexOf("label: 'ENTERPRISE / SYSTEM'")).includes('chazonluach'));
   assert.ok(!read('rhema/index.html').includes('chazonluach'));
+});
+
+test('Z16: Approved view shows ZERA-0019 narrowed scope only; Live keeps the original record and its flag', () => {
+  const seed = { seed_number: 'ZERA-0019', title: 'DMI mail future options: dedicated DMI address and near-real-time inbound (Gmail push)', description: 'dmi@dominion1st.org is only a proposal; Gmail push…' };
+  const a = displayFor(seed, fixture, 'approved');
+  assert.equal(a.title, 'Near-Real-Time DMI Mail Intelligence'); assert.equal(a.narrowed, true);
+  assert.ok(!/dedicated DMI address\b(?! proposal is outside)/.test(a.title));
+  const l = displayFor(seed, fixture, 'live');
+  assert.equal(l.title, seed.title); assert.equal(l.description, seed.description); assert.equal(l.narrowed, false);
+  assert.ok(reconcile(live, fixture).flags.some(f => f.kind === 'scope' && f.seed === 'ZERA-0019'));
+  assert.deepEqual(displayFor({ seed_number: 'ZERA-0006', title: 'T', description: 'D' }, fixture, 'approved'), { title: 'T', description: 'D', narrowed: false, note: null });
+  assert.deepEqual(search(live.map(x => ({ ...x, alt_title: displayFor(x, fixture, 'approved').title })), [], 'near-real-time').map(s => s.seed_number), ['ZERA-0019']);
+});
+test('Z17: reactivation uses the previous stage when history shows it; otherwise Revelation with a confirmation item', () => {
+  const seed = { seed_number: 'Z', stage: 'deferred' };
+  const hist = [{ to_stage: 'deferred', from_stage: 'preparation', changed_at: '2026-12-30T15:00:00Z' }];
+  assert.equal(previousStage(seed, hist), 'preparation');
+  assert.equal(transitions('deferred', 'preparation').approve, 'preparation');
+  assert.equal(previousStage(seed, [{ to_stage: 'deferred', from_stage: null }]), null);
+  const t = transitions('deferred', null); assert.equal(t.approve, 'revelation'); assert.equal(t.knownPrevious, false); assert.equal(t.return, 'deferred');
+  assert.ok(evidenceFor(seed, null).some(e => /previous stage is not recorded/.test(e)));
+  assert.ok(!evidenceFor(seed, 'preparation').some(e => /previous stage/.test(e)));
+  assert.equal(previousStage({ stage: 'preparation' }, hist), null);
+});
+test('Z18: Deferred detail shows review trigger/date, or says the reactivation condition is not recorded', () => {
+  assert.deepEqual(reactivationCondition({}), [['Reactivation condition', 'Reactivation condition not recorded.']]);
+  assert.deepEqual(reactivationCondition({ review_trigger: 'After the DIMS finish line', review_date: '2027-02-01' }), [['Review trigger', 'After the DIMS finish line'], ['Review date', '2027-02-01']]);
+});
+test('Z19: history times are always Eastern Time', () => {
+  assert.equal(fmtET('2026-12-29T13:40:16.532902+00:00'), 'Dec 29, 2026, 8:40 AM ET');
+  assert.equal(fmtET('2026-07-04T16:00:00Z'), 'Jul 4, 2026, 12:00 PM ET');
+  assert.match(historyNotes({ legacy_ref: 'TASK-0083' }, [{ changed_at: '2026-12-29T13:40:16Z' }])[0], /8:40 AM ET/);
+  assert.equal(historyNotes({ captured_at: '2026-12-28' }, [{ changed_at: '2026-12-29T03:00:00Z' }]).length, 2, 'uses the Eastern date, not UTC');
+});
+test('Z20: fixture scope and closure flags cannot disappear without verified reconciliation evidence', () => {
+  assert.ok(fixture.scope['ZERA-0019'], 'ZERA-0019 scope flag must stay in the fixture');
+  assert.ok(fixture.record_flags.some(r => r.ref === 'TASK-0298'), 'TASK-0298 closure flag must stay in the fixture');
+  assert.equal(isVerifiedResolution(fixture.scope['ZERA-0019'].resolution), false);
+  assert.equal(isVerifiedResolution(fixture.record_flags.find(r => r.ref === 'TASK-0298').resolution), false);
+  const partial = JSON.parse(JSON.stringify(fixture)); partial.scope['ZERA-0019'].resolution = { evidence: 'x', verified_by: '' };
+  partial.record_flags[0].resolution = { evidence: 'TASK-0373 note', verified_by: 'ChatGPT' };
+  const r = reconcile(live, partial);
+  assert.ok(r.flags.some(f => f.kind === 'scope' && /without full verification evidence/.test(f.text)));
+  assert.ok(r.flags.some(f => f.kind === 'record' && /without full verification evidence/.test(f.text)));
+  const done = JSON.parse(JSON.stringify(fixture)); done.scope['ZERA-0019'].resolution = { evidence: 'ZERA-0019 narrowed in ZERA', verified_by: 'ChatGPT', verified_at: '2027-01-02' };
+  assert.ok(!reconcile(live, done).flags.some(f => f.kind === 'scope'));
+});
+test('Z21: TASK-0298 flag documents each original requirement from the records and keeps the closure uncertified', () => {
+  const f = reconcile(live, fixture).flags.find(x => x.ref === 'TASK-0298');
+  assert.match(f.text, /not certified/);
+  const items = f.requirements.map(q => q.item).join(' | ');
+  for (const k of ['spelling', 'approves', 'DIMS-DSN-0001 v3', 'hotspots', 'clockwise']) assert.ok(items.includes(k), k);
+  assert.ok(f.requirements.filter(q => q.disposition === 'Not recorded.').length >= 3);
+  assert.ok(f.requirements.some(q => /TASK-0373 item \(4\)/.test(q.disposition)));
+});
+test('Z22: the gate takes an evidence reference beside each checkbox and stays locked', () => {
+  const src = read('kubernesis/chazonluach/chazonluach.js');
+  assert.match(src, /Reference for this evidence/); assert.match(src, /Locked · test simulation · nothing is saved/);
+  assert.match(src, /Return for revision/); assert.match(src, /fmtET\(h\.changed_at\)/);
 });

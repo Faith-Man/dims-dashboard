@@ -1,5 +1,5 @@
 {
-  "_about": "CHAZONLUACH approved fixture (TASK-0083, Screen Design Specification v1.0, test only). Seed numbers and approved dispositions only: seed content stays private in ZERA (signed-in read). The screen compares live ZERA against this and flags differences; it never corrects either side.",
+  "_about": "CHAZONLUACH approved fixture (TASK-0083, Screen Design Specification v1.0, test only). Seed numbers, approved dispositions and approved scope only: seed content stays private in ZERA (signed-in read). The screen compares live ZERA against this and flags differences; it never corrects either side. A scope or record flag below stays on screen until its `resolution` carries evidence, verified_by and verified_at.",
   "approved_at": "2026-12-29",
   "approved_by": "3N1 reconciliation (ChatGPT DOME Continuity Record, 2026-12-29 11:37 AM ET)",
   "total": 15,
@@ -14,13 +14,25 @@
   "scope": {
     "ZERA-0019": {
       "approved": "Near-Real-Time DMI Mail Intelligence only",
-      "live_issue": "The live record also includes a dedicated-email (dmi@) proposal, which is outside the approved scope."
+      "approved_title": "Near-Real-Time DMI Mail Intelligence",
+      "approved_description": "Near-real-time inbound mail for DMI (for example Gmail push through users.watch and Pub/Sub), only if near-real-time inbound is wanted. Narrowed from the live record's own text; the dedicated DMI address proposal is outside this approved scope and is kept only in the original record.",
+      "live_issue": "The live record also includes a dedicated-email (dmi@) proposal, which is outside the approved scope.",
+      "resolution": null
     }
   },
   "record_flags": [
     {
       "ref": "TASK-0298",
-      "issue": "Closure evidence incomplete: the artwork handoff to TASK-0373 is noted but not yet re-verified by ChatGPT. Treat the closure as not certified."
+      "issue": "Closure not certified. TASK-0373 references TASK-0298 (handoff), but the original requirements are not all disposed of in the records.",
+      "requirements": [
+        { "item": "Re-make the ring image with 01–04 on the right, clockwise", "disposition": "Conditional only: TASK-0299 says the Firmament concept \"would supersede\" TASK-0298; TASK-0299 is still in progress and no concept has been picked." },
+        { "item": "Check every spelling", "disposition": "Not recorded." },
+        { "item": "Owner approves the new art", "disposition": "Not recorded." },
+        { "item": "Save as DIMS-DSN-0001 v3 in DIMS-v3 › Design; mark v2 SUPERSEDED", "disposition": "Not recorded." },
+        { "item": "Re-map the RAQIA hotspots (DIMS-RUN-0004 step 5)", "disposition": "Carried: TASK-0373 item (4) covers the click maps still on the old numbering; it needs an artwork/approval decision." },
+        { "item": "The numbering itself (02 NESHAMAH, 03 TETELESTAI …)", "disposition": "Out of date: the current DOME order is 02 RHEMA, 03 OrEl … 08 TETELESTAI." }
+      ],
+      "resolution": null
     }
   ]
 }

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHAZONLUACH™ — Divine Vision Process (DVP) · KUBERNĒSIS™</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../dims-shared.css">
+<style>
+:root{--navy:#050b3d;--royal:#0c1475;--gold:#d6b75d;--gold2:#eac66b;--ink:#14213d;--muted:#64708b}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(180deg,#eef3ff,#f7f4ea);color:var(--ink);font-family:Inter,Arial,sans-serif}
+.cz-head{background:linear-gradient(125deg,var(--navy),var(--royal) 55%,#3b1a8f);color:#fff;border-bottom:3px solid var(--gold);padding:18px clamp(14px,3vw,34px);position:relative;overflow:hidden}
+.cz-head:after{content:"";position:absolute;right:-80px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(234,198,107,.4),transparent 70%);pointer-events:none}
+.cz-kicker{font:800 .72rem/1.3 Inter,Arial,sans-serif;letter-spacing:.14em;color:var(--gold2)}
+.cz-head h1{margin:.25rem 0 0;font:700 clamp(1.7rem,4.5vw,2.6rem)/1.05 Georgia,serif;letter-spacing:.06em}
+.cz-sub{font:600 1rem/1.4 Georgia,serif;color:#dce8ff;margin-top:4px}
+.cz-test{display:inline-block;margin-top:10px;background:#fff8e6;color:#5a4410;border:2px dashed var(--gold);border-radius:999px;padding:5px 12px;font-weight:800;font-size:.78rem}
+.cz-about{margin-top:12px;border:1px solid rgba(234,198,107,.55);border-radius:12px;background:rgba(255,255,255,.06);position:relative;z-index:1}
+.cz-about summary{padding:10px 14px;cursor:pointer;font-weight:800;color:var(--gold2)}
+.cz-about .in{padding:0 14px 14px;line-height:1.6}
+.cz-verse{margin:8px 0;padding:12px 16px;border-radius:10px;background:#fbf6e6;border:1px solid #ecd9a0;font:italic 1.05rem/1.55 Georgia,serif;color:#3a2a03}
+.cz-verse cite{display:block;margin-top:6px;font:700 .85rem Inter,Arial,sans-serif;font-style:normal;color:#9c7416}
+.cz-word{color:#fff}.cz-word b{color:var(--gold2)}
+.cz-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px clamp(14px,3vw,34px);background:#fff;border-bottom:1px solid #c8d8ff}
+.cz-crumb{font-weight:800;color:var(--royal)}.cz-crumb a{color:var(--royal)}
+.cz-status{margin-left:auto;font-size:.85rem;color:var(--muted)}
+.cz-btn{font:inherit;font-weight:800;border-radius:9px;padding:8px 12px;border:1px solid #c8d8ff;background:#fff;color:var(--royal);cursor:pointer;min-height:38px}
+.cz-btn.primary{background:var(--royal);color:#fff;border-color:var(--royal)}
+.cz-btn.gold{background:linear-gradient(135deg,#f3d77f,#d6b75d);color:#2b1d00;border-color:#b8952f}
+.cz-btn:disabled{opacity:.5;cursor:not-allowed}
+.cz-wrap{padding:16px clamp(10px,2.5vw,28px)}
+.cz-counts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cz-chip{background:#fff;border:1px solid #d7e2fb;border-radius:999px;padding:5px 11px;font-weight:800;font-size:.8rem;color:var(--royal)}
+.cz-board{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.cz-col{background:#fff;border:1px solid #d7e2fb;border-radius:14px;min-height:160px;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(12,20,117,.06)}
+.cz-col header{padding:10px 12px;border-radius:14px 14px 0 0;color:#fff}
+.cz-col header h2{margin:0;font:700 1rem/1.2 Georgia,serif;display:flex;justify-content:space-between;gap:6px}
+.cz-col header p{margin:3px 0 0;font-size:.76rem;opacity:.9}
+.cz-col .list{padding:10px;display:grid;gap:8px;align-content:start}
+.s-revelation header{background:linear-gradient(135deg,#6a35c7,#9d6bf0)}
+.s-preparation header{background:linear-gradient(135deg,#0c6fb8,#38a3e8)}
+.s-communication header{background:linear-gradient(135deg,#0d8a6b,#2fc28f)}
+.s-implementation header{background:linear-gradient(135deg,#c06a0a,#f0a43a)}
+.s-manifestation header{background:linear-gradient(135deg,#a97800,#e9c35b)}
+.s-deferred header{background:linear-gradient(135deg,#4b5876,#7c89a8)}
+.s-retired header{background:linear-gradient(135deg,#5a5a5a,#8d8d8d)}
+.cz-card{text-align:left;width:100%;background:#fbfcff;border:1px solid #dbe5fb;border-left:5px solid var(--gold);border-radius:10px;padding:9px 10px;cursor:pointer;font:inherit;color:var(--ink)}
+.cz-card:hover,.cz-card:focus{outline:2px solid #8eb4ef;background:#fff}
+.cz-card .n{font:800 .72rem Inter,Arial,sans-serif;letter-spacing:.06em;color:#9c7416}
+.cz-card .t{font-weight:700;line-height:1.3;margin-top:2px}
+.cz-card .m{font-size:.75rem;color:var(--muted);margin-top:4px}
+.cz-empty{color:var(--muted);font-size:.85rem;padding:6px 2px}
+.cz-holding{margin-top:16px}
+.cz-holding h3{margin:0 0 8px;font:700 1.05rem Georgia,serif;color:var(--royal)}
+.cz-holding .cz-board{grid-template-columns:repeat(2,minmax(240px,1fr))}
+.cz-note{background:#fff;border:1px dashed #b9c9ee;border-radius:14px;padding:16px;line-height:1.55}
+.cz-drawer{position:fixed;inset:0;background:rgba(5,11,61,.6);display:none;z-index:50}
+.cz-drawer.open{display:block}
+.cz-panel{position:absolute;right:0;top:0;bottom:0;width:min(560px,100%);background:#fff;overflow:auto;border-left:4px solid var(--gold);box-shadow:-12px 0 34px rgba(5,11,61,.3)}
+.cz-panel header{background:linear-gradient(125deg,var(--navy),var(--royal));color:#fff;padding:16px 18px;position:sticky;top:0}
+.cz-panel header .n{color:var(--gold2);font-weight:800;letter-spacing:.08em;font-size:.78rem}
+.cz-panel header h2{margin:4px 0 0;font:700 1.25rem/1.3 Georgia,serif}
+.cz-panel .close{position:absolute;right:12px;top:12px;background:#fff;color:var(--royal);border:0;border-radius:999px;width:36px;height:36px;font-size:1.2rem;font-weight:800;cursor:pointer}
+.cz-sec{padding:12px 18px;border-bottom:1px solid #eef2fb}
+.cz-sec h3{margin:0 0 6px;font:800 .74rem Inter,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9c7416}
+.cz-sec .txt{white-space:pre-wrap;line-height:1.55}
+.cz-kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:.9rem}.cz-kv dt{font-weight:800;color:var(--royal)}.cz-kv dd{margin:0}
+.cz-hist{list-style:none;margin:0;padding:0}.cz-hist li{border-left:3px solid #9d6bf0;padding:4px 0 8px 10px;margin-left:4px}
+.cz-hist .w{font-size:.78rem;color:var(--muted)}
+.cz-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:800;color:#fff}
+.cz-gate{background:linear-gradient(180deg,#fffaf0,#fff);border-top:3px solid var(--gold)}
+.cz-gate label{display:block;font-size:.78rem;font-weight:800;color:var(--royal);margin:8px 0 3px}
+.cz-gate select,.cz-gate input,.cz-gate textarea{width:100%;font:inherit;padding:9px;border:1px solid #b9c7dc;border-radius:8px}
+.cz-gate .why{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fdecec;color:#8a1c1c;font-size:.86rem}
+.cz-gate .ok{margin:8px 0 0;padding:10px;border-radius:8px;background:#e9f8ef;color:#0e5a2f;font-size:.88rem;line-height:1.5}
+.cz-gate .locked{padding:10px;border-radius:8px;background:#eef2fb;color:#3b4a6b;font-size:.88rem}
+@media(max-width:700px){.cz-board{grid-template-columns:repeat(5,minmax(78vw,1fr));scroll-snap-type:x mandatory}.cz-col{scroll-snap-align:start}.cz-holding .cz-board{grid-template-columns:1fr}.cz-kv{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="cz-head">
+  <div class="cz-kicker">KUBERNĒSIS™ · GOVERNANCE &amp; COMMAND</div>
+  <h1>CHAZONLUACH™</h1>
+  <div class="cz-sub">Divine Vision Process (DVP) · the ZERA seed board</div>
+  <span class="cz-test">TEST SITE · reads ZERA live · saves nothing</span>
+  <details class="cz-about"><summary>About CHAZONLUACH™</summary><div class="in">
+    <p class="cz-word"><b>Hebrew:</b> חָזוֹן <i>chazon</i> (H2377, “vision”) + לוּחַ <i>luach</i> (H3871, “table, tablet”): the vision written plain upon tables.</p>
+    <div class="cz-verse">“And the LORD answered me, and said, Write the vision, and make it plain upon tables, that he may run that readeth it.”<cite>Habakkuk 2:2 (KJV)</cite></div>
+    <p class="cz-word">Each idea is a ZERA seed. It moves through the five DVP stages: Revelation → Preparation → Communication → Implementation → Manifestation. Only the King moves a seed forward. TETELESTAI receives only work the King promotes into execution.</p>
+  </div></details>
+</header>
+<div class="cz-bar">
+  <span class="cz-crumb"><a href="../../dashboard-v3-current.html">KUBERNĒSIS™</a> › CHAZONLUACH™</span>
+  <button type="button" class="cz-btn" id="czReload">↻ Reload</button>
+  <span class="cz-status" id="czStatus" aria-live="polite">Loading…</span>
+</div>
+<main class="cz-wrap" id="czMain"><div class="cz-note">Loading the ZERA seeds…</div></main>
+<div class="cz-drawer" id="czDrawer" aria-hidden="true"><aside class="cz-panel" role="dialog" aria-modal="true" aria-labelledby="czDetailTitle" id="czPanel"></aside></div>
+<script type="module" src="./chazonluach.js?v=20261229a"></script>
+<script src="../../dome-global-nav.js" defer></script>
+</body>
+</html>

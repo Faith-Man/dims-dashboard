@@ -31,6 +31,8 @@
       items: [
         ['Mission Control', 'mission-control.html'],
         ['KUBERNĒSIS™ Gateway', 'dashboard-v3-current.html'],
+        // CHAZONLUACH™ vision board sits under KUBERNĒSIS governance/command (King ruling 2026-12-29, TASK-0083).
+        ['KUBERNĒSIS™ › CHAZONLUACH™ Vision Board', 'kubernesis/chazonluach/'],
         ['DSCC — Dominion System Command Center', 'system-health.html'],
         ['Institutional Queue', 'institutional-queue.html'],
         ['Executive Dashboard', 'executive-dashboard.html'],

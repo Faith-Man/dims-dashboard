@@ -15,7 +15,7 @@ export const runDigest = (b, ctx) => sha256Hex(canonical({ b, ctx }));
 // state: 'match' | 'mismatch' | 'none' (saved before digests existed) | 'error'
 export async function checkRun(meta) {
   if (!meta || !meta.b || !meta.ctx) return { state: 'error', text: 'Saved-run check: run data missing' };
-  if (!meta.digest) return { state: 'none', text: 'Saved-run check: not available for this run (saved before Dec 30, 2026)' };
+  if (!meta.digest) return { state: 'none', text: 'Saved-run check: not available for this run (saved before this check was added on Dec 30, 2026; the next 6:00 AM run carries it)' };
   try {
     const d = await runDigest(meta.b, meta.ctx);
     return d === meta.digest

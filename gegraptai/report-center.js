@@ -8,7 +8,7 @@ import { ruleB } from '/assets/dome-rule-b.js?v=20261220'; // Rule B counting (D
 import { SHARED_WRITES_ENABLED, guardedWrite } from '/assets/dome-write-guard.js?v=20261220a'; // ruling E2: no shared writes on RAQIA
 import { HEADINGS, MSG } from '/assets/rhema-validate.js?v=20261220a'; // A1 v1.2 B4 exact headings, B3.5/B10 exact wording
 import { deliveryStatus } from './ddbb-delivery-status.js?v=20261230a';
-import { checkRun } from '/assets/ddbb-integrity.js?v=20261230a'; // TASK-0011: shown run = saved run // TASK-0011: delivery status from evidence, not old notes
+import { checkRun } from '/assets/ddbb-integrity.js?v=20261230b'; // TASK-0011: shown run = saved run // TASK-0011: delivery status from evidence, not old notes
 // Generate labels (A1 v1.2 B10): on the test branch Generate builds a browser-only preview and writes nothing.
 const GEN = SHARED_WRITES_ENABLED
   ? { btn: '▶ Generate now', bar: ' Generate', title: 'Generate now', aria: 'Generate now — write a new run of today’s briefing' }

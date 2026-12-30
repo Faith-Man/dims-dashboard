@@ -15,6 +15,7 @@
 //      published-briefing table or the shared runs table the production page reads (A1/TASK-0378 T-SC5).
 // The GEGRAPTAI page writes the document from this saved snapshot, so it reads the same on every device and re-read.
 import { ruleB } from '../assets/dome-rule-b.js';
+import { runDigest } from '../assets/ddbb-integrity.js'; // saved-render integrity (TASK-0011)
 
 const TZ = 'America/New_York';
 export const RUN_ATTEMPTS = 2; // bounded: one build plus one retry
@@ -161,7 +162,7 @@ export async function handleScheduledDDBB(request, env, inner) {
     try {
       const { b, ctx, seconds } = await buildScheduledRun(inner, env, origin, ny);
       const sub = `Scheduled delivery · Run ${ny.id} · built ${ny.time} ET by the DIMS server from live module records (${trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM timer'}) · test site · reads the same every time`;
-      const row = await db.insert('ddbb_test_runs', { run_id: ny.id, run_date: ny.date, trigger, sub, meta: { b, ctx, version: 'ddbb-scheduled-v2', seconds, attempt } });
+      const row = await db.insert('ddbb_test_runs', { run_id: ny.id, run_date: ny.date, trigger, sub, meta: { b, ctx, version: 'ddbb-scheduled-v2', seconds, attempt, digest: await runDigest(b, ctx) } });
       console.log(JSON.stringify({ event: 'ddbb_scheduled_run', run_id: ny.id, trigger, seconds, attempt, logos: !!b.logos_scripture_text, rhema: !!b._rhemaWord, composed: !!b._composed }));
       return json({ ok: true, run_id: row.run_id, run_date: row.run_date, trigger, seconds, attempt, logos: b.logos_scripture_ref || null, rhema_verified: !!b._rhemaWord, composed: !!b._composed, compose_reason: b._composeReason || null, open_projects: ctx.projects.length, open_tasks: ctx.tasks.length, awaiting: ctx.awaiting.length, overdue: ctx.overdue.length });
     } catch (e) {

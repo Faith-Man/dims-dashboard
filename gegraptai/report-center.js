@@ -7,7 +7,8 @@ import { present } from './ddbb-present.js?v=20261230a'; // mobile presentation 
 import { ruleB } from '/assets/dome-rule-b.js?v=20261220'; // Rule B counting (Dominion1st 2026-12-19, TASK-0378)
 import { SHARED_WRITES_ENABLED, guardedWrite } from '/assets/dome-write-guard.js?v=20261220a'; // ruling E2: no shared writes on RAQIA
 import { HEADINGS, MSG } from '/assets/rhema-validate.js?v=20261220a'; // A1 v1.2 B4 exact headings, B3.5/B10 exact wording
-import { deliveryStatus } from './ddbb-delivery-status.js?v=20261230a'; // TASK-0011: delivery status from evidence, not old notes
+import { deliveryStatus } from './ddbb-delivery-status.js?v=20261230a';
+import { checkRun } from '/assets/ddbb-integrity.js?v=20261230a'; // TASK-0011: shown run = saved run // TASK-0011: delivery status from evidence, not old notes
 // Generate labels (A1 v1.2 B10): on the test branch Generate builds a browser-only preview and writes nothing.
 const GEN = SHARED_WRITES_ENABLED
   ? { btn: '▶ Generate now', bar: ' Generate', title: 'Generate now', aria: 'Generate now — write a new run of today’s briefing' }
@@ -1013,7 +1014,8 @@ async function loadRun() {
     try {
       const { data } = await sb.from('ddbb_test_runs').select('run_id,run_date,generated_at,sub,meta,trigger').order('generated_at', { ascending: false }).limit(1);
       const r = data && data[0];
-      if (r && r.meta && r.meta.b && r.meta.ctx) cands.push({ server: true, trigger: r.trigger, date: r.run_date, id: r.run_id, sub: r.sub, html: null, b: r.meta.b, ctx: r.meta.ctx, at: r.generated_at });
+      // Integrity is checked on the data exactly as loaded, before anything renders or changes it.
+      if (r && r.meta && r.meta.b && r.meta.ctx) cands.push({ server: true, trigger: r.trigger, date: r.run_date, id: r.run_id, sub: r.sub, html: null, b: r.meta.b, ctx: r.meta.ctx, at: r.generated_at, integrity: await checkRun(r.meta) });
     } catch { /* table not reachable: keep the other runs */ }
   }
   if (local && local.at) cands.push(local);
@@ -1198,6 +1200,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
     show('view');
     if (held.server && !held.html) { await ensureKJV(); held.html = await serverRunHTML(held); }
     if (held.date !== todayISO()) held.sub = `${held.sub} · <strong>latest run (${esc(longDate(held.date))})</strong> — tap ${esc(GEN.btn)} for today`;
+    if (held.integrity && !held._intShown) { held._intShown = true; held.sub = `${held.sub} · ${held.integrity.state === 'mismatch' ? `<strong class="wr-bad">${esc(held.integrity.text)}</strong>` : esc(held.integrity.text)}`; }
     const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
     viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, held.preview ? previewBanner(held.html) : held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">${esc(GEN.btn)}</button>`, { ddbb: true });
     wireDDBB(held.b, held); enhanceKPIs(held); return;

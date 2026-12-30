@@ -76,3 +76,30 @@ test('D11: proposed per-date uniqueness SQL is a proposal only, additive, with r
   assert.match(sql, /where trigger = 'scheduled-6am'/); assert.match(sql, /Rollback: drop index if exists/);
   assert.ok(!/\b(delete|update|truncate|alter table)\b/i.test(sql.replace(/--.*$/gm, '')));
 });
+
+test('D12: Listen, Pause/Resume and the length buttons are at least 44px tall on phones', () => {
+  const css = read('gegraptai/ddbb-present.css');
+  for (const r of [/\.dp \.wr-mode\{min-height:44px;/, /\.dp \.dp-segbtn\{min-height:44px;/, /\.dp \.dp-tools \.wr-listen\{min-height:44px;/, /\.dp \.dp-tools \.wr-listen\{width:44px;/]) assert.match(css, r);
+  assert.ok(!/min-height:(3\d|40)px/.test(css.match(/\.dp \.(wr-mode|dp-segbtn|dp-tools \.wr-listen)\{[^}]*\}/g).join('')));
+  assert.match(read('gegraptai/index.html'), /\.wr-mode\{[^}]*min-height:44px\}/);
+});
+
+import { canonical, runDigest, checkRun } from '../assets/ddbb-integrity.js';
+test('D13: integrity digest ignores key order (jsonb reorders keys) but catches any change', async () => {
+  const b = { logos_scripture_ref: 'Matthew 9:37-38 (KJV)', title: 'A Plentiful Harvest Requires Labourers', n: [1, 2.5, { z: 1, a: 2 }] };
+  const ctx = { tasks: [{ id: 't1', title: 'x' }], projects: [] };
+  const reordered = { n: [1, 2.5, { a: 2, z: 1 }], title: b.title, logos_scripture_ref: b.logos_scripture_ref };
+  assert.equal(canonical(b), canonical(reordered));
+  const d = await runDigest(b, ctx);
+  assert.match(d, /^[0-9a-f]{64}$/);
+  assert.equal((await checkRun({ b: reordered, ctx: { projects: [], tasks: [{ title: 'x', id: 't1' }] }, digest: d })).state, 'match');
+  assert.equal((await checkRun({ b: { ...b, title: 'Changed' }, ctx, digest: d })).state, 'mismatch');
+  assert.equal((await checkRun({ b, ctx })).state, 'none', 'runs saved before digests existed say so');
+  assert.equal((await checkRun(null)).state, 'error');
+});
+test('D14: the server saves the digest; the page checks it on the data as loaded, before rendering', () => {
+  assert.match(read('src/ddbb-scheduled.js'), /digest: await runDigest\(b, ctx\)/);
+  const rc = read('gegraptai/report-center.js');
+  assert.match(rc, /integrity: await checkRun\(r\.meta\)/);
+  assert.match(rc, /held\.integrity\.state === 'mismatch'/);
+});

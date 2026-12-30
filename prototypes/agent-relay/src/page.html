@@ -181,10 +181,15 @@ var voices=[], VKEY='relayVoices', SELS={claude:'vClaude',chatgpt:'vChatgpt'};
 var ODD=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|eddy|flo|fred|good news|grandma|grandpa|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
 var LIKED=['ava','evan','zoe','nathan','allison','tom','samantha','daniel','karen','moira','google us english','google uk english male','microsoft'];
 function vid(v){return (v.voiceURI||v.name)+'|'+v.lang;}
-function savedVoices(){try{return JSON.parse(localStorage.getItem(VKEY)||'{}')||{};}catch(e){return {};}}
+// Choices live in memory first, so a browser that refuses storage still honors them until the page closes.
+var picks=null,saveFailed=false;
+function savedVoices(){if(picks)return picks;try{picks=JSON.parse(localStorage.getItem(VKEY)||'{}')||{};}catch(e){picks={};}return picks;}
+// Only a voice that says it runs on the device counts as the device's own. Anything else is labeled online.
+function isLocal(v){return v.localService===true;}
 function pickVoices(){var all=(window.speechSynthesis&&speechSynthesis.getVoices())||[];var en=all.filter(function(v){return /^en/i.test(v.lang);});
   voices=en.length?en:all;drawVoices();}
-function plainVoices(){var p=voices.filter(function(v){return !ODD.test(v.name||'');});return p.length?p:voices;}
+function plainVoices(){return voices.filter(function(v){return isLocal(v)&&!ODD.test(v.name||'');});}
+// With no ordinary on-device voice there is no default: he must choose, and until then answers stay as text.
 // Claude keeps the first ordinary voice. ChatGPT gets the best-known different one, never whatever sits mid-list.
 function defaultVoice(agent){var p=plainVoices(),first=p[0]||null;if(agent==='claude'||!first)return first;
   var taken=chosen('claude')||first,rest=p.filter(function(v){return vid(v)!==vid(taken);});
@@ -194,21 +199,27 @@ function chosen(agent){var id=savedVoices()[agent];if(!id)return null;for(var i=
 function voiceFor(agent){return chosen(agent)||defaultVoice(agent);}
 // Says so plainly when a saved voice is gone or both agents would sound the same. It never pretends a voice is there.
 function voiceWarnings(){if(!voices.length)return [];var out=[],s=savedVoices();
-  Object.keys(SELS).forEach(function(a){if(s[a]&&!chosen(a))out.push('The voice you chose for '+NAMES[a]+' is not on this device now, so '+voiceFor(a).name+' is used instead.');});
-  if(vid(voiceFor('claude'))===vid(voiceFor('chatgpt')))out.push('Claude and ChatGPT are using the same voice.');return out;}
+  Object.keys(SELS).forEach(function(a){if(s[a]&&!chosen(a))out.push('The voice you chose for '+NAMES[a]+' is not on this device now, so '+(voiceFor(a)?voiceFor(a).name+' is used instead.':'its answers will show as text only.'));
+    else if(!voiceFor(a))out.push('No ordinary voice was found for '+NAMES[a]+'. Choose one, or its answers will show as text only.');
+    else if(!isLocal(voiceFor(a)))out.push(NAMES[a]+' is set to an online voice: the words it speaks go to your browser\'s voice service.');});
+  var c=voiceFor('claude'),g=voiceFor('chatgpt');if(c&&g&&vid(c)===vid(g))out.push('Claude and ChatGPT are using the same voice.');
+  if(saveFailed)out.push('This browser would not save your choice, so it lasts only until you close the page.');return out;}
 function drawVoices(){
   Object.keys(SELS).forEach(function(agent){var s=$(SELS[agent]);if(!s)return;s.innerHTML='';
+    if(!voiceFor(agent)&&voices.length){var none=document.createElement('option');none.value='';none.textContent='Choose a voice (text only for now)';s.appendChild(none);}
     var plain=plainVoices(),list=plain.concat(voices.filter(function(v){return plain.indexOf(v)<0;}));
-    list.forEach(function(v){var o=document.createElement('option');o.value=vid(v);o.textContent=v.name+' ('+v.lang+')'+(plain.indexOf(v)<0?' · novelty':'');s.appendChild(o);});
-    var v=voiceFor(agent);s.value=v?vid(v):'';s.disabled=!voices.length;});
+    list.forEach(function(v){var o=document.createElement('option');o.value=vid(v);o.textContent=v.name+' ('+v.lang+')'+(ODD.test(v.name||'')?' · novelty':'')+(isLocal(v)?'':' · online');s.appendChild(o);});
+    var v=voiceFor(agent);s.value=v?vid(v):'';s.disabled=!voices.length;$(agent==='claude'?'tClaude':'tChatgpt').disabled=!v||!isLocal(v);});
   $('voiceWarn').textContent=voiceWarnings().join(' ');
   if(!voices.length)$('voiceHint').textContent='This device has not offered any voices yet. Answers will still show as text.';
-  else $('voiceHint').textContent='These are your device\'s own voices. "Hear it" is free. Your choices stay on this device.';}
-function saveVoice(agent,id){var s=savedVoices();s[agent]=id;try{localStorage.setItem(VKEY,JSON.stringify(s));}catch(e){$('voiceHint').textContent='This browser would not save the choice, so it lasts only until you close the page.';}drawVoices();}
+  else $('voiceHint').textContent='"Hear it" is free and works for voices on this device. Voices marked online cannot be previewed here. Your choices stay on this device.';}
+function saveVoice(agent,id){var s=savedVoices();if(id)s[agent]=id;else delete s[agent];try{localStorage.setItem(VKEY,JSON.stringify(s));saveFailed=false;}catch(e){saveFailed=true;}drawVoices();}
+// A cut-off is normal; anything else is a real failure and is said out loud on the page.
+function voiceFailed(agent,e){var c=e&&e.error;if(c==='canceled'||c==='interrupted')return;status('The voice for '+NAMES[agent]+' did not play'+(c?' ('+c+')':'')+'. The answer is shown as text.');}
 var sample=false;
 function stopSample(){if(!sample)return false;sample=false;try{speechSynthesis.cancel();}catch(e){}return true;}
-function hearVoice(agent){if(!window.speechSynthesis||!voices.length)return;if(speech.resolve){status('Wait until the answer finishes, or tap Stop, then try the voice.');return;}
-  try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance('This is '+NAMES[agent]+'. Over.');var v=voiceFor(agent);if(v){u.voice=v;u.lang=v.lang;}u.pitch=1;u.rate=1;sample=u;u.onend=u.onerror=function(){if(sample===u)sample=false;};speechSynthesis.speak(u);}
+function hearVoice(agent){var v=voiceFor(agent);if(!window.speechSynthesis||!v||!isLocal(v))return;if(speech.resolve){status('Wait until the answer finishes, or tap Stop, then try the voice.');return;}
+  try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance('This is '+NAMES[agent]+'. Over.');u.voice=v;u.lang=v.lang;u.pitch=1;u.rate=1;sample=u;u.onend=function(){if(sample===u)sample=false;};u.onerror=function(e){if(sample!==u)return;sample=false;voiceFailed(agent,e);};speechSynthesis.speak(u);}
 $('vClaude').onchange=function(){saveVoice('claude',this.value);};$('vChatgpt').onchange=function(){saveVoice('chatgpt',this.value);};
 $('tClaude').onclick=function(){hearVoice('claude');};$('tChatgpt').onclick=function(){hearVoice('chatgpt');};
 drawVoices();
@@ -219,7 +230,7 @@ function sentences(t){return String(t).replace(/\s+/g,' ').match(/[^.!?]+[.!?]+[
 
 function speak(agent,text,el){
   return new Promise(function(resolve){
-    if(!window.speechSynthesis){resolve('done');return;}
+    if(!window.speechSynthesis||!voiceFor(agent)){resolve('done');return;} // text only: never an unnamed default voice
     speech.queue=sentences(text);speech.idx=0;speech.agent=agent;stopSample();speech.resolve=resolve;speech.held=false;speech.el=el;
     if(el)el.classList.add('speaking');
     sayNext();
@@ -230,10 +241,11 @@ function sayNext(){
   if(speech.held)return;
   if(speech.idx>=speech.queue.length){finishSpeech('done');return;}
   var u=new SpeechSynthesisUtterance(speech.queue[speech.idx]);
-  var v=voiceFor(speech.agent);if(v){u.voice=v;u.lang=v.lang;}
+  var v=voiceFor(speech.agent);if(!v){finishSpeech('done');return;}u.voice=v;u.lang=v.lang;
   u.pitch=1;u.rate=1;
   speech.utt=u;
-  u.onend=u.onerror=function(){if(speech.utt!==u||speech.held||!speech.resolve)return;speech.idx++;sayNext();};
+  var go=function(){if(speech.utt!==u||speech.held||!speech.resolve)return false;speech.idx++;sayNext();return true;};
+  u.onend=go;u.onerror=function(e){var a=speech.agent;if(go())voiceFailed(a,e);};
   speechSynthesis.speak(u);
 }
 function finishSpeech(how){var r=speech.resolve;speech.resolve=null;if(speech.el)speech.el.classList.remove('speaking');try{speechSynthesis.cancel();}catch(e){}if(r)r(how);}

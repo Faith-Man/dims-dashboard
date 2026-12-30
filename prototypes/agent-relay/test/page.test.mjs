@@ -108,19 +108,19 @@ test('only the agent he taps answers', async () => {
 });
 
 // ---- voices: one per agent, normal pitch, remembered on this device ----
-function loadVoicePage(names, saved) {
+function loadVoicePage(names, saved, opts = {}) {
   const els = {}; const said = []; const local = saved ? { relayVoices: JSON.stringify(saved) } : {};
-  const voices = names.map((n) => ({ name: n, lang: 'en-US', voiceURI: 'uri:' + n }));
+  const voices = names.map((n) => ({ name: n, lang: 'en-US', voiceURI: 'uri:' + n, localService: !(opts.online || []).includes(n) }));
   const ctx = {
     document: { getElementById: (id) => (els[id] ||= fakeEl()), createElement: () => fakeEl(), createTextNode: (t) => ({ textContent: t }) },
     fetch: () => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }), console, setTimeout, AbortController, Blob,
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    localStorage: { getItem: (k) => local[k] ?? null, setItem: (k, v) => { local[k] = v; } },
+    localStorage: { getItem: (k) => local[k] ?? null, setItem: (k, v) => { if (opts.noStore) throw new Error('blocked'); local[k] = v; } },
     speechSynthesis: { getVoices: () => voices, speak: (u) => said.push(u), cancel() { local.cancels = (local.cancels || 0) + 1; } },
     SpeechSynthesisUtterance: class { constructor(t) { this.text = t; } }, navigator: {}, prompt: () => null,
   };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(script, ctx);
-  return { els, said, local };
+  return { els, said, local, ctx };
 }
 
 test('default voices: two different ordinary voices, never a novelty one, at normal pitch', () => {
@@ -151,4 +151,44 @@ test('Stop silences a voice sample even when no round is running', () => {
   const p = loadVoicePage(['Samantha', 'Daniel']);
   p.els.tClaude.onclick(); const before = p.local.cancels; p.els.bStop.onclick();
   assert.equal(p.local.cancels, before + 1); assert.equal(p.els.status.textContent, 'Stopped.');
+});
+
+test('only novelty voices: nothing is picked for him, the page says so, and a choice then works', () => {
+  const p = loadVoicePage(['Albert', 'Zarvox']);
+  p.els.tClaude.onclick(); assert.equal(p.said.length, 0); assert.equal(p.els.tClaude.disabled, true);
+  assert.match(p.els.voiceWarn.textContent, /No ordinary voice was found for Claude/);
+  p.els.vClaude.onchange.call({ value: 'uri:Albert|en-US' });
+  p.els.tClaude.onclick(); assert.equal(p.said[0].voice.name, 'Albert');
+});
+
+test('a browser that refuses storage still honors the choice, and keeps saying so', () => {
+  const p = loadVoicePage(['Samantha', 'Daniel', 'Karen'], null, { noStore: true });
+  p.els.vChatgpt.onchange.call({ value: 'uri:Karen|en-US' });
+  p.els.tChatgpt.onclick(); assert.equal(p.said[0].voice.name, 'Karen');
+  assert.match(p.els.voiceWarn.textContent, /would not save your choice/);
+  p.ctx.speechSynthesis.onvoiceschanged(); assert.match(p.els.voiceWarn.textContent, /would not save your choice/);
+  p.els.tChatgpt.onclick(); assert.equal(p.said[1].voice.name, 'Karen');
+});
+
+test('online voices are never a default, are labeled, and cannot be previewed', () => {
+  const p = loadVoicePage(['Google US English', 'Samantha', 'Daniel'], null, { online: ['Google US English'] });
+  p.els.tClaude.onclick(); p.els.tChatgpt.onclick(); assert.deepEqual(p.said.map((u) => u.voice.name), ['Samantha', 'Daniel']);
+  p.els.vClaude.onchange.call({ value: 'uri:Google US English|en-US' });
+  assert.equal(p.els.tClaude.disabled, true); p.els.tClaude.onclick(); assert.equal(p.said.length, 2);
+  assert.match(p.els.voiceWarn.textContent, /Claude is set to an online voice/);
+  assert.ok(p.els.vClaude.children.some((o) => /Google.*online/.test(o.textContent)));
+});
+
+test('a voice that fails is reported; a cut-off one is not', () => {
+  const p = loadVoicePage(['Samantha', 'Daniel']);
+  p.els.tClaude.onclick(); p.said[0].onerror({ error: 'synthesis-failed' });
+  assert.match(p.els.status.textContent, /voice for Claude did not play \(synthesis-failed\)/);
+  p.els.status.textContent = ''; p.els.tClaude.onclick(); p.said[1].onerror({ error: 'interrupted' }); assert.equal(p.els.status.textContent, '');
+});
+
+test('rapid samples: a late event from the first does not disturb the second', () => {
+  const p = loadVoicePage(['Samantha', 'Daniel']);
+  p.els.tClaude.onclick(); p.els.tChatgpt.onclick(); p.said[0].onerror({ error: 'synthesis-failed' });
+  assert.ok(!/did not play/.test(p.els.status?.textContent || ''));
+  const before = p.local.cancels; p.els.bStop.onclick(); assert.equal(p.local.cancels, before + 1, 'the second sample is still the live one');
 });

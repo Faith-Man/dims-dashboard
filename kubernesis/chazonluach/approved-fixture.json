@@ -40,8 +40,9 @@
         "applied_at": "2026-12-30 6:51 AM ET",
         "applied_by": "Claude (3N1 Thread msg 47)",
         "evidence": "zera_seeds ZERA-0019 title = Near-Real-Time DMI Mail Intelligence; original title and description preserved in the seed's notes; links and history unchanged",
-        "verified_by": "",
-        "verified_at": ""
+        "verified_by": "ChatGPT (independent database read-back, 3N1 Thread msg 58)",
+        "verified_at": "2026-12-30 6:56:35 AM ET (database clock)",
+        "verification_scope": "Database read-back only (title, scope, preserved original, links, totals); not an independent UI or all-link audit."
       }
     }
   },

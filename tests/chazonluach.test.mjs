@@ -10,6 +10,7 @@ const reader = { user: { app_metadata: {} } };
 
 // Live ZERA as read on 2026-12-29 (seed numbers and stages only).
 const LIVE = { 'ZERA-0001': 'deferred', 'ZERA-0002': 'deferred', 'ZERA-0003': 'deferred', 'ZERA-0004': 'revelation', 'ZERA-0006': 'preparation', 'ZERA-0007': 'deferred', 'ZERA-0009': 'preparation', 'ZERA-0012': 'deferred', 'ZERA-0013': 'deferred', 'ZERA-0015': 'deferred', 'ZERA-0016': 'revelation', 'ZERA-0017': 'revelation', 'ZERA-0018': 'revelation', 'ZERA-0019': 'deferred', 'ZERA-0020': 'deferred' };
+const unverified = (() => { const u = JSON.parse(JSON.stringify(fixture)); u.scope['ZERA-0019'].resolution = { applied_at: '2026-12-30 6:51 AM ET', evidence: 'x', verified_by: '', verified_at: '' }; return u; })();
 const live = Object.entries(LIVE).map(([n, st], i) => ({ id: 'id' + i, seed_number: n, stage: st, title: 'Seed ' + n, legacy_ref: n === 'ZERA-0019' ? 'TASK-0098' : 'TASK-0' + i }));
 
 test('Z1: five progressive DVP stages in order; Deferred and Retired are dispositions, not steps 6-7', () => {
@@ -34,11 +35,13 @@ test('Z3: live mode flags ZERA-0018 (live Revelation vs approved Deferred) and r
 });
 test('Z4: ZERA-0019 scope flag and the TASK-0298 not-certified flag are carried', () => {
   const r = reconcile(live, fixture);
-  const sc = r.flags.find(f => f.kind === 'scope');
+  assert.equal(r.flags.find(f => f.kind === 'scope'), undefined, 'ZERA-0019 scope flag closed by verified resolution (msg 58)');
+  const unres = JSON.parse(JSON.stringify(fixture)); unres.scope['ZERA-0019'].resolution = null;
+  const sc = reconcile(live, unres).flags.find(f => f.kind === 'scope');
   assert.equal(sc.seed, 'ZERA-0019'); assert.match(sc.text, /Near-Real-Time DMI Mail Intelligence only/); assert.match(sc.text, /dedicated-email/);
   const rec = r.flags.find(f => f.kind === 'record');
   assert.equal(rec.ref, 'TASK-0298'); assert.match(rec.text, /not certified/);
-  assert.equal(r.flags.length, 3);
+  assert.equal(r.flags.length, 2, 'ZERA-0018 stage (in this test data) + TASK-0298');
 });
 test('Z5: missing or extra seeds are flagged, not hidden', () => {
   const r = reconcile([...live.slice(1), { id: 'x', seed_number: 'ZERA-0099', stage: 'revelation' }], fixture);
@@ -125,7 +128,7 @@ test('Z16: Approved view shows ZERA-0019 narrowed scope only; Live keeps the ori
   assert.ok(!/dedicated DMI address\b(?! proposal is outside)/.test(a.title));
   const l = displayFor(seed, fixture, 'live');
   assert.equal(l.title, seed.title); assert.equal(l.description, seed.description); assert.equal(l.narrowed, false);
-  assert.ok(reconcile(live, fixture).flags.some(f => f.kind === 'scope' && f.seed === 'ZERA-0019'));
+  assert.ok(reconcile(live, unverified).flags.some(f => f.kind === 'scope' && f.seed === 'ZERA-0019'));
   assert.deepEqual(displayFor({ seed_number: 'ZERA-0006', title: 'T', description: 'D' }, fixture, 'approved'), { title: 'T', description: 'D', narrowed: false, note: null });
   assert.deepEqual(search(live.map(x => ({ ...x, alt_title: displayFor(x, fixture, 'approved').title })), [], 'near-real-time').map(s => s.seed_number), ['ZERA-0019']);
 });
@@ -151,9 +154,10 @@ test('Z19: history times are always Eastern Time', () => {
   assert.equal(historyNotes({ captured_at: '2026-12-28' }, [{ changed_at: '2026-12-29T03:00:00Z' }]).length, 2, 'uses the Eastern date, not UTC');
 });
 test('Z20: fixture scope and closure flags cannot disappear without verified reconciliation evidence', () => {
-  assert.ok(fixture.scope['ZERA-0019'], 'ZERA-0019 scope flag must stay in the fixture');
+  assert.ok(fixture.scope['ZERA-0019'], 'ZERA-0019 scope entry must stay in the fixture (its resolution record is the audit trail)');
   assert.ok(fixture.record_flags.some(r => r.ref === 'TASK-0298'), 'TASK-0298 closure flag must stay in the fixture');
-  assert.equal(isVerifiedResolution(fixture.scope['ZERA-0019'].resolution), false, 'applied but not yet verified');
+  assert.equal(isVerifiedResolution(fixture.scope['ZERA-0019'].resolution), true, 'verified by ChatGPT msg 58');
+  assert.match(fixture.scope['ZERA-0019'].resolution.verified_by, /msg 58/);
   assert.equal(isVerifiedResolution(fixture.record_flags.find(r => r.ref === 'TASK-0298').resolution), false);
   const partial = JSON.parse(JSON.stringify(fixture)); partial.scope['ZERA-0019'].resolution = { evidence: 'x', verified_by: '' };
   partial.record_flags[0].resolution = { evidence: 'TASK-0373 note', verified_by: 'ChatGPT' };
@@ -179,10 +183,11 @@ test('Z22: the gate takes an evidence reference beside each checkbox and stays l
 
 test('Z23: once the live record matches the approved scope, the flag says so but stays until verified', () => {
   const fixed = live.map(x => x.seed_number === 'ZERA-0019' ? { ...x, title: 'Near-Real-Time DMI Mail Intelligence' } : x);
-  const f = reconcile(fixed, fixture).flags.find(x => x.kind === 'scope');
+  const f = reconcile(fixed, unverified).flags.find(x => x.kind === 'scope');
   assert.ok(f, 'flag still shown'); assert.equal(f.matches, true); assert.match(f.text, /now matches the approved scope/); assert.match(f.text, /stays until/);
   assert.ok(!/dedicated-email/.test(f.text), 'no longer claims the old wider scope');
-  const unfixed = reconcile(live, fixture).flags.find(x => x.kind === 'scope');
+  const unfixed = reconcile(live, unverified).flags.find(x => x.kind === 'scope');
+  assert.equal(reconcile(fixed, fixture).flags.find(x => x.kind === 'scope'), undefined, 'verified (msg 58): flag closes');
   assert.equal(unfixed.matches, false); assert.match(unfixed.text, /dedicated-email/);
   const st = reconcile(live.map(x => x.seed_number === 'ZERA-0018' ? { ...x, stage: 'deferred' } : x), fixture).flags.filter(x => x.kind === 'stage');
   assert.equal(st.length, 0, 'stage flag clears when live equals approved');

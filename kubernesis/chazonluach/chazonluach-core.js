@@ -67,7 +67,13 @@ export function reconcile(liveSeeds, fixture) {
   for (const n of Object.keys(approved)) if (!liveNums.has(n)) flags.push({ seed: n, kind: 'missing', text: `${n} is in the approved fixture but missing from live ZERA.` });
   for (const [n, sc] of Object.entries(fixture.scope || {})) {
     if (isVerifiedResolution(sc.resolution)) continue;
-    flags.push({ seed: n, kind: 'scope', approved: sc.approved, text: `${n}: approved scope is "${sc.approved}". ${sc.live_issue}${sc.resolution ? ' ' + UNVERIFIED : ''}` });
+    const ls = live.find(s => s.seed_number === n);
+    const matches = !!(ls && sc.approved_title && ls.title === sc.approved_title);
+    // The flag never disappears on live data alone: a fix that now matches still waits for verified evidence.
+    const text = matches
+      ? `${n}: the live record now matches the approved scope "${sc.approved}"${sc.resolution && sc.resolution.applied_at ? ' (fix applied ' + sc.resolution.applied_at + ')' : ''}. The flag stays until the fix is independently verified (verified_by and verified_at).`
+      : `${n}: approved scope is "${sc.approved}". ${sc.live_issue}${sc.resolution ? ' ' + UNVERIFIED : ''}`;
+    flags.push({ seed: n, kind: 'scope', approved: sc.approved, matches, text });
   }
   for (const r of fixture.record_flags || []) {
     if (isVerifiedResolution(r.resolution)) continue;

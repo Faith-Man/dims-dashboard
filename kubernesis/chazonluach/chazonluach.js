@@ -4,7 +4,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { DVP, DISPOSITIONS, ALL, stageOf, stageLabel, isDisposition, groupBy, reconcile, flagsFor, search,
   historyFor, linksFor, historyNotes, isKing, transitions, blockersFor, evaluateGate, displayFor, fmtET, reactivationCondition,
-  previousStage, evidenceFor, REACTIVATION_UNKNOWN } from './chazonluach-core.js?v=20261229e';
+  previousStage, evidenceFor, REACTIVATION_UNKNOWN } from './chazonluach-core.js?v=20261230a';
 
 const sb = createClient('https://sdquzhsylqpbhrmqjqgk.supabase.co', 'sb_publishable_volaz6N52Pc4rdh8a4dfEw_MjJ73How');
 const $ = (s, r = document) => r.querySelector(s);

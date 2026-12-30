@@ -4,12 +4,31 @@
   "approved_by": "3N1 reconciliation (ChatGPT DOME Continuity Record, 2026-12-29 11:37 AM ET)",
   "total": 15,
   "source_links": 24,
-  "counts": { "revelation": 3, "preparation": 2, "communication": 0, "implementation": 0, "manifestation": 0, "deferred": 10, "retired": 0 },
+  "counts": {
+    "revelation": 3,
+    "preparation": 2,
+    "communication": 0,
+    "implementation": 0,
+    "manifestation": 0,
+    "deferred": 10,
+    "retired": 0
+  },
   "seeds": {
-    "ZERA-0001": "deferred", "ZERA-0002": "deferred", "ZERA-0003": "deferred", "ZERA-0004": "revelation",
-    "ZERA-0006": "preparation", "ZERA-0007": "deferred", "ZERA-0009": "preparation", "ZERA-0012": "deferred",
-    "ZERA-0013": "deferred", "ZERA-0015": "deferred", "ZERA-0016": "revelation", "ZERA-0017": "revelation",
-    "ZERA-0018": "deferred", "ZERA-0019": "deferred", "ZERA-0020": "deferred"
+    "ZERA-0001": "deferred",
+    "ZERA-0002": "deferred",
+    "ZERA-0003": "deferred",
+    "ZERA-0004": "revelation",
+    "ZERA-0006": "preparation",
+    "ZERA-0007": "deferred",
+    "ZERA-0009": "preparation",
+    "ZERA-0012": "deferred",
+    "ZERA-0013": "deferred",
+    "ZERA-0015": "deferred",
+    "ZERA-0016": "revelation",
+    "ZERA-0017": "revelation",
+    "ZERA-0018": "deferred",
+    "ZERA-0019": "deferred",
+    "ZERA-0020": "deferred"
   },
   "scope": {
     "ZERA-0019": {
@@ -17,7 +36,13 @@
       "approved_title": "Near-Real-Time DMI Mail Intelligence",
       "approved_description": "Near-real-time inbound mail for DMI (for example Gmail push through users.watch and Pub/Sub), only if near-real-time inbound is wanted. Narrowed from the live record's own text; the dedicated DMI address proposal is outside this approved scope and is kept only in the original record.",
       "live_issue": "The live record also includes a dedicated-email (dmi@) proposal, which is outside the approved scope.",
-      "resolution": null
+      "resolution": {
+        "applied_at": "2026-12-30 6:51 AM ET",
+        "applied_by": "Claude (3N1 Thread msg 47)",
+        "evidence": "zera_seeds ZERA-0019 title = Near-Real-Time DMI Mail Intelligence; original title and description preserved in the seed's notes; links and history unchanged",
+        "verified_by": "",
+        "verified_at": ""
+      }
     }
   },
   "record_flags": [
@@ -25,12 +50,30 @@
       "ref": "TASK-0298",
       "issue": "Closure not certified. TASK-0373 references TASK-0298 (handoff), but the original requirements are not all disposed of in the records.",
       "requirements": [
-        { "item": "Re-make the ring image with 01–04 on the right, clockwise", "disposition": "Conditional only: TASK-0299 says the Firmament concept \"would supersede\" TASK-0298; TASK-0299 is still in progress and no concept has been picked." },
-        { "item": "Check every spelling", "disposition": "Not recorded." },
-        { "item": "Owner approves the new art", "disposition": "Not recorded." },
-        { "item": "Save as DIMS-DSN-0001 v3 in DIMS-v3 › Design; mark v2 SUPERSEDED", "disposition": "Not recorded." },
-        { "item": "Re-map the RAQIA hotspots (DIMS-RUN-0004 step 5)", "disposition": "Carried: TASK-0373 item (4) covers the click maps still on the old numbering; it needs an artwork/approval decision." },
-        { "item": "The numbering itself (02 NESHAMAH, 03 TETELESTAI …)", "disposition": "Out of date: the current DOME order is 02 RHEMA, 03 OrEl … 08 TETELESTAI." }
+        {
+          "item": "Re-make the ring image with 01–04 on the right, clockwise",
+          "disposition": "Conditional only: TASK-0299 says the Firmament concept \"would supersede\" TASK-0298; TASK-0299 is still in progress and no concept has been picked."
+        },
+        {
+          "item": "Check every spelling",
+          "disposition": "Not recorded."
+        },
+        {
+          "item": "Owner approves the new art",
+          "disposition": "Not recorded."
+        },
+        {
+          "item": "Save as DIMS-DSN-0001 v3 in DIMS-v3 › Design; mark v2 SUPERSEDED",
+          "disposition": "Not recorded."
+        },
+        {
+          "item": "Re-map the RAQIA hotspots (DIMS-RUN-0004 step 5)",
+          "disposition": "Carried: TASK-0373 item (4) covers the click maps still on the old numbering; it needs an artwork/approval decision."
+        },
+        {
+          "item": "The numbering itself (02 NESHAMAH, 03 TETELESTAI …)",
+          "disposition": "Out of date: the current DOME order is 02 RHEMA, 03 OrEl … 08 TETELESTAI."
+        }
       ],
       "resolution": null
     }

@@ -153,7 +153,7 @@ test('Z19: history times are always Eastern Time', () => {
 test('Z20: fixture scope and closure flags cannot disappear without verified reconciliation evidence', () => {
   assert.ok(fixture.scope['ZERA-0019'], 'ZERA-0019 scope flag must stay in the fixture');
   assert.ok(fixture.record_flags.some(r => r.ref === 'TASK-0298'), 'TASK-0298 closure flag must stay in the fixture');
-  assert.equal(isVerifiedResolution(fixture.scope['ZERA-0019'].resolution), false);
+  assert.equal(isVerifiedResolution(fixture.scope['ZERA-0019'].resolution), false, 'applied but not yet verified');
   assert.equal(isVerifiedResolution(fixture.record_flags.find(r => r.ref === 'TASK-0298').resolution), false);
   const partial = JSON.parse(JSON.stringify(fixture)); partial.scope['ZERA-0019'].resolution = { evidence: 'x', verified_by: '' };
   partial.record_flags[0].resolution = { evidence: 'TASK-0373 note', verified_by: 'ChatGPT' };
@@ -175,4 +175,15 @@ test('Z22: the gate takes an evidence reference beside each checkbox and stays l
   const src = read('kubernesis/chazonluach/chazonluach.js');
   assert.match(src, /Reference for this evidence/); assert.match(src, /Locked · test simulation · nothing is saved/);
   assert.match(src, /Return for revision/); assert.match(src, /fmtET\(h\.changed_at\)/);
+});
+
+test('Z23: once the live record matches the approved scope, the flag says so but stays until verified', () => {
+  const fixed = live.map(x => x.seed_number === 'ZERA-0019' ? { ...x, title: 'Near-Real-Time DMI Mail Intelligence' } : x);
+  const f = reconcile(fixed, fixture).flags.find(x => x.kind === 'scope');
+  assert.ok(f, 'flag still shown'); assert.equal(f.matches, true); assert.match(f.text, /now matches the approved scope/); assert.match(f.text, /stays until/);
+  assert.ok(!/dedicated-email/.test(f.text), 'no longer claims the old wider scope');
+  const unfixed = reconcile(live, fixture).flags.find(x => x.kind === 'scope');
+  assert.equal(unfixed.matches, false); assert.match(unfixed.text, /dedicated-email/);
+  const st = reconcile(live.map(x => x.seed_number === 'ZERA-0018' ? { ...x, stage: 'deferred' } : x), fixture).flags.filter(x => x.kind === 'stage');
+  assert.equal(st.length, 0, 'stage flag clears when live equals approved');
 });

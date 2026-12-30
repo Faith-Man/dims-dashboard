@@ -26,6 +26,7 @@ button{font:inherit;cursor:pointer}
 .chip .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--navy);font-size:13px}
 .chip.off{opacity:.45}.chip.off .n{background:#888}
 .dot{width:10px;height:10px;border-radius:50%}
+.vrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.vrow label{flex:1 0 100%}.vrow select{flex:1 1 0;min-width:0;min-height:48px;padding:10px;border-radius:10px;border:1px solid var(--line);font-size:16px;color:var(--ink);background:#fff}.vrow .btn{min-height:48px}
 .seg{display:flex;border:1px solid var(--gold);border-radius:12px;overflow:hidden}
 .seg button{flex:1;background:transparent;color:var(--gold);border:none;padding:10px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--gold);color:var(--navy)}
@@ -82,6 +83,12 @@ a{color:var(--gold2)}
       <h2>Mode for the next round</h2>
       <div class="seg"><button type="button" id="mInd" aria-pressed="true">Independent</button><button type="button" id="mDis" aria-pressed="false">Discussion</button></div>
       <div class="hint" id="modeHint">Each agent answers without seeing the others' answers.</div>
+    </div>
+    <div class="card">
+      <h2>Voices</h2>
+      <div class="vrow"><label for="vClaude">Claude's voice</label><select id="vClaude"></select><button class="btn ghost" id="tClaude" type="button" aria-label="Hear Claude's voice">Hear it</button></div>
+      <div class="vrow"><label for="vChatgpt">ChatGPT's voice</label><select id="vChatgpt"></select><button class="btn ghost" id="tChatgpt" type="button" aria-label="Hear ChatGPT's voice">Hear it</button></div>
+      <div class="hint" id="voiceHint">These are your device's own voices. "Hear it" is free. Your choices stay on this device.</div>
     </div>
     <div class="card">
       <h2>Conversation</h2>
@@ -166,11 +173,36 @@ function setMode(m){mode=m;$('mInd').setAttribute('aria-pressed',m==='independen
   $('modeHint').textContent=m==='independent'?"Each agent answers without seeing the others' answers.":'Each agent sees the answers already given this round.';}
 
 /* ---------- voices ---------- */
-var voices=[];
+var voices=[], VKEY='relayVoices', SELS={claude:'vClaude',chatgpt:'vChatgpt'};
+// Joke, sound-effect and robot voices that phones list beside the real ones. Never a default; still choosable.
+var ODD=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|eddy|flo|fred|good news|grandma|grandpa|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+var LIKED=['ava','evan','zoe','nathan','allison','tom','samantha','daniel','karen','moira','google us english','google uk english male','microsoft'];
+function vid(v){return v.voiceURI||v.name;}
+function savedVoices(){try{return JSON.parse(localStorage.getItem(VKEY)||'{}')||{};}catch(e){return {};}}
 function pickVoices(){var all=(window.speechSynthesis&&speechSynthesis.getVoices())||[];var en=all.filter(function(v){return /^en/i.test(v.lang);});
-  voices=en.length?en:all;}
+  voices=en.length?en:all;drawVoices();}
+function plainVoices(){var p=voices.filter(function(v){return !ODD.test(v.name||'');});return p.length?p:voices;}
+// Claude keeps the first ordinary voice. ChatGPT gets the best-known different one, never whatever sits mid-list.
+function defaultVoice(agent){var p=plainVoices(),first=p[0]||null;if(agent==='claude'||!first)return first;
+  var taken=chosen('claude')||first,rest=p.filter(function(v){return vid(v)!==vid(taken);});
+  for(var i=0;i<LIKED.length;i++)for(var j=0;j<rest.length;j++)if(String(rest[j].name).toLowerCase().indexOf(LIKED[i])===0)return rest[j];
+  return rest[0]||first;}
+function chosen(agent){var id=savedVoices()[agent];if(!id)return null;for(var i=0;i<voices.length;i++)if(vid(voices[i])===id)return voices[i];return null;}
+function voiceFor(agent){return chosen(agent)||defaultVoice(agent);}
+function drawVoices(){
+  Object.keys(SELS).forEach(function(agent){var s=$(SELS[agent]);if(!s)return;s.innerHTML='';
+    var plain=plainVoices(),list=plain.concat(voices.filter(function(v){return plain.indexOf(v)<0;}));
+    list.forEach(function(v){var o=document.createElement('option');o.value=vid(v);o.textContent=v.name+' ('+v.lang+')'+(plain.indexOf(v)<0?' · novelty':'');s.appendChild(o);});
+    var v=voiceFor(agent);s.value=v?vid(v):'';s.disabled=!voices.length;});
+  if(!voices.length)$('voiceHint').textContent='This device has not offered any voices yet. Answers will still show as text.';
+  else $('voiceHint').textContent='These are your device\'s own voices. "Hear it" is free. Your choices stay on this device.';}
+function saveVoice(agent,id){var s=savedVoices();s[agent]=id;try{localStorage.setItem(VKEY,JSON.stringify(s));}catch(e){$('voiceHint').textContent='This browser would not save the choice, so it lasts only until you close the page.';}drawVoices();}
+function hearVoice(agent){if(!window.speechSynthesis||!voices.length)return;if(speech.resolve){status('Wait until the answer finishes, or tap Stop, then try the voice.');return;}
+  try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance('This is '+NAMES[agent]+'. Over.');var v=voiceFor(agent);if(v){u.voice=v;u.lang=v.lang;}u.pitch=1;u.rate=1;speechSynthesis.speak(u);}
+$('vClaude').onchange=function(){saveVoice('claude',this.value);};$('vChatgpt').onchange=function(){saveVoice('chatgpt',this.value);};
+$('tClaude').onclick=function(){hearVoice('claude');};$('tChatgpt').onclick=function(){hearVoice('chatgpt');};
+drawVoices();
 if(window.speechSynthesis){pickVoices();speechSynthesis.onvoiceschanged=pickVoices;}
-function voiceFor(agent){if(!voices.length)return null;var i=agent==='claude'?0:Math.min(voices.length-1,Math.max(1,Math.floor(voices.length/2)));return voices[i];}
 function sentences(t){return String(t).replace(/\s+/g,' ').match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g)||[String(t)];}
 
 function speak(agent,text,el){
@@ -186,8 +218,8 @@ function sayNext(){
   if(speech.held)return;
   if(speech.idx>=speech.queue.length){finishSpeech('done');return;}
   var u=new SpeechSynthesisUtterance(speech.queue[speech.idx]);
-  var v=voiceFor(speech.agent);if(v)u.voice=v;
-  u.pitch=speech.agent==='claude'?0.95:1.12;u.rate=1.02;
+  var v=voiceFor(speech.agent);if(v){u.voice=v;u.lang=v.lang;}
+  u.pitch=1;u.rate=1;
   u.onend=function(){if(speech.held||!speech.resolve)return;speech.idx++;sayNext();};
   u.onerror=function(){if(speech.held||!speech.resolve)return;speech.idx++;sayNext();};
   speechSynthesis.speak(u);

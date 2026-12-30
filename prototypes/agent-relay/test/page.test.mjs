@@ -106,3 +106,36 @@ test('only the agent he taps answers', async () => {
   p.answers[0].resolve(); await settle();
   assert.equal(p.answers.length, 1);
 });
+
+// ---- voices: one per agent, normal pitch, remembered on this device ----
+function loadVoicePage(names, saved) {
+  const els = {}; const said = []; const local = saved ? { relayVoices: JSON.stringify(saved) } : {};
+  const voices = names.map((n) => ({ name: n, lang: 'en-US', voiceURI: 'uri:' + n }));
+  const ctx = {
+    document: { getElementById: (id) => (els[id] ||= fakeEl()), createElement: () => fakeEl(), createTextNode: (t) => ({ textContent: t }) },
+    fetch: () => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }), console, setTimeout, AbortController, Blob,
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: { getItem: (k) => local[k] ?? null, setItem: (k, v) => { local[k] = v; } },
+    speechSynthesis: { getVoices: () => voices, speak: (u) => said.push(u), cancel() {} },
+    SpeechSynthesisUtterance: class { constructor(t) { this.text = t; } }, navigator: {}, prompt: () => null,
+  };
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(script, ctx);
+  return { els, said, local };
+}
+
+test('default voices: two different ordinary voices, never a novelty one, at normal pitch', () => {
+  const p = loadVoicePage(['Samantha', 'Albert', 'Bad News', 'Bubbles', 'Daniel', 'Zarvox']);
+  p.els.tClaude.onclick(); p.els.tChatgpt.onclick();
+  assert.deepEqual(p.said.map((u) => u.voice.name), ['Samantha', 'Daniel']);
+  assert.ok(p.said.every((u) => u.pitch === 1 && u.rate === 1));
+});
+
+test('a chosen voice is saved on the device and used again; a missing one falls back', () => {
+  const p = loadVoicePage(['Samantha', 'Daniel', 'Karen']);
+  p.els.vChatgpt.onchange.call({ value: 'uri:Karen' });
+  assert.deepEqual(JSON.parse(p.local.relayVoices), { chatgpt: 'uri:Karen' });
+  const again = loadVoicePage(['Samantha', 'Daniel', 'Karen'], JSON.parse(p.local.relayVoices));
+  again.els.tChatgpt.onclick(); assert.equal(again.said[0].voice.name, 'Karen');
+  const gone = loadVoicePage(['Samantha', 'Daniel'], { chatgpt: 'uri:Karen' });
+  gone.els.tChatgpt.onclick(); assert.equal(gone.said[0].voice.name, 'Daniel');
+});

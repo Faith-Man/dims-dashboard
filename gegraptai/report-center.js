@@ -3,10 +3,11 @@
 // and an Access-style Report Designer (pick a source, fields, filters, sort, layout → run → save).
 // Reads only. Saved designs live in this browser (localStorage) until database storage is approved.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { present } from './ddbb-present.js?v=20261207l'; // mobile presentation (design only)
+import { present } from './ddbb-present.js?v=20261230a'; // mobile presentation (design only)
 import { ruleB } from '/assets/dome-rule-b.js?v=20261220'; // Rule B counting (Dominion1st 2026-12-19, TASK-0378)
 import { SHARED_WRITES_ENABLED, guardedWrite } from '/assets/dome-write-guard.js?v=20261220a'; // ruling E2: no shared writes on RAQIA
 import { HEADINGS, MSG } from '/assets/rhema-validate.js?v=20261220a'; // A1 v1.2 B4 exact headings, B3.5/B10 exact wording
+import { deliveryStatus } from './ddbb-delivery-status.js?v=20261230a'; // TASK-0011: delivery status from evidence, not old notes
 // Generate labels (A1 v1.2 B10): on the test branch Generate builds a browser-only preview and writes nothing.
 const GEN = SHARED_WRITES_ENABLED
   ? { btn: '▶ Generate now', bar: ' Generate', title: 'Generate now', aria: 'Generate now — write a new run of today’s briefing' }
@@ -405,6 +406,14 @@ async function statusRows(ctx, b, run) { // DOME System Status: live checks firs
   rows.push(['DI² composition', run.di === true ? (b && b._composeReason ? `Partly available this run — ${b._composeReason}` : 'Available this run') + (b && b._composeInfo ? ` · ${b._composeInfo}` : '') : run.di === false ? `Unavailable this run — record-based fallbacks used${b && b._composeReason ? `. Reason: ${b._composeReason}` : ''}${b && b._composeInfo ? ` · ${b._composeInfo}` : ''}` : 'Not needed this run', run.di === false || (b && b._composeReason) ? 'bad' : 'ok']);
   rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(riskTotals(ctx).projects, 'open project')}, ${plural(riskTotals(ctx).tasks, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
   rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
+  // TASK-0011 (3N1 msgs 44/45): on the test site the 6:00 AM delivery is checked from the saved runs every time;
+  // the old recorded "delivery blocked" note (Dec 4) is replaced by this evidence, not hidden.
+  if (ctx.signedIn && !SHARED_WRITES_ENABLED) {
+    let last;
+    try { const { data, error } = await sb.from('ddbb_test_runs').select('run_id,run_date,generated_at').eq('trigger', 'scheduled-6am').order('generated_at', { ascending: false }).limit(1); last = error ? undefined : (data && data[0]) || null; } catch { last = undefined; }
+    ctx.delivery = deliveryStatus(last);
+    rows.push(['Scheduled 6:00 AM delivery (test)', ctx.delivery.text, ctx.delivery.kind]);
+  }
   if (ctx.signedIn) {
     try {
       if (!ctx.heartbeat) { const { data } = await sb.from('teaching_sync_heartbeat').select('label,expected_interval,last_run_at,last_status').order('component'); ctx.heartbeat = data || []; ctx.checkedAt = Date.now(); }
@@ -418,6 +427,7 @@ async function statusRows(ctx, b, run) { // DOME System Status: live checks firs
   const last = (b && b.dominion_status && !b._live) ? { r: b } : { r: published.find(r => r.dominion_status && typeof r.dominion_status === 'object' && !Array.isArray(r.dominion_status['DIMS System Status'])) };
   if (last.r && last.r.dominion_status) for (const [k, v] of Object.entries(last.r.dominion_status)) {
     if (k === 'source' || typeof v === 'object') continue;
+    if (ctx.delivery && /ddbb.?delivery/i.test(k)) continue; // superseded by the live delivery check above
     const t = dec(String(v)), k2 = /block|fail|error|down/i.test(t) ? 'bad' : /progress|pending|partial/i.test(t) ? 'prog' : 'unv';
     rows.push([k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Ddbb|Dims|Dome|Pr|Di|V\d)\b/g, w => w.toUpperCase()), `${t} — as recorded ${shortDate(last.r.briefing_date)}; not re-checked today`, k2]);
   }
@@ -447,7 +457,9 @@ function criticalAlerts(ctx, b, rows) {
   if (age > ALERT_POLICY.watchStaleDays) add({ id: 'SYS-GREGOREO', severity: 'Critical', title: 'GRĒGOREŌ™ watch not current', why: w ? `The latest Peace & Safety brief is ${plural(age, 'day')} old.` : 'No Peace & Safety brief was found.', consequence: 'Protective monitoring is unavailable or out of date.', action: 'Check SHAMAR’s collection job.', owner: '', link: '/gregoreo/' });
   for (const x of (w && w.watchpoints) || []) if (/critical/i.test(String(x.priority || ''))) add({ id: `WATCH-${dec(x.title).slice(0, 24)}`, severity: 'Critical · world watch', title: dec(x.title), why: 'GRĒGOREŌ™ rates it critical.', consequence: 'A material development for the people of God.', action: 'Read the full analysis in GRĒGOREŌ™ and pray.', owner: '', link: '/gregoreo/' });
   const rec = published.find(r => r.dominion_status && typeof r.dominion_status === 'object' && r.dominion_status.ddbb_delivery);
-  if (ALERT_POLICY.ddbbDelivery && rec && /block|fail/i.test(String(rec.dominion_status.ddbb_delivery))) add({ id: 'DDBB-DELIVERY', severity: 'Critical · scheduled DDBB', title: 'Scheduled 6:00 AM DDBB delivery not running', why: `Recorded as “${dec(String(rec.dominion_status.ddbb_delivery))}”.`, consequence: 'The briefing does not arrive on its own each morning.', action: 'The Founder decides which ChatGPT scheduled-task slot to free.', owner: 'H. Michael Daniels', link: '#sec-10', verified: `as recorded ${shortDate(rec.briefing_date)} (not re-checked today)` });
+  if (ALERT_POLICY.ddbbDelivery && ctx.delivery) { // test site: the alert follows today's evidence
+    if (ctx.delivery.state === 'missed') add({ id: 'DDBB-DELIVERY', severity: 'Critical · scheduled DDBB', title: 'Today’s 6:00 AM DDBB delivery was not saved', why: `${ctx.delivery.text}.`, consequence: 'The briefing did not arrive on its own this morning.', action: 'Claude checks the timer and the server log, then runs a test delivery.', owner: 'Claude (Technical Lead)', link: '#sec-10' });
+  } else if (ALERT_POLICY.ddbbDelivery && rec && /block|fail/i.test(String(rec.dominion_status.ddbb_delivery))) add({ id: 'DDBB-DELIVERY', severity: 'Critical · scheduled DDBB', title: 'Scheduled 6:00 AM DDBB delivery not running', why: `Recorded as “${dec(String(rec.dominion_status.ddbb_delivery))}”.`, consequence: 'The briefing does not arrive on its own each morning.', action: 'The Founder decides which ChatGPT scheduled-task slot to free.', owner: 'H. Michael Daniels', link: '#sec-10', verified: `as recorded ${shortDate(rec.briefing_date)} (not re-checked today)` });
   return [...a.values()];
 }
 function alertsHTML(alerts) {
@@ -706,6 +718,7 @@ function recordedRows(ds) {
 }
 // What a problem means and what to do — so a status word is never left on its own.
 const EXPLAIN = [
+  [/scheduled 6:00 AM delivery/i, 'The DIMS server saves the briefing at 6:00 AM Eastern each day on the test site; this line is checked from the saved runs every time the briefing opens.', 'Nothing to do when it says Delivered. If it says no run was saved, Claude checks the timer and server log and runs a test delivery.'],
   [/ddbb.?delivery/i, 'The briefing is not sent on its own at 6:00 AM; it appears only when someone opens it.', 'Decide where the 6:00 AM delivery runs (see About GEGRAPTAI™); Claude then switches it on and confirms the first send.'],
   [/backup/i, 'No independent check has confirmed that the latest backup can actually be restored.', 'Run the RB-001 restore check and record the result.'],
   [/DI² composition/i, 'DI² could not write the Revelations, recommendation and today’s directives, so record-based text was used.', 'Claude checks the Workers AI logs; a new run retries.'],
@@ -900,7 +913,7 @@ function modeBar() {
 // Briefing preferences live in About GEGRAPTAI™ (Dec 5 review), not in the briefing.
 function prefsSelect() { return `<label class="gg-prefmode">Open briefings in <select data-act="prefmode">${Object.entries(MODE_NAMES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>`; }
 function prefsHTML() {
-  return `<p><span class="label">Briefing settings</span></p><div class="wr-prefs">${prefsSelect()}</div><p>6:00 AM delivery: Short Command Brief · <strong>not active</strong> (awaiting the Founder’s decision on where it runs).</p>`;
+  return `<p><span class="label">Briefing settings</span></p><div class="wr-prefs">${prefsSelect()}</div><p>6:00 AM delivery: ${SHARED_WRITES_ENABLED ? 'Short Command Brief · <strong>not active here</strong> (production delivery awaits the King’s approval).' : '<strong>active on the test site</strong> — the DIMS server saves the briefing at 6:00 AM Eastern each day (approved Dec 28). Production delivery awaits the King’s approval.'}</p>`;
 }
 function wirePrefs() { // every "Open briefings in" control on the page (Menu and About) reads and writes the same setting
   document.querySelectorAll('[data-act=prefmode]').forEach(pm => { pm.value = prefMode(); pm.onchange = () => { setPrefMode(pm.value); document.querySelectorAll('[data-act=prefmode]').forEach(o => { o.value = pm.value; }); applyMode(pm.value); }; });
@@ -935,7 +948,17 @@ function listenReset(btn, msg) {
   try { speechSynthesis.cancel(); } catch { /* none */ }
   listenState = null;
   for (const b of document.querySelectorAll('[data-act=listen]')) { b.setAttribute('aria-pressed', 'false'); b.removeAttribute('aria-label'); b.innerHTML = '<span class="wr-licon">🔊</span> <span class="wr-ltxt">Listen</span>'; }
+  document.querySelectorAll('[data-act=listenpause]').forEach(b => b.remove());
   const n = document.getElementById('ddbbListenNote'); if (n) { n.textContent = msg || ''; n.hidden = !msg; }
+}
+// Pause / Resume (3N1 msg 44): a separate labelled button beside Stop while audio plays.
+function listenPauseLabel(b, paused) { b.setAttribute('aria-pressed', String(paused)); b.setAttribute('aria-label', paused ? 'Resume reading aloud' : 'Pause reading aloud'); b.innerHTML = paused ? '<span class="wr-licon">▶</span> <span class="wr-ltxt">Resume</span>' : '<span class="wr-licon">⏸</span> <span class="wr-ltxt">Pause</span>'; }
+function listenPause() {
+  const st = listenState; if (!st) return;
+  const synth = window.speechSynthesis;
+  st.paused = !st.paused;
+  try { if (st.paused) synth.pause(); else synth.resume(); } catch { /* browser without pause support */ }
+  document.querySelectorAll('[data-act=listenpause]').forEach(b => listenPauseLabel(b, st.paused));
 }
 function listen(btn) { // reads aloud exactly what the current version shows
   const synth = window.speechSynthesis;
@@ -950,7 +973,10 @@ function listen(btn) { // reads aloud exactly what the current version shows
   if (!parts.length) { listenReset(btn, 'There is nothing to read in this version.'); return; }
   const voices = synth.getVoices(), voice = voices.find(v => /^en[-_]US/i.test(v.lang) && v.localService) || voices.find(v => /^en/i.test(v.lang)) || null;
   const st = listenState = { i: 0, started: false };
-  for (const b of document.querySelectorAll('[data-act=listen]')) { b.setAttribute('aria-pressed', 'true'); b.innerHTML = '<span class="wr-licon">⏹</span> <span class="wr-ltxt">Stop</span>'; }
+  for (const b of document.querySelectorAll('[data-act=listen]')) {
+    b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Stop reading aloud'); b.innerHTML = '<span class="wr-licon">⏹</span> <span class="wr-ltxt">Stop</span>';
+    const p = document.createElement('button'); p.type = 'button'; p.className = b.className + ' wr-listenpause'; p.dataset.act = 'listenpause'; listenPauseLabel(p, false); p.onclick = listenPause; b.before(p);
+  }
   const note = document.getElementById('ddbbListenNote'); if (note) note.hidden = true;
   const next = () => {
     if (listenState !== st) return;
@@ -965,7 +991,7 @@ function listen(btn) { // reads aloud exactly what the current version shows
   };
   try { synth.cancel(); } catch { /* none */ }
   next(); // the first utterance is spoken inside the tap, which iOS requires
-  setTimeout(() => { if (listenState === st && !st.started && !synth.speaking) listenReset(btn, 'No audio started. On iPhone, check that the side Ring/Silent switch is not on silent and the volume is up, then tap Listen again.'); }, 4000);
+  setTimeout(() => { if (listenState === st && !st.started && !st.paused && !synth.speaking) listenReset(btn, 'No audio started. On iPhone, check that the side Ring/Silent switch is not on silent and the volume is up, then tap Listen again.'); }, 4000);
 }
 let heldMem = null;
 function loadLocalRun() { let r = heldMem; try { r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null') || heldMem; } catch { /* storage off: memory only */ } return r || null; }
@@ -1003,7 +1029,7 @@ async function serverTestRun() {
     const j = await res.json().catch(() => null);
     if (!res.ok || !j || !j.run) { view.innerHTML = `<div class="rc-note">The server test run did not complete (${esc((j && (j.detail || j.error)) || 'HTTP ' + res.status)}). Nothing was saved.</div>`; return; }
     const held = j.run; await ensureKJV(); held.html = await serverRunHTML(held);
-    const banner = `<div class="rc-preview-banner" role="status" style="margin:0 0 12px;padding:10px 14px;border:2px dashed #d6b75d;border-radius:10px;background:#fff8e6;color:#5a4410;font:700 14px/1.45 Arial,sans-serif">Server test run — built by the DIMS server in ${esc(String(j.seconds))} s and shown here only. Nothing was saved. Saving and the daily 6:00 AM delivery await the King’s approval.</div>`;
+    const banner = `<div class="rc-preview-banner" role="status" style="margin:0 0 12px;padding:10px 14px;border:2px dashed #d6b75d;border-radius:10px;background:#fff8e6;color:#5a4410;font:700 14px/1.45 Arial,sans-serif">Server test run — built by the DIMS server in ${esc(String(j.seconds))} s and shown here only. Nothing was saved. (The daily 6:00 AM delivery saves its own run on the test site; production awaits the King’s approval.)</div>`;
     viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, banner + held.html, `<button type="button" class="rc-btn gold" data-act="now">${esc(GEN.btn)}</button>`, { ddbb: true });
     wireDDBB(held.b, held); enhanceKPIs(held);
   } catch (e) { view.innerHTML = `<div class="rc-note">The server test run did not complete (${esc(e.message || e)}). Nothing was saved.</div>`; }

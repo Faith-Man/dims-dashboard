@@ -124,13 +124,15 @@ export function present(view, opts = {}) {
   const note = mast && mast.querySelector('#ddbbListenNote');
   (mast || doc).after(bar); if (note) bar.after(note);
   // Design review (Founder, Dec 7): the open choices, so both designs are built and he switches between them here.
-  const rv = el('div', 'dp-review no-print');
-  rv.innerHTML = '<span class="dp-review-h">Design review — choose one of each</span><span class="dp-review-g" role="group" aria-label="Key Insights design">03 Key Insights: <button type="button" data-dv="ins" data-v="box">Box</button><button type="button" data-dv="ins" data-v="plain">No box</button></span><span class="dp-review-g" role="group" aria-label="Section 03 trends">03 Trends: <button type="button" data-dv="trend" data-v="on">On</button><button type="button" data-dv="trend" data-v="off">Off</button></span><span class="dp-review-g" role="group" aria-label="Section 03 status words">03 Status words: <button type="button" data-dv="status" data-v="on">On</button><button type="button" data-dv="status" data-v="off">Off</button></span>';
+  // 3N1 msg 44: a collapsed dropdown, closed by default; the summary shows the current choices.
+  const rv = el('details', 'dp-review no-print');
+  rv.innerHTML = '<summary class="dp-review-h">Design review <span class="dp-review-now"></span></summary><span class="dp-review-g" role="group" aria-label="Key Insights design">03 Key Insights: <button type="button" data-dv="ins" data-v="box">Box</button><button type="button" data-dv="ins" data-v="plain">No box</button></span><span class="dp-review-g" role="group" aria-label="Section 03 trends">03 Trends: <button type="button" data-dv="trend" data-v="on">On</button><button type="button" data-dv="trend" data-v="off">Off</button></span><span class="dp-review-g" role="group" aria-label="Section 03 status words">03 Status words: <button type="button" data-dv="status" data-v="on">On</button><button type="button" data-dv="status" data-v="off">Off</button></span>';
   const DV = 'gegraptai-design-review';
   let dv = { pipe: 'line', ins: 'box', trend: 'on', status: 'on' }; try { dv = { ...dv, ...JSON.parse(localStorage.getItem(DV) || '{}') }; } catch { /* defaults */ }
   const setDV = () => {
     doc.classList.toggle('dv-plain', dv.ins === 'plain'); doc.classList.toggle('dv-notrend', dv.trend === 'off'); doc.classList.toggle('dv-nostatus', dv.status === 'off');
     rv.querySelectorAll('[data-dv]').forEach(b => b.setAttribute('aria-pressed', String(dv[b.dataset.dv] === b.dataset.v)));
+    const now = rv.querySelector('.dp-review-now'); if (now) now.textContent = `· Key Insights: ${dv.ins === 'plain' ? 'No box' : 'Box'} · Trends: ${dv.trend === 'off' ? 'Off' : 'On'} · Status words: ${dv.status === 'off' ? 'Off' : 'On'}`;
     try { localStorage.setItem(DV, JSON.stringify(dv)); } catch { /* this visit only */ }
   };
   rv.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { dv[b.dataset.dv] = b.dataset.v; setDV(); });

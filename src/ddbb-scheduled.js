@@ -17,9 +17,11 @@
 import { ruleB } from '../assets/dome-rule-b.js';
 
 const TZ = 'America/New_York';
+export const RUN_ATTEMPTS = 2; // bounded: one build plus one retry
+export const isRunHour = ny => ny.hour === 6; // the timer fires at 10:00 and 11:00 UTC; only the one that is 6 AM in New York runs (EST and EDT)
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
-function nyParts(d = new Date()) {
+export function nyParts(d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), id: `DDBB-${p.year}${p.month}${p.day}-${p.hour}${p.minute}${p.second}`,
     stamp: d.toLocaleString('en-US', { timeZone: TZ, dateStyle: 'medium', timeStyle: 'short' }),
@@ -32,7 +34,7 @@ function rest(env) {
   const h = { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' };
   return {
     async get(path) { const r = await fetch(base + path, { headers: h }); if (!r.ok) throw new Error(`read ${path.split('?')[0]} ${r.status}`); return r.json(); },
-    async insert(table, row) { const r = await fetch(base + table, { method: 'POST', headers: { ...h, prefer: 'return=representation' }, body: JSON.stringify(row) }); if (!r.ok) throw new Error(`insert ${table} ${r.status}: ${(await r.text()).slice(0, 200)}`); return (await r.json())[0]; }
+    async insert(table, row) { const r = await fetch(base + table, { method: 'POST', headers: { ...h, prefer: 'return=representation' }, body: JSON.stringify(row) }); if (!r.ok) { const e = new Error(`insert ${table} ${r.status}: ${(await r.text()).slice(0, 200)}`); e.status = r.status; throw e; } return (await r.json())[0]; }
   };
 }
 
@@ -142,20 +144,32 @@ export async function handleScheduledDDBB(request, env, inner) {
   if (!tokenOk) {
     // NON-SAVING test trigger (Dominion1st 2026-12-28 1:49 PM: continue the non-destructive test trigger; no database change).
     const { b, ctx, seconds } = await buildScheduledRun(inner, env, origin, ny);
-    const sub = `Server test run · ${ny.id} · built ${ny.time} ET by the DIMS server from live module records · NOT SAVED (saving and the 6 AM timer await the King’s approval)`;
+    const sub = `Server test run · ${ny.id} · built ${ny.time} ET by the DIMS server from live module records · NOT SAVED (manual check; the daily 6:00 AM timer saves its own run on the test site)`;
     console.log(JSON.stringify({ event: 'ddbb_server_test_run', run_id: ny.id, by: user.email, seconds, logos: !!b.logos_scripture_text, rhema: !!b._rhemaWord, composed: !!b._composed }));
     return json({ ok: true, saved: false, run: { server: true, trigger: 'manual-test', id: ny.id, date: ny.date, sub, b, ctx, at: new Date().toISOString() }, seconds, logos: b.logos_scripture_ref || null, rhema_verified: !!b._rhemaWord, composed: !!b._composed, compose_reason: b._composeReason || null, open_projects: ctx.projects.length, open_tasks: ctx.tasks.length });
   }
   const force = body.force === true, trigger = force ? 'manual-test' : 'scheduled-6am';
-  if (!force && ny.hour !== 6) return json({ skipped: true, reason: `it is ${ny.hour}:00 in New York, not 6 AM`, date: ny.date });
+  if (!force && !isRunHour(ny)) return json({ skipped: true, reason: `it is ${ny.hour}:00 in New York, not 6 AM`, date: ny.date });
   const db = rest(env);
   if (!force) {
     const done = await db.get(`ddbb_test_runs?select=run_id&run_date=eq.${ny.date}&trigger=eq.scheduled-6am&limit=1`);
     if (done && done.length) return json({ skipped: true, reason: 'today’s 6 AM run already exists', run_id: done[0].run_id });
   }
-  const { b, ctx, seconds } = await buildScheduledRun(inner, env, origin, ny);
-  const sub = `Scheduled delivery · Run ${ny.id} · built ${ny.time} ET by the DIMS server from live module records (${trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM timer'}) · test site · reads the same every time`;
-  const row = await db.insert('ddbb_test_runs', { run_id: ny.id, run_date: ny.date, trigger, sub, meta: { b, ctx, version: 'ddbb-scheduled-v1', seconds } });
-  console.log(JSON.stringify({ event: 'ddbb_scheduled_run', run_id: ny.id, trigger, seconds, logos: !!b.logos_scripture_text, rhema: !!b._rhemaWord, composed: !!b._composed }));
-  return json({ ok: true, run_id: row.run_id, run_date: row.run_date, trigger, seconds, logos: b.logos_scripture_ref || null, rhema_verified: !!b._rhemaWord, composed: !!b._composed, compose_reason: b._composeReason || null, open_projects: ctx.projects.length, open_tasks: ctx.tasks.length, awaiting: ctx.awaiting.length, overdue: ctx.overdue.length });
+  // Bounded whole-run retry (3N1 msg 45): at most RUN_ATTEMPTS builds; a duplicate-key refusal means the day is already done.
+  let last = null;
+  for (let attempt = 1; attempt <= RUN_ATTEMPTS; attempt++) {
+    try {
+      const { b, ctx, seconds } = await buildScheduledRun(inner, env, origin, ny);
+      const sub = `Scheduled delivery · Run ${ny.id} · built ${ny.time} ET by the DIMS server from live module records (${trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM timer'}) · test site · reads the same every time`;
+      const row = await db.insert('ddbb_test_runs', { run_id: ny.id, run_date: ny.date, trigger, sub, meta: { b, ctx, version: 'ddbb-scheduled-v2', seconds, attempt } });
+      console.log(JSON.stringify({ event: 'ddbb_scheduled_run', run_id: ny.id, trigger, seconds, attempt, logos: !!b.logos_scripture_text, rhema: !!b._rhemaWord, composed: !!b._composed }));
+      return json({ ok: true, run_id: row.run_id, run_date: row.run_date, trigger, seconds, attempt, logos: b.logos_scripture_ref || null, rhema_verified: !!b._rhemaWord, composed: !!b._composed, compose_reason: b._composeReason || null, open_projects: ctx.projects.length, open_tasks: ctx.tasks.length, awaiting: ctx.awaiting.length, overdue: ctx.overdue.length });
+    } catch (e) {
+      if (e && e.status === 409) { console.log(JSON.stringify({ event: 'ddbb_scheduled_duplicate', run_id: ny.id, date: ny.date, trigger })); return json({ skipped: true, reason: 'a run for today was saved by another call (duplicate refused)', date: ny.date }); }
+      last = e;
+      console.log(JSON.stringify({ event: 'ddbb_scheduled_attempt_failed', run_id: ny.id, trigger, attempt, error: String(e && e.message || e).slice(0, 300) }));
+    }
+  }
+  console.log(JSON.stringify({ event: 'ddbb_scheduled_failed', run_id: ny.id, date: ny.date, trigger, attempts: RUN_ATTEMPTS, error: String(last && last.message || last).slice(0, 300) }));
+  return json({ ok: false, error: 'the run failed after ' + RUN_ATTEMPTS + ' attempts', date: ny.date, detail: String(last && last.message || last).slice(0, 300) }, 500);
 }

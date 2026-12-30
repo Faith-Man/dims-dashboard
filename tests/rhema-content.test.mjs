@@ -21,6 +21,8 @@ async function runHarness(repo, page, who) {
   const DATA = {
     ddbb_briefings: owned.map(r => ({ ...r, rhema_scripture_ref: null, rhema_scripture_text: null })),
     ddbb_runs: [], neshamah_records: [],
+    // TASK-0011: today's scheduled 6:00 AM run exists (delivered state); no meta, so it is not shown as the briefing itself.
+    ddbb_test_runs: (() => { const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()); return [{ run_id: `DDBB-${d.replace(/-/g, '')}-060000`, run_date: d, generated_at: new Date().toISOString(), trigger: 'scheduled-6am' }]; })(),
     kjv_verses: [{ book: 'Psalms', chapter: 127, verse: 1, text: ps[0].text }, { book: 'James', chapter: 1, verse: 22, text: 'But be ye doers of the word, and not hearers only, deceiving your own selves.' }],
     teachings: [{ id: 'T-FIXTURE', title: 'Fixture teaching', status: 'published', scriptures: ['Psalms 127:1'] }]
   };

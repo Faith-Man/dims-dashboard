@@ -30,3 +30,13 @@ test('E6: the launcher the orb relies on is still made by the companion and adde
 });
 test('E7: the six sections are unchanged', () => assert.match(html, /tabs=\['Executive Decisions','Governance & Policy','Executive Oversight','Authorizations','Risk & Compliance','Executive Records'\]/));
 test('E8: this page\'s dark form style does not hide text typed in the DI² panel', () => assert.match(html.slice(0, html.indexOf('</style>')), /\.di-panel textarea\{color:#101a35;background:#fff\}/));
+test('E9: on this page only, the DI² panel starts below the 52px DOME bar', () => {
+  assert.match(read('dome-global-nav.js'), /\.dome-global-bar\{position:sticky;top:0;[^}]*height:52px/);
+  assert.match(html, /body \.di-panel\{top:52px;height:calc\(100vh - 52px\);height:calc\(100dvh - 52px\)\}/); assert.doesNotMatch(read('di-companion.css'), /top:52px/);
+});
+test('E10: test-site wording covers Oversight only and never suggests DI² cannot write', () => {
+  const panel = read('kubernesis/check-in-panel.js');
+  assert.doesNotMatch(html + panel, /No production writes<|no DIMS data is read here|It reads no DIMS data/);
+  assert.match(panel, /Oversight and check-ins do not read or write DIMS here/); assert.match(panel, /DI² panel is separate:<\/b> after sign-in it may access live systems\. Do not use its Ask, Save, Apply corrections, Replace original or Acknowledge/);
+  assert.match(html, /⚠ The DI² panel is separate: after sign-in it can read live systems, and its Save, correction and Acknowledge buttons can write/);
+});

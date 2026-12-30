@@ -26,6 +26,7 @@ button{font:inherit;cursor:pointer}
 .chip .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--navy);font-size:13px}
 .chip.off{opacity:.45}.chip.off .n{background:#888}
 .dot{width:10px;height:10px;border-radius:50%}
+.vwarn{color:var(--gold2);font-weight:600}
 .vrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.vrow label{flex:1 0 100%}.vrow select{flex:1 1 0;min-width:0;min-height:48px;padding:10px;border-radius:10px;border:1px solid var(--line);font-size:16px;color:var(--ink);background:#fff}.vrow .btn{min-height:48px}
 .seg{display:flex;border:1px solid var(--gold);border-radius:12px;overflow:hidden}
 .seg button{flex:1;background:transparent;color:var(--gold);border:none;padding:10px;font-weight:600}
@@ -89,6 +90,8 @@ a{color:var(--gold2)}
       <div class="vrow"><label for="vClaude">Claude's voice</label><select id="vClaude"></select><button class="btn ghost" id="tClaude" type="button" aria-label="Hear Claude's voice">Hear it</button></div>
       <div class="vrow"><label for="vChatgpt">ChatGPT's voice</label><select id="vChatgpt"></select><button class="btn ghost" id="tChatgpt" type="button" aria-label="Hear ChatGPT's voice">Hear it</button></div>
       <div class="hint" id="voiceHint">These are your device's own voices. "Hear it" is free. Your choices stay on this device.</div>
+      <div class="hint vwarn" id="voiceWarn" role="status"></div>
+      <div class="hint">No sound on an iPhone? Check the Ring/Silent switch and the volume.</div>
     </div>
     <div class="card">
       <h2>Conversation</h2>
@@ -177,7 +180,7 @@ var voices=[], VKEY='relayVoices', SELS={claude:'vClaude',chatgpt:'vChatgpt'};
 // Joke, sound-effect and robot voices that phones list beside the real ones. Never a default; still choosable.
 var ODD=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|eddy|flo|fred|good news|grandma|grandpa|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
 var LIKED=['ava','evan','zoe','nathan','allison','tom','samantha','daniel','karen','moira','google us english','google uk english male','microsoft'];
-function vid(v){return v.voiceURI||v.name;}
+function vid(v){return (v.voiceURI||v.name)+'|'+v.lang;}
 function savedVoices(){try{return JSON.parse(localStorage.getItem(VKEY)||'{}')||{};}catch(e){return {};}}
 function pickVoices(){var all=(window.speechSynthesis&&speechSynthesis.getVoices())||[];var en=all.filter(function(v){return /^en/i.test(v.lang);});
   voices=en.length?en:all;drawVoices();}
@@ -189,26 +192,35 @@ function defaultVoice(agent){var p=plainVoices(),first=p[0]||null;if(agent==='cl
   return rest[0]||first;}
 function chosen(agent){var id=savedVoices()[agent];if(!id)return null;for(var i=0;i<voices.length;i++)if(vid(voices[i])===id)return voices[i];return null;}
 function voiceFor(agent){return chosen(agent)||defaultVoice(agent);}
+// Says so plainly when a saved voice is gone or both agents would sound the same. It never pretends a voice is there.
+function voiceWarnings(){if(!voices.length)return [];var out=[],s=savedVoices();
+  Object.keys(SELS).forEach(function(a){if(s[a]&&!chosen(a))out.push('The voice you chose for '+NAMES[a]+' is not on this device now, so '+voiceFor(a).name+' is used instead.');});
+  if(vid(voiceFor('claude'))===vid(voiceFor('chatgpt')))out.push('Claude and ChatGPT are using the same voice.');return out;}
 function drawVoices(){
   Object.keys(SELS).forEach(function(agent){var s=$(SELS[agent]);if(!s)return;s.innerHTML='';
     var plain=plainVoices(),list=plain.concat(voices.filter(function(v){return plain.indexOf(v)<0;}));
     list.forEach(function(v){var o=document.createElement('option');o.value=vid(v);o.textContent=v.name+' ('+v.lang+')'+(plain.indexOf(v)<0?' · novelty':'');s.appendChild(o);});
     var v=voiceFor(agent);s.value=v?vid(v):'';s.disabled=!voices.length;});
+  $('voiceWarn').textContent=voiceWarnings().join(' ');
   if(!voices.length)$('voiceHint').textContent='This device has not offered any voices yet. Answers will still show as text.';
   else $('voiceHint').textContent='These are your device\'s own voices. "Hear it" is free. Your choices stay on this device.';}
 function saveVoice(agent,id){var s=savedVoices();s[agent]=id;try{localStorage.setItem(VKEY,JSON.stringify(s));}catch(e){$('voiceHint').textContent='This browser would not save the choice, so it lasts only until you close the page.';}drawVoices();}
+var sample=false;
+function stopSample(){if(!sample)return false;sample=false;try{speechSynthesis.cancel();}catch(e){}return true;}
 function hearVoice(agent){if(!window.speechSynthesis||!voices.length)return;if(speech.resolve){status('Wait until the answer finishes, or tap Stop, then try the voice.');return;}
-  try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance('This is '+NAMES[agent]+'. Over.');var v=voiceFor(agent);if(v){u.voice=v;u.lang=v.lang;}u.pitch=1;u.rate=1;speechSynthesis.speak(u);}
+  try{speechSynthesis.cancel();}catch(e){}var u=new SpeechSynthesisUtterance('This is '+NAMES[agent]+'. Over.');var v=voiceFor(agent);if(v){u.voice=v;u.lang=v.lang;}u.pitch=1;u.rate=1;sample=u;u.onend=u.onerror=function(){if(sample===u)sample=false;};speechSynthesis.speak(u);}
 $('vClaude').onchange=function(){saveVoice('claude',this.value);};$('vChatgpt').onchange=function(){saveVoice('chatgpt',this.value);};
 $('tClaude').onclick=function(){hearVoice('claude');};$('tChatgpt').onclick=function(){hearVoice('chatgpt');};
 drawVoices();
-if(window.speechSynthesis){pickVoices();speechSynthesis.onvoiceschanged=pickVoices;}
+if(window.speechSynthesis){pickVoices();speechSynthesis.onvoiceschanged=pickVoices;
+  // Some phones fill the list late without saying so.
+  [300,1200,3000].forEach(function(ms){setTimeout(function(){if(!voices.length)pickVoices();},ms);});}
 function sentences(t){return String(t).replace(/\s+/g,' ').match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g)||[String(t)];}
 
 function speak(agent,text,el){
   return new Promise(function(resolve){
     if(!window.speechSynthesis){resolve('done');return;}
-    speech.queue=sentences(text);speech.idx=0;speech.agent=agent;speech.resolve=resolve;speech.held=false;speech.el=el;
+    speech.queue=sentences(text);speech.idx=0;speech.agent=agent;stopSample();speech.resolve=resolve;speech.held=false;speech.el=el;
     if(el)el.classList.add('speaking');
     sayNext();
   });
@@ -220,8 +232,8 @@ function sayNext(){
   var u=new SpeechSynthesisUtterance(speech.queue[speech.idx]);
   var v=voiceFor(speech.agent);if(v){u.voice=v;u.lang=v.lang;}
   u.pitch=1;u.rate=1;
-  u.onend=function(){if(speech.held||!speech.resolve)return;speech.idx++;sayNext();};
-  u.onerror=function(){if(speech.held||!speech.resolve)return;speech.idx++;sayNext();};
+  speech.utt=u;
+  u.onend=u.onerror=function(){if(speech.utt!==u||speech.held||!speech.resolve)return;speech.idx++;sayNext();};
   speechSynthesis.speak(u);
 }
 function finishSpeech(how){var r=speech.resolve;speech.resolve=null;if(speech.el)speech.el.classList.remove('speaking');try{speechSynthesis.cancel();}catch(e){}if(r)r(how);}
@@ -233,7 +245,7 @@ function turnEl(agent,text){var d=document.createElement('div');d.className='tur
   var p=document.createElement('div');p.className='txt';p.textContent=text;d.appendChild(w);d.appendChild(p);var log=$('log');if(log.firstChild&&log.firstChild.className==='hint')log.innerHTML='';log.appendChild(d);d.scrollIntoView({block:'end',behavior:'smooth'});return d;}
 
 function runRound(question,opts){
-  stopRound('replaced',true);
+  stopSample();stopRound('replaced',true);
   var seq=++roundSeq;
   var ord=(opts.order&&opts.order.length?opts.order:order).filter(function(a){return agents.indexOf(a)>=0&&!capped[a];});
   if(opts.only)ord=capped[opts.only]?[]:[opts.only];else if(!opts.order)ord=ord.filter(function(a){return !excluded[a];});
@@ -298,7 +310,7 @@ function stopRound(reason,silent){
   if(r.id)api('/api/stop',{roundId:r.id}).catch(function(){});
 }
 var controls={
-  stop:function(){if(!round)return;stopRound('stop');status('Stopped.');},
+  stop:function(){var s=stopSample();if(!round){if(s)status('Stopped.');return;}stopRound('stop');status('Stopped.');},
   hold:function(){if(round)round.controls.push('hold');if(holdSpeech())status('On hold. Tap Hold again or say "resume".');},
   resume:function(){if(round)round.controls.push('resume');resumeSpeech();status('Resumed.');},
   next:function(){if(!round||round.stopped)return;round.controls.push('next');var a=speech.resolve?speech.agent:null;
@@ -322,7 +334,7 @@ function sendTyped(){var t=$('ask').value.trim();if(!t)return;$('ask').value='';
 var rec=null,chunks=[],stream=null;
 function micTap(){
   if(rec&&rec.state==='recording'){rec.stop();return;}
-  if(speech.resolve&&!speech.held)holdSpeech(); // silence agents before the mic opens: agent audio is never recorded
+  stopSample();if(speech.resolve&&!speech.held)holdSpeech(); // silence agents before the mic opens: agent audio is never recorded
   if(!navigator.mediaDevices||!window.MediaRecorder){status('Recording is not supported here; please type.');return;}
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){
     stream=s;chunks=[];rec=new MediaRecorder(s);

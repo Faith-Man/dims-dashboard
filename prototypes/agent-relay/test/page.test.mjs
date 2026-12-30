@@ -116,7 +116,7 @@ function loadVoicePage(names, saved) {
     fetch: () => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }), console, setTimeout, AbortController, Blob,
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     localStorage: { getItem: (k) => local[k] ?? null, setItem: (k, v) => { local[k] = v; } },
-    speechSynthesis: { getVoices: () => voices, speak: (u) => said.push(u), cancel() {} },
+    speechSynthesis: { getVoices: () => voices, speak: (u) => said.push(u), cancel() { local.cancels = (local.cancels || 0) + 1; } },
     SpeechSynthesisUtterance: class { constructor(t) { this.text = t; } }, navigator: {}, prompt: () => null,
   };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(script, ctx);
@@ -132,10 +132,23 @@ test('default voices: two different ordinary voices, never a novelty one, at nor
 
 test('a chosen voice is saved on the device and used again; a missing one falls back', () => {
   const p = loadVoicePage(['Samantha', 'Daniel', 'Karen']);
-  p.els.vChatgpt.onchange.call({ value: 'uri:Karen' });
-  assert.deepEqual(JSON.parse(p.local.relayVoices), { chatgpt: 'uri:Karen' });
+  p.els.vChatgpt.onchange.call({ value: 'uri:Karen|en-US' });
+  assert.deepEqual(JSON.parse(p.local.relayVoices), { chatgpt: 'uri:Karen|en-US' });
   const again = loadVoicePage(['Samantha', 'Daniel', 'Karen'], JSON.parse(p.local.relayVoices));
   again.els.tChatgpt.onclick(); assert.equal(again.said[0].voice.name, 'Karen');
-  const gone = loadVoicePage(['Samantha', 'Daniel'], { chatgpt: 'uri:Karen' });
+  const gone = loadVoicePage(['Samantha', 'Daniel'], { chatgpt: 'uri:Karen|en-US' });
   gone.els.tChatgpt.onclick(); assert.equal(gone.said[0].voice.name, 'Daniel');
+});
+
+test('warnings are honest: missing saved voice, one shared voice, and none when all is well', () => {
+  const ok = loadVoicePage(['Samantha', 'Daniel']); assert.equal(ok.els.voiceWarn.textContent, '');
+  const gone = loadVoicePage(['Samantha', 'Daniel'], { chatgpt: 'uri:Karen|en-US' });
+  assert.match(gone.els.voiceWarn.textContent, /chose for ChatGPT is not on this device now, so Daniel is used/);
+  const one = loadVoicePage(['Samantha']); assert.match(one.els.voiceWarn.textContent, /using the same voice/);
+});
+
+test('Stop silences a voice sample even when no round is running', () => {
+  const p = loadVoicePage(['Samantha', 'Daniel']);
+  p.els.tClaude.onclick(); const before = p.local.cancels; p.els.bStop.onclick();
+  assert.equal(p.local.cancels, before + 1); assert.equal(p.els.status.textContent, 'Stopped.');
 });

@@ -2,7 +2,7 @@
 -- Applying it adds a permission, so it needs Dominion1st's own approval, by name.
 -- Adds one function. Changes no existing function, table, row, policy or trigger: kubernesis_record_check_in stays exactly as installed.
 -- The caller cannot choose the agent, kind, source, date, event or HOLD: they are fixed here, so this path can only ever write
--- one Nikao daily entry per Eastern day, through January 6, 2027.
+-- one Nikao daily entry per Eastern day, December 31, 2026 through January 6, 2027.
 -- LIMIT: a service-role key proves a trusted server connection, not which agent is holding it. Entries stay "not verified".
 begin;
 create function public.kubernesis_record_nikao_daily(p_entry jsonb)
@@ -15,6 +15,7 @@ begin
   if auth.uid() is not null or coalesce(current_setting('role', true), '') <> 'service_role' then
     raise exception 'Not allowed to record this check-in' using errcode = '42501'; end if;
   v_date := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD');
+  if v_date < '2026-12-31' then raise exception 'This check-in path starts on December 31, 2026' using errcode = '42501'; end if;
   if v_date > '2027-01-06' then raise exception 'This check-in path ended on January 6, 2027' using errcode = '42501'; end if;
   if p_entry is null or jsonb_typeof(p_entry) <> 'object' then raise exception 'Entry must be an object' using errcode = '22023'; end if;
   for k in select jsonb_object_keys(p_entry) loop
@@ -30,7 +31,7 @@ begin
   v_key := 'agent_check_in:nikao:' || v_date || ':daily'; v_receipt := gen_random_uuid()::text;
   v_id := dims_internal.enqueue_notification('system', null, null, null, 'agent_check_in', 'nikao check-in: daily', v_status, 'info', v_key,
     jsonb_strip_nulls(p_entry || jsonb_build_object('agent','nikao','kind','daily','source','direct','reported_status',v_status,'context',v_ctx,
-      'check_in_date',v_date,'verification_status','not_verified','recorded_by','service role, Nikao daily path','receipt',v_receipt)));
+      'check_in_date',v_date,'verification_status','not_verified','recorded_by','shared service role, Nikao daily path (identity not verified)','receipt',v_receipt)));
   select * into v_row from public.notifications where id = v_id;
   return jsonb_build_object('id', v_id, 'recorded', v_row.metadata->>'receipt' = v_receipt, 'duplicate', v_row.metadata->>'receipt' <> v_receipt, 'dedupe_key', v_key, 'recorded_at', v_row.created_at);
 end $fn$;

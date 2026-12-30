@@ -40,7 +40,7 @@ ADM=00000000-0000-0000-0000-00000000000a; USR=00000000-0000-0000-0000-0000000000
 O='{"agent":"nikao","kind":"daily","source":"direct","reported_status":"x"}'; E='{"reported_status":"Synthetic","completed":"c","next_action":"n","context":"GREEN"}'
 new() { as_user "$1" "$2" "select kubernesis_record_nikao_daily('$3')${4:-}"; }
 ok "FINDING CONFIRMED: today's recorder refuses a service-role connection" "$(as_user service_role '' "select kubernesis_record_check_in('$O')")" "ERROR:  Not allowed to record check-ins"
-m="$(main)"; $P -f "$here/TASK-0372_nikao_daily_check_in.sql"
+m="$(main)"; rs="$($P -c "select md5(prosrc) from pg_proc where proname='kubernesis_record_check_in'")"; $P -f "$here/TASK-0372_nikao_daily_check_in.sql"
 ok "the installed recorder is unchanged, text and permissions" "$(main)" "$m"
 ok "and still refuses a service-role connection" "$(as_user service_role '' "select kubernesis_record_check_in('$O')")" "ERROR:  Not allowed to record check-ins"
 D="ERROR:  permission denied for function kubernesis_record_nikao_daily"
@@ -49,6 +49,19 @@ ok "an ordinary account cannot" "$(new authenticated $USR "$E")" "$D"
 ok "a signed-in administrator cannot (they have the main path)" "$(new authenticated $ADM "$E")" "$D"
 ok "a service-role connection carrying a user is refused" "$(new service_role $USR "$E")" "ERROR:  Not allowed to record this check-in"
 ok "a direct database session is refused here" "$($P -c "select kubernesis_record_nikao_daily('$E')" 2>&1 | sed -n 's/^ERROR:  //p')" "Not allowed to record this check-in"
+# From here both functions run as test copies whose ONLY change is reading the date from a test clock, so exact days can be tested.
+$P -c "create table public.test_clock(t timestamptz)" -c "insert into public.test_clock values ('2026-12-31 14:00+00')" -c "create function public.test_now() returns timestamptz language sql stable security definer as 'select t from public.test_clock'"
+clock() { $P -c "update public.test_clock set t='$1'"; }
+for f in check_in_recording nikao_daily_check_in; do
+  sed "s/now() at time zone 'America\/New_York', 'YYYY-MM-DD'/public.test_now() at time zone 'America\/New_York', 'YYYY-MM-DD'/" "$here/TASK-0372_$f.sql" > "$d/$f.sql"
+  ok "test copy of $f differs from the real file by one line" "$(diff "$here/TASK-0372_$f.sql" "$d/$f.sql" | grep -c '^>')" 1; done
+# Only the recorder function itself is replaced; the rest of that file is already installed.
+{ sed -n '/^create function public.kubernesis_record_check_in/,/^end \$fn\$;/p' "$d/check_in_recording.sql"; cat "$d/nikao_daily_check_in.sql"; } | sed 's/^create function/create or replace function/' > "$d/clocked.sql"; chmod 644 "$d/clocked.sql"; $P < "$d/clocked.sql"
+tm="$(main)"; none() { $P -c "select count(*) from notifications where event_type='agent_check_in'"; }
+clock '2026-12-31 04:59:59+00'; ok "Dec 30, 11:59:59 PM Eastern: refused, too early" "$(new service_role '' "$E")" "ERROR:  This check-in path starts on December 31, 2026"
+clock '2027-01-07 05:00:00+00'; ok "Jan 7, 12:00:00 AM Eastern: refused, ended" "$(new service_role '' "$E")" "ERROR:  This check-in path ended on January 6, 2027"
+ok "neither boundary refusal wrote anything" "$(none)" 0
+clock '2026-12-31 14:00+00'
 for f in agent kind source relayed_by hold hold_by release_of release_basis task_number event_ref reported_at check_in_date verified recorded_by; do
   ok "caller cannot send $f" "$(new service_role '' "{\"$f\":\"claude\",\"reported_status\":\"x\"}")" "ERROR:  Unknown field: $f"; done
 ok "status is required" "$(new service_role '' '{"completed":"c"}')" "ERROR:  Reported status is required"
@@ -58,12 +71,15 @@ ok "over 500 characters is refused" "$(new service_role '' "{\"reported_status\"
 ok "every refusal wrote nothing" "$($P -c "select count(*) from notifications where event_type='agent_check_in'")" 0
 for i in 1 2 3 4 5 6 7 8; do new service_role '' "$E" "->>'recorded'" > "$d.$i" & done; wait
 ok "eight at once: exactly one recorded" "$(cat "$d".[1-8] | grep -c true)/$(cat "$d".[1-8] | grep -c false)" "1/7"; rm -f "$d".[1-8]
-ok "it is Nikao, daily, direct, NOT verified, Eastern date, honest recorder" "$($P -c "select concat_ws('|',metadata->>'agent',metadata->>'kind',metadata->>'source',metadata->>'verification_status',(metadata->>'check_in_date')=to_char(now() at time zone 'America/New_York','YYYY-MM-DD'),metadata->>'recorded_by',metadata ? 'relayed_by') from notifications where event_type='agent_check_in'")" "nikao|daily|direct|not_verified|t|service role, Nikao daily path|f"
+ok "it is Nikao, daily, direct, NOT verified, Eastern date, honest recorder" "$($P -c "select concat_ws('|',metadata->>'agent',metadata->>'kind',metadata->>'source',metadata->>'verification_status',(metadata->>'check_in_date')=to_char(test_now() at time zone 'America/New_York','YYYY-MM-DD'),metadata->>'recorded_by',metadata ? 'relayed_by') from notifications where event_type='agent_check_in'")" "nikao|daily|direct|not_verified|t|shared service role, Nikao daily path (identity not verified)|f"
 ok "the main recorder sees it as today's entry: no second Nikao daily" "$($P -c "select kubernesis_record_check_in('$O')->>'duplicate'")" true
 ok "in-app only" "$($P -c "select count(*)||'/'||count(*) filter (where channel<>'in_app') from notification_outbox")" "1/0"
 ok "a signed-in edit is refused" "$(as_user authenticated $USR "update notifications set message='z' where event_type='agent_check_in'")" "ERROR:  Check-in records cannot be edited. Record a new entry instead."
-sed "s/> '2027-01-06'/> '2000-01-01'/; s/create function/create or replace function/" "$here/TASK-0372_nikao_daily_check_in.sql" > "$d/late.sql"; chmod 644 "$d/late.sql"; $P < "$d/late.sql"
-ok "after the end date it refuses" "$(new service_role '' "$E")" "ERROR:  This check-in path ended on January 6, 2027"
+clock '2026-12-31 05:00:00+00'; ok "Dec 31, 12:00:00 AM Eastern is the same Dec 31 entry" "$(new service_role '' "$E" "->>'dedupe_key'")$(new service_role '' "$E" "->>'duplicate'")" "agent_check_in:nikao:2026-12-31:dailytrue"
+clock '2027-01-01 04:59:59+00'; ok "Dec 31, 11:59:59 PM Eastern is still Dec 31" "$(new service_role '' "$E" "->>'duplicate'")" true
+clock '2027-01-01 05:00:00+00'; ok "Jan 1, 12:00:00 AM Eastern is a new day" "$(new service_role '' "$E" "->>'recorded'")" true
+clock '2027-01-07 04:59:59+00'; ok "Jan 6, 11:59:59 PM Eastern: last allowed moment, recorded" "$(new service_role '' "$E" "->>'recorded'")$(new service_role '' "$E" "->>'dedupe_key'")" "trueagent_check_in:nikao:2027-01-06:daily"
+ok "three days, three entries, tasks untouched" "$(none)/$($P -c "select status||verification_status from tasks")" "3/in_progressnot_submitted"
 $P -c "drop function kubernesis_record_nikao_daily(jsonb)"
-ok "rollback keeps the record and the main recorder" "$($P -c "select count(*) from notifications where event_type='agent_check_in'")$(main)" "1$m"
-echo "ALL $n PASSED"
+ok "rollback keeps the record and the main recorder" "$($P -c "select count(*) from notifications where event_type='agent_check_in'")$(main)" "3$tm"
+echo "recorder source md5: $rs"; echo "ALL $n PASSED"

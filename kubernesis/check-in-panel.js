@@ -112,7 +112,7 @@ function panel() {
   // On the test site the three real agents are never read, so they stay UNKNOWN whatever the scenario shows.
   const team = live ? s.agents : summarize([], now(), false).agents;
   const test = live ? s.test : s.readable ? (s.test || summarizeEmptyTest(s)) : { ...summarize([], now(), false).agents[0], ...TEST_AGENT };
-  const msg = !live ? 'This is the test site. It reads no DIMS data, so the three real agents show UNKNOWN. Only the synthetic Test Agent below is exercised.'
+  const msg = !live ? 'This is the test site. Oversight and check-ins do not read or write DIMS here, so the three real agents show UNKNOWN. Only the synthetic Test Agent below is exercised. <b>The DI² panel is separate:</b> after sign-in it may access live systems. Do not use its Ask, Save, Apply corrections, Replace original or Acknowledge buttons in this test.'
     : st.phase === 'loading' ? 'Reading check-ins…'
     : st.phase === 'signed_out' ? 'Check-ins are private. Sign in to read them. Until then every state is UNKNOWN. <button type="button" id="ciSignIn">Sign in</button>'
     : st.phase === 'error' ? `Could not read check-ins: ${esc(st.error)}. Every state is UNKNOWN.`
@@ -135,7 +135,7 @@ function paint() {
   const s = live ? summary() : null, off = live ? 'UNKNOWN' : 'Not read';
   ['kpiRac', 'kpiUnscored', 'kpiOpen'].forEach((id, i) => { if ($(id)) $(id).textContent = st.kpi?.[i] ?? off; });
   if ($('kpiCheck')) $('kpiCheck').textContent = s?.received == null ? off : !s.operational && !s.received ? 'Not yet' : `${s.received}/${AGENTS.length}`;
-  if ($('kpiAsOf')) $('kpiAsOf').textContent = !live ? 'Test site: no DIMS data is read here.' : st.readAt ? `Read ${fmtET(st.readAt)}.` : st.phase === 'signed_out' ? 'Sign in to read live numbers.' : st.phase === 'error' ? 'Could not read live numbers.' : 'Reading…';
+  if ($('kpiAsOf')) $('kpiAsOf').textContent = !live ? 'Test site: these numbers are not read from DIMS.' : st.readAt ? `Read ${fmtET(st.readAt)}.` : st.phase === 'signed_out' ? 'Sign in to read live numbers.' : st.phase === 'error' ? 'Could not read live numbers.' : 'Reading…';
   if (!live) for (const t of document.querySelectorAll('#content .t-live, #kpiTitle .t-live')) if (t.textContent === 'LIVE READ') t.textContent = 'NOT READ ON TEST';
   if (st.tab !== OVERSIGHT) return;
   let host = $('checkIns');
@@ -160,7 +160,7 @@ function paint() {
 window.liveTasks = async kind => {
   const title = kind === 'rac' ? 'Top of the DEA queue' : 'Unscored work overdue for RAC';
   const say = h => window.pop(`<h2>${title} ${live ? LIVE : SYN}</h2>${h}`);
-  if (!live) return say('<p class="notice">Test site: no DIMS data is read here. On the production site this list reads TETELESTAI after sign-in.</p>');
+  if (!live) return say('<p class="notice">Test site: this list is not read from DIMS. On the production site it reads TETELESTAI after sign-in.</p>');
   say('<p>Reading…</p>');
   try {
     const sb = await client(), { data: { session } } = await sb.auth.getSession();

@@ -123,6 +123,13 @@ async function signedInUser(request, env) {
   return u && u.id ? { id: u.id, email: u.email || null } : null;
 }
 
+// The saved row for exactly this New York date and trigger (and run id, for a manual run), or null. Throws if unreadable.
+async function savedRun(db, date, trigger, runId = null) {
+  const rows = await db.get(`ddbb_test_runs?select=run_id,run_date,trigger&run_date=eq.${date}&trigger=eq.${trigger}${runId ? `&run_id=eq.${runId}` : ''}&limit=1`);
+  const r = rows && rows[0];
+  return r && r.run_date === date && r.trigger === trigger && (!runId || r.run_id === runId) ? r : null;
+}
+
 async function authorized(request, env) {
   const token = request.headers.get('x-ddbb-token') || '';
   if (!token || !env.SUPABASE_SERVICE_ROLE_KEY) return false;
@@ -152,23 +159,32 @@ export async function handleScheduledDDBB(request, env, inner) {
   const force = body.force === true, trigger = force ? 'manual-test' : 'scheduled-6am';
   if (!force && !isRunHour(ny)) return json({ skipped: true, reason: `it is ${ny.hour}:00 in New York, not 6 AM`, date: ny.date });
   const db = rest(env);
-  if (!force) {
-    const done = await db.get(`ddbb_test_runs?select=run_id&run_date=eq.${ny.date}&trigger=eq.scheduled-6am&limit=1`);
-    if (done && done.length) return json({ skipped: true, reason: 'today’s 6 AM run already exists', run_id: done[0].run_id });
-  }
-  // Bounded whole-run retry (3N1 msg 45): at most RUN_ATTEMPTS builds; a duplicate-key refusal means the day is already done.
+  // Bounded whole-run retry (3N1 msgs 45 and 82): at most RUN_ATTEMPTS tries, and the "already saved?" read is inside
+  // the retry, so one failed read does not lose the day. A 409 alone is not proof that today is done: the exact saved
+  // row must be read back, otherwise the attempt counts as failed.
   let last = null;
   for (let attempt = 1; attempt <= RUN_ATTEMPTS; attempt++) {
+    const at = attempt === 1 ? ny : { ...nyParts(), date: ny.date, hour: ny.hour }; // a retry gets its own run id, same day
     try {
-      const { b, ctx, seconds } = await buildScheduledRun(inner, env, origin, ny);
-      const sub = `Scheduled delivery · Run ${ny.id} · built ${ny.time} ET by the DIMS server from live module records (${trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM timer'}) · test site · reads the same every time`;
-      const row = await db.insert('ddbb_test_runs', { run_id: ny.id, run_date: ny.date, trigger, sub, meta: { b, ctx, version: 'ddbb-scheduled-v2', seconds, attempt, digest: await runDigest(b, ctx) } });
-      console.log(JSON.stringify({ event: 'ddbb_scheduled_run', run_id: ny.id, trigger, seconds, attempt, logos: !!b.logos_scripture_text, rhema: !!b._rhemaWord, composed: !!b._composed }));
+      if (!force) {
+        const done = await savedRun(db, ny.date, trigger);
+        if (done) return json({ skipped: true, reason: 'today’s 6 AM run already exists', run_id: done.run_id, date: ny.date, attempt });
+      }
+      const { b, ctx, seconds } = await buildScheduledRun(inner, env, origin, at);
+      const sub = `Scheduled delivery · Run ${at.id} · built ${at.time} ET by the DIMS server from live module records (${trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM timer'}) · test site · reads the same every time`;
+      const row = await db.insert('ddbb_test_runs', { run_id: at.id, run_date: ny.date, trigger, sub, meta: { b, ctx, version: 'ddbb-scheduled-v2', seconds, attempt, digest: await runDigest(b, ctx) } });
+      console.log(JSON.stringify({ event: 'ddbb_scheduled_run', run_id: at.id, trigger, seconds, attempt, logos: !!b.logos_scripture_text, rhema: !!b._rhemaWord, composed: !!b._composed }));
       return json({ ok: true, run_id: row.run_id, run_date: row.run_date, trigger, seconds, attempt, logos: b.logos_scripture_ref || null, rhema_verified: !!b._rhemaWord, composed: !!b._composed, compose_reason: b._composeReason || null, open_projects: ctx.projects.length, open_tasks: ctx.tasks.length, awaiting: ctx.awaiting.length, overdue: ctx.overdue.length });
     } catch (e) {
-      if (e && e.status === 409) { console.log(JSON.stringify({ event: 'ddbb_scheduled_duplicate', run_id: ny.id, date: ny.date, trigger })); return json({ skipped: true, reason: 'a run for today was saved by another call (duplicate refused)', date: ny.date }); }
       last = e;
-      console.log(JSON.stringify({ event: 'ddbb_scheduled_attempt_failed', run_id: ny.id, trigger, attempt, error: String(e && e.message || e).slice(0, 300) }));
+      if (e && e.status === 409) {
+        let saved = null, readError = null;
+        try { saved = await savedRun(db, ny.date, trigger, force ? at.id : null); } catch (r) { readError = r; }
+        if (saved) { console.log(JSON.stringify({ event: 'ddbb_scheduled_duplicate', run_id: saved.run_id, date: ny.date, trigger, attempt, confirmed: true })); return json({ skipped: true, reason: 'a run for today was saved by another call (duplicate refused and the saved row confirmed)', run_id: saved.run_id, date: ny.date }); }
+        last = new Error(readError ? `save refused (409) and the saved row could not be read: ${readError.message}` : `save refused (409) but no ${trigger} row exists for ${ny.date}`);
+        console.log(JSON.stringify({ event: 'ddbb_scheduled_conflict_unconfirmed', run_id: at.id, date: ny.date, trigger, attempt }));
+      }
+      console.log(JSON.stringify({ event: 'ddbb_scheduled_attempt_failed', run_id: at.id, trigger, attempt, error: String(last && last.message || last).slice(0, 300) }));
     }
   }
   console.log(JSON.stringify({ event: 'ddbb_scheduled_failed', run_id: ny.id, date: ny.date, trigger, attempts: RUN_ATTEMPTS, error: String(last && last.message || last).slice(0, 300) }));

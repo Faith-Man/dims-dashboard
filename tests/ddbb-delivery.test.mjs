@@ -11,16 +11,23 @@ test('D1: delivered today -> ok, with the saved time in Eastern Time', () => {
   const s = deliveryStatus(run('2026-12-30', '2026-12-30T11:01:17Z'), new Date('2026-12-30T12:00:00Z'));
   assert.equal(s.state, 'delivered'); assert.equal(s.kind, 'ok'); assert.match(s.text, /6:01:17 AM ET/); assert.match(s.text, /DDBB-20261230-060000/);
 });
-test('D2: before 6:30 AM with yesterday delivered -> pending, not an alert', () => {
+test('D2: before 6:30 AM today is pending, and yesterday is reported separately as delivered', () => {
   const s = deliveryStatus(run('2026-12-29', '2026-12-29T11:01:17Z'), new Date('2026-12-30T11:20:00Z')); // 6:20 AM ET
-  assert.equal(s.state, 'pending'); assert.equal(s.kind, 'prog');
+  assert.equal(s.state, 'pending'); assert.equal(s.kind, 'prog'); assert.match(s.text, /Due now/); assert.ok(!/2026-12-29/.test(s.text), 'yesterday is not mixed into today’s line');
+  assert.equal(s.previous.state, 'delivered'); assert.equal(s.previous.date, '2026-12-29'); assert.match(s.previous.text, /6:01:17 AM ET/);
+  assert.match(deliveryStatus(run('2026-12-29', '2026-12-29T11:01:17Z'), new Date('2026-12-30T10:20:00Z')).text, /Not due yet/); // 5:20 AM ET
 });
-test('D3: no run for today by 6:30 AM ET -> missed (alert)', () => {
+test('D3: no run for today by 6:30 AM ET -> missed (alert), to the minute', () => {
   const s = deliveryStatus(run('2026-12-29', '2026-12-29T11:01:17Z'), new Date('2026-12-30T11:30:00Z')); // 6:30 AM ET
-  assert.equal(s.state, 'missed'); assert.equal(s.kind, 'bad'); assert.match(s.text, /last delivered 2026-12-29/);
+  assert.equal(s.state, 'missed'); assert.equal(s.kind, 'bad'); assert.match(s.text, /last delivered 2026-12-29/); assert.equal(s.previous, null);
+  assert.equal(deliveryStatus(run('2026-12-29', '2026-12-29T11:01:17Z'), new Date('2026-12-30T11:29:59Z')).state, 'pending');
 });
-test('D4: a gap of more than a day is missed even before 6:30', () => {
-  assert.equal(deliveryStatus(run('2026-12-27', '2026-12-27T11:01:00Z'), new Date('2026-12-30T10:00:00Z')).state, 'missed');
+test('D4: before 6:30 a missed yesterday is reported as yesterday’s, and today is still only pending', () => {
+  for (const last of [run('2026-12-27', '2026-12-27T11:01:00Z'), null]) {
+    const s = deliveryStatus(last, new Date('2026-12-30T10:00:00Z')); // 5:00 AM ET
+    assert.equal(s.state, 'pending'); assert.ok(!/missed|No run saved for today/i.test(s.text));
+    assert.equal(s.previous.state, 'missed'); assert.equal(s.previous.kind, 'bad'); assert.match(s.previous.text, /No run saved for 2026-12-29/);
+  }
 });
 test('D5: unreadable record -> unverified (never the old Dec 4 note); no run ever -> missed', () => {
   const u = deliveryStatus(undefined, new Date('2026-12-30T12:00:00Z'));
@@ -46,19 +53,76 @@ test('D7: DST change days — spring forward Mar 14 2027 runs at 10:00 UTC, fall
   assert.equal(nyParts(new Date('2027-11-07T11:00:00Z')).hour, 6);
   assert.equal(nyNow(new Date('2027-03-14T10:30:00Z')).minute, 30);
 });
-test('D8: bounded whole-run retry, duplicate refusal treated as done, failure logged for monitoring', () => {
-  assert.equal(RUN_ATTEMPTS, 2);
+test('D8: stale "awaits approval" wording is gone from the test trigger; every outcome is logged', () => {
   const src = read('src/ddbb-scheduled.js');
-  assert.match(src, /for \(let attempt = 1; attempt <= RUN_ATTEMPTS; attempt\+\+\)/);
-  assert.match(src, /e\.status === 409/);
-  for (const ev of ['ddbb_scheduled_attempt_failed', 'ddbb_scheduled_failed', 'ddbb_scheduled_duplicate']) assert.ok(src.includes(ev), ev);
-  assert.ok(!/await the King’s approval\)/.test(src), 'stale "awaits approval" wording removed from the test trigger');
+  assert.equal(RUN_ATTEMPTS, 2);
+  for (const ev of ['ddbb_scheduled_attempt_failed', 'ddbb_scheduled_failed', 'ddbb_scheduled_duplicate', 'ddbb_scheduled_conflict_unconfirmed']) assert.ok(src.includes(ev), ev);
+  assert.ok(!/await the King’s approval\)/.test(src));
+});
+
+// ---- Behavior of the 6:00 AM run (3N1 msg 82, item 2): the real handler, a stubbed database, no network.
+async function sixAM(t, { preflight, insert, force = false }) {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-31T11:00:05Z') }); // 6:00:05 AM ET
+  const log = [], reads = [], inserts = [], realFetch = globalThis.fetch, realLog = console.log;
+  console.log = s => { try { log.push(JSON.parse(s)); } catch { /* not ours */ } };
+  const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async (u, init = {}) => {
+    const url = String(u);
+    if (url.includes('ddbb_scheduler_config')) return J([{ token: 'T' }]);
+    if (url.includes('ddbb_test_runs')) {
+      if (init.method === 'POST') { const row = JSON.parse(init.body); inserts.push(row); return insert(inserts.length, row, J); }
+      reads.push(url); return preflight(reads.length, url, J);
+    }
+    return J([]); // teachings, projects, tasks, watch: empty is a valid snapshot
+  };
+  const inner = { fetch: async () => J({ error: 'stub' }, 503) };
+  try {
+    const { handleScheduledDDBB } = await import('../src/ddbb-scheduled.js');
+    const res = await handleScheduledDDBB(new Request('https://t.test/api/gegraptai/ddbb-scheduled', { method: 'POST', headers: { 'x-ddbb-token': 'T' }, body: JSON.stringify({ force }) }), { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k' }, inner);
+    return { status: res.status, body: await res.json(), reads, inserts, events: log.map(x => x.event) };
+  } finally { globalThis.fetch = realFetch; console.log = realLog; }
+}
+const saved = (date = '2026-12-31', trigger = 'scheduled-6am') => [{ run_id: 'DDBB-20261231-060001', run_date: date, trigger }];
+const okInsert = (n, row, J) => J([row], 201);
+test('D15: a failed "already saved?" read is retried, and the day is still delivered', async t => {
+  const r = await sixAM(t, { preflight: (n, u, J) => n === 1 ? J({ message: 'down' }, 503) : J([]), insert: okInsert });
+  assert.equal(r.status, 200); assert.equal(r.body.ok, true); assert.equal(r.body.attempt, 2); assert.equal(r.inserts.length, 1); assert.equal(r.inserts[0].run_date, '2026-12-31');
+  assert.deepEqual(r.events, ['ddbb_scheduled_attempt_failed', 'ddbb_scheduled_run']);
+});
+test('D16: reads that keep failing stop after the bounded attempts and report failure, saving nothing', async t => {
+  const r = await sixAM(t, { preflight: (n, u, J) => J({}, 503), insert: okInsert });
+  assert.equal(r.status, 500); assert.equal(r.body.ok, false); assert.equal(r.inserts.length, 0); assert.equal(r.reads.length, RUN_ATTEMPTS); assert.equal(r.events.at(-1), 'ddbb_scheduled_failed');
+});
+test('D17: a run already saved for today is not built or saved again', async t => {
+  const r = await sixAM(t, { preflight: (n, u, J) => J(saved()), insert: okInsert });
+  assert.equal(r.body.skipped, true); assert.equal(r.body.run_id, 'DDBB-20261231-060001'); assert.equal(r.inserts.length, 0);
+  assert.match(r.reads[0], /run_date=eq\.2026-12-31&trigger=eq\.scheduled-6am/);
+});
+test('D18: a real duplicate (409 and today’s exact row reads back) counts as done, with no second try', async t => {
+  const r = await sixAM(t, { preflight: (n, u, J) => J(n === 1 ? [] : saved()), insert: (n, row, J) => J({ code: '23505' }, 409) });
+  assert.equal(r.status, 200); assert.equal(r.body.skipped, true); assert.match(r.body.reason, /confirmed/); assert.equal(r.body.run_id, 'DDBB-20261231-060001'); assert.equal(r.inserts.length, 1);
+  assert.deepEqual(r.events, ['ddbb_scheduled_duplicate']);
+});
+test('D19: a false conflict (409 but no such row) is not treated as done: it retries and saves', async t => {
+  const r = await sixAM(t, { preflight: (n, u, J) => J([]), insert: (n, row, J) => n === 1 ? J({ code: '23505' }, 409) : J([row], 201) });
+  assert.equal(r.status, 200); assert.equal(r.body.ok, true); assert.equal(r.inserts.length, 2); assert.ok(r.events.includes('ddbb_scheduled_conflict_unconfirmed'));
+});
+test('D20: a row for another date or trigger does not confirm a duplicate; the run ends as a reported failure', async t => {
+  for (const other of [saved('2026-12-30'), saved('2026-12-31', 'manual-test')]) {
+    const r = await sixAM(t, { preflight: (n, u, J) => J(other), insert: (n, row, J) => J({}, 409) });
+    assert.equal(r.status, 500); assert.match(r.body.detail, /no scheduled-6am row exists for 2026-12-31/); t.mock.timers.reset();
+  }
+});
+test('D21: a 409 whose confirming read fails is not treated as done', async t => {
+  const r = await sixAM(t, { preflight: (n, u, J) => n % 2 ? J([]) : J({}, 500), insert: (n, row, J) => J({}, 409) });
+  assert.equal(r.status, 500); assert.match(r.body.detail, /could not be read/); assert.equal(r.inserts.length, RUN_ATTEMPTS);
 });
 test('D9: the page alert and status follow the evidence; the old recorded note is superseded, not hidden blindly', () => {
   const src = read('gegraptai/report-center.js');
   assert.match(src, /ctx\.delivery = deliveryStatus\(last\)/);
   assert.match(src, /if \(ctx\.delivery && \/ddbb\.\?delivery\/i\.test\(k\)\) continue;/);
   assert.match(src, /if \(ctx\.delivery\.state === 'missed'\) add\(\{ id: 'DDBB-DELIVERY'/);
+  assert.match(src, /previous\.state === 'missed'\) add\(\{ id: 'DDBB-DELIVERY-PREV'/, 'yesterday has its own alert');
   assert.match(src, /else if \(ALERT_POLICY\.ddbbDelivery && rec &&/, 'production keeps the recorded check');
   assert.ok(!/<strong>not active<\/strong> \(awaiting the Founder’s decision on where it runs\)/.test(src));
 });
@@ -102,4 +166,5 @@ test('D14: the server saves the digest; the page checks it on the data as loaded
   const rc = read('gegraptai/report-center.js');
   assert.match(rc, /integrity: await checkRun\(r\.meta\)/);
   assert.match(rc, /held\.integrity\.state === 'mismatch'/);
+  assert.ok(!/discerns and owns it|awaits your discernment/.test(rc), 'stale draft/own wording is gone from the footer and Listen');
 });

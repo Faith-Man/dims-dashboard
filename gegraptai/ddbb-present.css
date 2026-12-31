@@ -275,3 +275,9 @@
 
 /* TASK-0011: Pause/Resume sits beside Stop while audio plays */
 .dp .wr-listenpause,.wr-listenpause{margin-right:6px}
+
+/* TASK-0011 (3N1 msg 82, item 4): live checks sit above the saved edition, on every screen size, and are never part of it */
+.ddbb-live{max-width:720px;margin:0 auto 12px;padding:12px 14px;border:2px dashed #5b8def;border-radius:12px;background:#f6f8ff;color:#14213d;box-sizing:border-box;font:500 .95rem/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Arial,sans-serif}
+.ddbb-live p{margin:0 0 6px}.ddbb-live .lv-h{font-weight:800;color:#101C59}.ddbb-live .lv-n{color:#475467}
+.ddbb-live ul{list-style:none;margin:0;padding:0}.ddbb-live li{margin:6px 0 0;padding:4px 0 4px 10px;border-left:4px solid #98A2B3;overflow-wrap:anywhere}
+.ddbb-live .lv-ok{border-color:#236E53}.ddbb-live .lv-bad{border-color:#B42318;background:#fff1f0;color:#7a1810}.ddbb-live .lv-prog{border-color:#5b8def}.ddbb-live .lv-unv{border-color:#D4AF37}

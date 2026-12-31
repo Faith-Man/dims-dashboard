@@ -7,7 +7,8 @@ import { present } from './ddbb-present.js?v=20261230a'; // mobile presentation 
 import { ruleB } from '/assets/dome-rule-b.js?v=20261220'; // Rule B counting (Dominion1st 2026-12-19, TASK-0378)
 import { SHARED_WRITES_ENABLED, guardedWrite } from '/assets/dome-write-guard.js?v=20261220a'; // ruling E2: no shared writes on RAQIA
 import { HEADINGS, MSG } from '/assets/rhema-validate.js?v=20261220a'; // A1 v1.2 B4 exact headings, B3.5/B10 exact wording
-import { deliveryStatus } from './ddbb-delivery-status.js?v=20261230a';
+import { deliveryStatus } from './ddbb-delivery-status.js?v=20261231a';
+import { checkShown } from './ddbb-edition.js?v=20261231a'; // TASK-0011: what is shown = what was saved
 import { checkRun } from '/assets/ddbb-integrity.js?v=20261230b'; // TASK-0011: shown run = saved run // TASK-0011: delivery status from evidence, not old notes
 // Generate labels (A1 v1.2 B10): on the test branch Generate builds a browser-only preview and writes nothing.
 const GEN = SHARED_WRITES_ENABLED
@@ -23,7 +24,9 @@ const dec = s => { const t = document.createElement('textarea'); t.innerHTML = S
 const day = d => d ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00:00' : d) : null;
 const longDate = d => { const x = day(d); return x ? x.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : '—'; };
 const shortDate = d => { const x = day(d); return x ? x.toLocaleDateString() : ''; };
-const todayISO = () => { const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+// While a saved server edition is written, its own date is "today" (3N1 msg 82, item 4), so it reads the same on any later day.
+let AS_OF = null;
+const todayISO = () => { if (AS_OF) return AS_OF; const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const nowStamp = () => new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 // Rule B (2026-12-19): a row counts as open only when ruleB(row) === 'open'. Deferred = parked, not open.
 const isOpenRow = r => ruleB(r) === 'open';
@@ -400,9 +403,29 @@ function governanceAssessment(ctx) { // written executive assessment, from live 
   else p.push('No task is overdue and nothing is awaiting verification.');
   return p.map(x => `<p>${esc(x)}</p>`).join('');
 }
+// The newest saved 6:00 AM run: a row, null if there is none, undefined if it could not be read.
+async function lastScheduledRun() {
+  try { const { data, error } = await sb.from('ddbb_test_runs').select('run_id,run_date,generated_at').eq('trigger', 'scheduled-6am').order('generated_at', { ascending: false }).limit(1); return error ? undefined : (data && data[0]) || null; } catch { return undefined; }
+}
+// Today's delivery and yesterday's are separate lines, so a pending morning never hides or repeats a missed day.
+const deliveryRows = d => [['Scheduled 6:00 AM delivery (test)', d.text, d.kind], ...(d.previous ? [['Scheduled 6:00 AM delivery, yesterday (test)', d.previous.text, d.previous.kind]] : [])];
+function heartbeatRows(list, checkedAt = Date.now()) {
+  return (list || []).map(h => {
+    const iv = String(h.expected_interval || '').match(/(\d+):(\d+):(\d+)/), ms = iv ? ((+iv[1] * 60 + +iv[2]) * 60 + +iv[3]) * 1000 : 0, age = h.last_run_at ? checkedAt - new Date(h.last_run_at).getTime() : Infinity;
+    const fresh = ms && age <= ms * 2, okRun = String(h.last_status).toLowerCase() === 'ok';
+    return [h.label, h.last_run_at ? `${okRun && fresh ? 'OK' : !fresh ? 'Stale — unverified' : 'Problem: ' + h.last_status} · last run ${new Date(h.last_run_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Unverified — never reported', okRun && fresh ? 'ok' : 'bad'];
+  });
+}
 async function statusRows(ctx, b, run) { // DOME System Status: live checks first; anything not re-checked today is marked unverified
   if (ctx._status) return ctx._status;
   const rows = [];
+  if (ctx.server) { // a saved server edition: only what its snapshot recorded. Live checks are shown apart from it (showLiveNow).
+    rows.push(['KJV Scripture service', b && b.logos_scripture_text ? 'Verified when this edition was built' : 'Unavailable when this edition was built', b && b.logos_scripture_text ? 'ok' : 'bad']);
+    rows.push(['DI² composition', `${run.di ? (b._composeReason ? `Partly available — ${b._composeReason}` : 'Available when this edition was built') : `Unavailable when this edition was built — record-based fallbacks used${b && b._composeReason ? `. Reason: ${b._composeReason}` : ''}`}${b && b._composeInfo ? ` · ${b._composeInfo}` : ''}`, run.di && !b._composeReason ? 'ok' : 'bad']);
+    rows.push(['TETELESTAI™ records', `Read when this edition was built — ${plural(riskTotals(ctx).projects, 'open project')}, ${plural(riskTotals(ctx).tasks, 'open task')}`, 'ok']);
+    rows.push(['GRĒGOREŌ™ world watch', ctx.peace ? `Latest brief ${longDate(ctx.peace.brief_date)}` : 'Unverified — no brief found', ctx.peace ? 'ok' : 'unv']);
+    return (ctx._status = rows);
+  }
   rows.push(['KJV Scripture service', run.kjv ? 'Verified this run' : 'Unavailable this run', run.kjv ? 'ok' : 'bad']);
   rows.push(['DI² composition', run.di === true ? (b && b._composeReason ? `Partly available this run — ${b._composeReason}` : 'Available this run') + (b && b._composeInfo ? ` · ${b._composeInfo}` : '') : run.di === false ? `Unavailable this run — record-based fallbacks used${b && b._composeReason ? `. Reason: ${b._composeReason}` : ''}${b && b._composeInfo ? ` · ${b._composeInfo}` : ''}` : 'Not needed this run', run.di === false || (b && b._composeReason) ? 'bad' : 'ok']);
   rows.push(['TETELESTAI™ records', ctx.signedIn ? `Read live — ${plural(riskTotals(ctx).projects, 'open project')}, ${plural(riskTotals(ctx).tasks, 'open task')}` : 'Unverified — sign in to read', ctx.signedIn ? 'ok' : 'unv']);
@@ -410,19 +433,14 @@ async function statusRows(ctx, b, run) { // DOME System Status: live checks firs
   // TASK-0011 (3N1 msgs 44/45): on the test site the 6:00 AM delivery is checked from the saved runs every time;
   // the old recorded "delivery blocked" note (Dec 4) is replaced by this evidence, not hidden.
   if (ctx.signedIn && !SHARED_WRITES_ENABLED) {
-    let last;
-    try { const { data, error } = await sb.from('ddbb_test_runs').select('run_id,run_date,generated_at').eq('trigger', 'scheduled-6am').order('generated_at', { ascending: false }).limit(1); last = error ? undefined : (data && data[0]) || null; } catch { last = undefined; }
+    const last = await lastScheduledRun();
     ctx.delivery = deliveryStatus(last);
-    rows.push(['Scheduled 6:00 AM delivery (test)', ctx.delivery.text, ctx.delivery.kind]);
+    rows.push(...deliveryRows(ctx.delivery));
   }
   if (ctx.signedIn) {
     try {
       if (!ctx.heartbeat) { const { data } = await sb.from('teaching_sync_heartbeat').select('label,expected_interval,last_run_at,last_status').order('component'); ctx.heartbeat = data || []; ctx.checkedAt = Date.now(); }
-      for (const h of ctx.heartbeat) {
-        const iv = String(h.expected_interval || '').match(/(\d+):(\d+):(\d+)/), ms = iv ? ((+iv[1] * 60 + +iv[2]) * 60 + +iv[3]) * 1000 : 0, age = h.last_run_at ? (ctx.checkedAt || Date.now()) - new Date(h.last_run_at).getTime() : Infinity;
-        const fresh = ms && age <= ms * 2, okRun = String(h.last_status).toLowerCase() === 'ok';
-        rows.push([h.label, h.last_run_at ? `${okRun && fresh ? 'OK' : !fresh ? 'Stale — unverified' : 'Problem: ' + h.last_status} · last run ${new Date(h.last_run_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Unverified — never reported', okRun && fresh ? 'ok' : 'bad']);
-      }
+      rows.push(...heartbeatRows(ctx.heartbeat, ctx.checkedAt));
     } catch { rows.push(['Teaching sync heartbeat', 'Unverified — could not be read', 'unv']); }
   }
   const last = (b && b.dominion_status && !b._live) ? { r: b } : { r: published.find(r => r.dominion_status && typeof r.dominion_status === 'object' && !Array.isArray(r.dominion_status['DIMS System Status'])) };
@@ -457,9 +475,10 @@ function criticalAlerts(ctx, b, rows) {
   const w = ctx.peace, age = w && w.brief_date ? Math.floor((day(t) - day(w.brief_date)) / 864e5) : Infinity;
   if (age > ALERT_POLICY.watchStaleDays) add({ id: 'SYS-GREGOREO', severity: 'Critical', title: 'GRĒGOREŌ™ watch not current', why: w ? `The latest Peace & Safety brief is ${plural(age, 'day')} old.` : 'No Peace & Safety brief was found.', consequence: 'Protective monitoring is unavailable or out of date.', action: 'Check SHAMAR’s collection job.', owner: '', link: '/gregoreo/' });
   for (const x of (w && w.watchpoints) || []) if (/critical/i.test(String(x.priority || ''))) add({ id: `WATCH-${dec(x.title).slice(0, 24)}`, severity: 'Critical · world watch', title: dec(x.title), why: 'GRĒGOREŌ™ rates it critical.', consequence: 'A material development for the people of God.', action: 'Read the full analysis in GRĒGOREŌ™ and pray.', owner: '', link: '/gregoreo/' });
-  const rec = published.find(r => r.dominion_status && typeof r.dominion_status === 'object' && r.dominion_status.ddbb_delivery);
+  const rec = ctx.server ? null : published.find(r => r.dominion_status && typeof r.dominion_status === 'object' && r.dominion_status.ddbb_delivery); // a saved edition raises no alert from outside its snapshot
   if (ALERT_POLICY.ddbbDelivery && ctx.delivery) { // test site: the alert follows today's evidence
     if (ctx.delivery.state === 'missed') add({ id: 'DDBB-DELIVERY', severity: 'Critical · scheduled DDBB', title: 'Today’s 6:00 AM DDBB delivery was not saved', why: `${ctx.delivery.text}.`, consequence: 'The briefing did not arrive on its own this morning.', action: 'Claude checks the timer and the server log, then runs a test delivery.', owner: 'Claude (Technical Lead)', link: '#sec-10' });
+    if (ctx.delivery.previous && ctx.delivery.previous.state === 'missed') add({ id: 'DDBB-DELIVERY-PREV', severity: 'Critical · scheduled DDBB', title: 'Yesterday’s 6:00 AM DDBB delivery was not saved', why: `${ctx.delivery.previous.text}.`, consequence: 'That morning’s briefing did not arrive on its own.', action: 'Claude checks the timer and the server log. Today’s run is reported separately.', owner: 'Claude (Technical Lead)', link: '#sec-10' });
   } else if (ALERT_POLICY.ddbbDelivery && rec && /block|fail/i.test(String(rec.dominion_status.ddbb_delivery))) add({ id: 'DDBB-DELIVERY', severity: 'Critical · scheduled DDBB', title: 'Scheduled 6:00 AM DDBB delivery not running', why: `Recorded as “${dec(String(rec.dominion_status.ddbb_delivery))}”.`, consequence: 'The briefing does not arrive on its own each morning.', action: 'The Founder decides which ChatGPT scheduled-task slot to free.', owner: 'H. Michael Daniels', link: '#sec-10', verified: `as recorded ${shortDate(rec.briefing_date)} (not re-checked today)` });
   return [...a.values()];
 }
@@ -968,7 +987,7 @@ function listen(btn) { // reads aloud exactly what the current version shows
   const doc = view.querySelector('.wr-doc'); if (!doc) return;
   const clone = doc.cloneNode(true);
   clone.querySelectorAll('.no-print, .wr-key, .rh-actions, .ddbb-more, .wr-golink, svg, .wr-mast').forEach(x => x.remove());
-  clone.querySelectorAll('.rh-draft').forEach(x => { const p = document.createElement('p'); p.textContent = 'A RHEMA draft awaits your discernment. It is not read aloud as a word from the Lord until you own it.'; x.replaceWith(p); });
+  clone.querySelectorAll('.rh-draft').forEach(x => { const p = document.createElement('p'); p.textContent = 'This older edition contains a RHEMA draft, which is not read aloud.'; x.replaceWith(p); });
   const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px'; host.className = doc.className; host.appendChild(clone); document.body.appendChild(host);
   const parts = clone.innerText.split(/\n+/).map(t => t.replace(/\s+/g, ' ').trim()).filter(t => t.length > 1); host.remove();
   if (!parts.length) { listenReset(btn, 'There is nothing to read in this version.'); return; }
@@ -1036,11 +1055,32 @@ async function serverTestRun() {
     wireDDBB(held.b, held); enhanceKPIs(held);
   } catch (e) { view.innerHTML = `<div class="rc-note">The server test run did not complete (${esc(e.message || e)}). Nothing was saved.</div>`; }
 }
+// Live checks, shown above the saved edition and never written into it (3N1 msg 82, item 4). It also states, on every
+// screen size, whether the saved data and the text on the page still match. Not printed and not read aloud.
+async function showLiveNow(held) {
+  const doc = view.querySelector('.wr-doc'); if (!doc) return;
+  const sec = id => (doc.querySelector(id) || {}).textContent || '';
+  const counts = Object.fromEntries([...doc.querySelectorAll('#sec-03 .ch-kpi')].map(c => [c.querySelector('.ch-kpi-l').textContent, Number(c.querySelector('b').textContent)]));
+  const shown = checkShown(held, { logos: sec('#sec-01'), rhema: sec('#sec-02'), counts });
+  const saved = held.integrity || { state: 'error', text: 'Saved-run check: unavailable' };
+  const tone = { match: 'ok', mismatch: 'bad', none: 'unv', error: 'unv', unavailable: 'unv' };
+  const box = document.createElement('section'); box.className = 'ddbb-live no-print'; box.setAttribute('aria-label', 'Live checks, not part of the saved edition');
+  const line = (t, k) => `<li class="lv-${k}"><strong>${{ ok: 'OK', bad: 'Problem', unv: 'Not verified', prog: 'Pending' }[k]}</strong> ${esc(t)}</li>`;
+  const draw = rows => { box.innerHTML = `<p class="lv-h">Live checks · ${esc(new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }))} ET</p><p class="lv-n">Checked now. Not part of the saved edition below, which is dated ${esc(longDate(held.date))}.</p><ul>${line(saved.text, tone[saved.state])}${line(shown.text, tone[shown.state])}${rows}</ul>`; };
+  draw(line('Reading the delivery record…', 'prog')); doc.before(box);
+  const rows = deliveryRows(deliveryStatus(await lastScheduledRun()));
+  try { const { data, error } = await sb.from('teaching_sync_heartbeat').select('label,expected_interval,last_run_at,last_status').order('component'); if (error) throw error; rows.push(...heartbeatRows(data)); } catch { rows.push(['Teaching sync heartbeat', 'Unverified — could not be read', 'unv']); }
+  draw(rows.map(([n, t, k]) => line(`${n}: ${t}`, k)).join(''));
+}
 // A server-delivered run stores the data snapshot; the document is written from it exactly as Generate would write it.
 async function serverRunHTML(held) {
+  AS_OF = held.date; // written from the snapshot alone: no live read, no new composition, and the edition's own date
+  try { return await serverEdition(held); } finally { AS_OF = null; }
+}
+async function serverEdition(held) {
   const b = held.b, ctx = held.ctx;
   const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(held.date))}</div><div class="wr-runid">Edition ${esc(held.date)} · Revision ${esc(b._runId || held.id)} · delivered by the DIMS server ${esc(b._runAt || '')} ET</div><p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p>${modeBar()}</header>`;
-  return `<article class="wr-doc">${head}${await writtenDDBB(b, 'now', ctx)}<footer class="wr-foot">Delivered by the DIMS server’s scheduled run (${held.trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM ET'}) from the DIMS modules · test site. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it. <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
+  return `<article class="wr-doc">${head}${await writtenDDBB(b, 'now', ctx)}<footer class="wr-foot">Delivered by the DIMS server’s scheduled run (${held.trigger === 'manual-test' ? 'manual test trigger' : 'daily 6:00 AM ET'}) from the DIMS modules · test site. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. The RHEMA exposition is drafted by DI²; its supporting Scripture is verified against the King James Version. <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
 }
 function saveRun(r) {
   r.at = r.at || new Date().toISOString(); heldMem = r;
@@ -1203,7 +1243,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
     if (held.integrity && !held._intShown) { held._intShown = true; held.sub = `${held.sub} · ${held.integrity.state === 'mismatch' ? `<strong class="wr-bad">${esc(held.integrity.text)}</strong>` : esc(held.integrity.text)}`; }
     const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing"><option value="" selected disabled>Published archive…</option>${published.map(r => `<option value="${esc(r.briefing_date)}">${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
     viewerShell('Divine Daily Bread Briefing', `${held.sub} · content ${fingerprint(held.html)}`, held.preview ? previewBanner(held.html) : held.html, `${picker}<button type="button" class="rc-btn gold" data-act="now">${esc(GEN.btn)}</button>`, { ddbb: true });
-    wireDDBB(held.b, held); enhanceKPIs(held); return;
+    wireDDBB(held.b, held); if (held.server) showLiveNow(held); enhanceKPIs(held); return;
   }
   show('view'); view.innerHTML = '<div class="rc-note">Writing the Divine Daily Bread Briefing…</div>';
   let b = null, sub, ctx = null;
@@ -1247,7 +1287,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
   }
   const picker = published.length ? `<select class="rc-select" data-act="pick" aria-label="Choose a published briefing">${mode === 'now' ? '<option value="" selected disabled>Published archive…</option>' : ''}${published.map(r => `<option value="${esc(r.briefing_date)}"${b && r.briefing_date === b.briefing_date && mode !== 'now' ? ' selected' : ''}>${esc(longDate(r.briefing_date))}</option>`).join('')}</select>` : '';
   const head = `<header class="wr-mast"><div class="ddbb-kicker">GEGRAPTAI™ · DIVINE DAILY BREAD BRIEFING</div><h2 class="wr-title">Divine Daily Bread Briefing</h2><div class="wr-date">${esc(longDate(mode === 'now' ? todayISO() : b.briefing_date))}</div>${mode === 'now' && b._runId ? `<div class="wr-runid">Edition ${esc(todayISO())} · Revision ${esc(b._runId)} · generated ${esc(b._runAt)}</div>` : ''}<p class="wr-mission">What do I need to know? What requires my attention? What should I do?</p>${modeBar()}</header>`;
-  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. A RHEMA drafted by DI² is shown as a draft until H. Michael Daniels discerns and owns it.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
+  const body = `<article class="wr-doc">${head}${await writtenDDBB(b, mode, ctx)}<footer class="wr-foot">${mode === 'now' ? 'Generated at run time from the DIMS modules. Scripture is retrieved word-for-word from the King James Version, never written by the system. LOGOS revelations marked DI² are explanations. The RHEMA exposition is drafted by DI²; its supporting Scripture is verified against the King James Version.' : 'From the published briefing archive (historical record).'} <span class="wr-key"><span class="tag t-scripture">Scripture</span> <span class="tag t-rhema">Rhema</span> <span class="tag t-intel">Intelligence</span> <span class="tag t-directive">Directive</span></span></footer></article>`;
   viewerShell('Divine Daily Bread Briefing', mode === 'now' ? `${sub} · content ${fingerprint(body)}` : sub, mode === 'now' && !SHARED_WRITES_ENABLED ? previewBanner(body) : body, `${picker}<button type="button" class="rc-btn gold" data-act="now">${esc(GEN.btn)}</button>`, { ddbb: true });
   let run = null;
   if (mode === 'now') { run = { date: todayISO(), id: b._runId, sub, html: body, b: { logos_scripture_ref: b.logos_scripture_ref, logos_scripture_text: b.logos_scripture_text, logos_revelation: b.logos_revelation, _rhemaWord: b._rhemaWord || null } }; saveRun(run); }

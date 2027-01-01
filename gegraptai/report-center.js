@@ -7,8 +7,8 @@ import { present } from './ddbb-present.js?v=20261230a'; // mobile presentation 
 import { ruleB } from '/assets/dome-rule-b.js?v=20261220'; // Rule B counting (Dominion1st 2026-12-19, TASK-0378)
 import { SHARED_WRITES_ENABLED, guardedWrite } from '/assets/dome-write-guard.js?v=20261220a'; // ruling E2: no shared writes on RAQIA
 import { HEADINGS, MSG } from '/assets/rhema-validate.js?v=20261220a'; // A1 v1.2 B4 exact headings, B3.5/B10 exact wording
-import { deliveryStatus } from './ddbb-delivery-status.js?v=20261231a';
-import { checkShown } from './ddbb-edition.js?v=20261231a'; // TASK-0011: what is shown = what was saved
+import { deliveryStatus } from './ddbb-delivery-status.js?v=20270101a';
+import { checkShown, readShown } from './ddbb-edition.js?v=20270101a'; // TASK-0011: what is shown = what was saved
 import { checkRun } from '/assets/ddbb-integrity.js?v=20261230b'; // TASK-0011: shown run = saved run // TASK-0011: delivery status from evidence, not old notes
 // Generate labels (A1 v1.2 B10): on the test branch Generate builds a browser-only preview and writes nothing.
 const GEN = SHARED_WRITES_ENABLED
@@ -183,9 +183,10 @@ function toCSV(d, rows) {
   return [d.fields.map(k => q(src.fields[k] || k)).join(','), ...rows.map(r => d.fields.map(k => q(val(r, k))).join(','))].join('\n');
 }
 /* ---------------- Content resolution (a reference is not the content) ---------------- */
+const aiHeaders = () => ({ 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) });
 async function logosService(body) {
   try {
-    const res = await fetch('/api/gegraptai/logos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch('/api/gegraptai/logos', { method: 'POST', headers: aiHeaders(), body: JSON.stringify(body) });
     if (!res.ok) return null; const j = await res.json(); return j && j.text ? j : null;
   } catch { return null; }
 }
@@ -413,7 +414,7 @@ function heartbeatRows(list, checkedAt = Date.now()) {
   return (list || []).map(h => {
     const iv = String(h.expected_interval || '').match(/(\d+):(\d+):(\d+)/), ms = iv ? ((+iv[1] * 60 + +iv[2]) * 60 + +iv[3]) * 1000 : 0, age = h.last_run_at ? checkedAt - new Date(h.last_run_at).getTime() : Infinity;
     const fresh = ms && age <= ms * 2, okRun = String(h.last_status).toLowerCase() === 'ok';
-    return [h.label, h.last_run_at ? `${okRun && fresh ? 'OK' : !fresh ? 'Stale — unverified' : 'Problem: ' + h.last_status} · last run ${new Date(h.last_run_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Unverified — never reported', okRun && fresh ? 'ok' : 'bad'];
+    return [h.label, h.last_run_at ? `${okRun && fresh ? 'OK' : !fresh ? 'Stale — unverified' : 'Problem: ' + h.last_status} · last run ${new Date(h.last_run_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })} ET` : 'Unverified — never reported', okRun && fresh ? 'ok' : 'bad'];
   });
 }
 async function statusRows(ctx, b, run) { // DOME System Status: live checks first; anything not re-checked today is marked unverified
@@ -540,7 +541,7 @@ async function composeLive(b, ctx) {
   const w = ctx.peace, world = [b.world_intel, w && dec(w.global_overview), w && (w.watchpoints || []).slice(0, 3).map(x => dec(x.title)).join('; ')].filter(Boolean).join('\n');
   const t0 = performance.now();
   try {
-    const res = await fetch('/api/gegraptai/compose', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: lines.join('\n'), world }) });
+    const res = await fetch('/api/gegraptai/compose', { method: 'POST', headers: aiHeaders(), body: JSON.stringify({ logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: lines.join('\n'), world }) });
     const j = await res.json().catch(() => null);
     b._composeInfo = `${j && j.model ? `answered by ${String(j.model).split(' + ').map(m => m.split('/').pop()).filter((m, i, a) => a.indexOf(m) === i).join(' + ')} · ` : ''}${(Math.round((performance.now() - t0) / 100) / 10).toLocaleString('en-US')} s`;
     if (res.ok && j && (j.directives || j.confession || j.bridge)) { if (j.partial) b._composeReason = j.partial; return j; }
@@ -1059,9 +1060,8 @@ async function serverTestRun() {
 // screen size, whether the saved data and the text on the page still match. Not printed and not read aloud.
 async function showLiveNow(held) {
   const doc = view.querySelector('.wr-doc'); if (!doc) return;
-  const sec = id => (doc.querySelector(id) || {}).textContent || '';
   const counts = Object.fromEntries([...doc.querySelectorAll('#sec-03 .ch-kpi')].map(c => [c.querySelector('.ch-kpi-l').textContent, Number(c.querySelector('b').textContent)]));
-  const shown = checkShown(held, { logos: sec('#sec-01'), rhema: sec('#sec-02'), counts });
+  const shown = checkShown(held, { ...readShown(doc), counts });
   const saved = held.integrity || { state: 'error', text: 'Saved-run check: unavailable' };
   const tone = { match: 'ok', mismatch: 'bad', none: 'unv', error: 'unv', unavailable: 'unv' };
   const box = document.createElement('section'); box.className = 'ddbb-live no-print'; box.setAttribute('aria-label', 'Live checks, not part of the saved edition');
@@ -1271,7 +1271,7 @@ async function openDDBB(mode, dateISO, opts = {}) {
     if (!(b.rhema_scripture_ref || b.rhema_scripture_text || b.rhema_revelation) && b.logos_scripture_text) {
       view.innerHTML = '<div class="rc-note">Preparing today’s RHEMA and verifying its supporting passage against the King James Version…</div>';
       try {
-        const res = await fetch('/api/gegraptai/rhema', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ purpose: 'daily', logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: [ctx.projects && ctx.projects.slice(0, 3).map(p => p.title).join('; ')].filter(Boolean).join(' | ') }) });
+        const res = await fetch('/api/gegraptai/rhema', { method: 'POST', headers: aiHeaders(), body: JSON.stringify({ purpose: 'daily', logos_ref: b.logos_scripture_ref, logos_text: b.logos_scripture_text, context: [ctx.projects && ctx.projects.slice(0, 3).map(p => p.title).join('; ')].filter(Boolean).join(' | ') }) });
         const j = res.ok ? await res.json() : null; if (j && j.supporting_text && j.exposition) b._rhemaWord = j;
       } catch { /* fail closed: the report says plainly that no verified RHEMA is shown */ }
     }

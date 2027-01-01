@@ -57,20 +57,27 @@ async function harness(spec) {
 if (process.env.ED_HARNESS) { await harness(JSON.parse(process.env.ED_HARNESS)); await new Promise(() => {}); }
 const render = spec => JSON.parse(execFileSync(process.execPath, [new URL(import.meta.url).pathname], { env: { ...process.env, ED_HARNESS: JSON.stringify(spec) }, encoding: 'utf8', timeout: 60000 }).trim().split('\n').pop());
 
-test('E1: on-page check accepts the saved text and catches a changed verse, RHEMA or count', () => {
-  const s = snapshot(), W = s.b._rhemaWord;
-  const ok = { logos: `“${s.b.logos_scripture_text}” ${s.b.logos_scripture_ref}`, rhema: `“${W.supporting_text}” ${W.supporting_ref} (KJV) ${W.exposition} ${W.application}`, counts: savedCounts(s.ctx) };
+const good = s => { const W = s.b._rhemaWord; return { logos: { verses: [{ ref: s.b.logos_scripture_ref, text: `“${s.b.logos_scripture_text}”` }], all: '' }, counts: savedCounts(s.ctx),
+  rhema: { verses: [{ ref: `${W.supporting_ref} (KJV)`, text: `“${W.supporting_text}”` }], titles: [W.title], all: '', parts: { Scripture: [], Exposition: W.exposition.split('\n\n'), Application: [W.application] } } }; };
+test('E1: on-page check compares each field exactly: changed, missing AND extra text are all mismatches', () => {
+  const s = snapshot(), m = f => { const x = structuredClone(good(s)); f(x); return checkShown(s, x).problems; };
   assert.deepEqual(savedCounts(s.ctx), { 'Open projects': 2, 'Open tasks': 3, Overdue: 1, 'RAC 1–2': 2 });
-  assert.equal(checkShown(s, ok).state, 'match');
-  assert.deepEqual(checkShown(s, { ...ok, logos: 'Another verse' }).problems, ['LOGOS']);
-  assert.deepEqual(checkShown(s, { ...ok, rhema: ok.rhema.replace('Second part.', '') }).problems, ['RHEMA']);
-  assert.match(checkShown(s, { ...ok, counts: { ...ok.counts, 'Open tasks': 4 } }).text, /DOES NOT match.*Open tasks \(saved 3, shown 4\)/);
-  assert.equal(checkShown(s, null).state, 'unavailable'); assert.equal(checkShown({}, ok).state, 'unavailable');
+  assert.equal(checkShown(s, good(s)).state, 'match');
+  assert.deepEqual(m(x => { x.logos.verses[0].text = 'Another verse'; }), ['LOGOS verse']);
+  assert.deepEqual(m(x => { x.logos.verses[0].text += ' and more'; }), ['LOGOS verse'], 'saved verse plus extra words');
+  assert.deepEqual(m(x => { x.logos.verses[0].ref = 'Matthew 9:37'; }), ['LOGOS reference']);
+  assert.deepEqual(m(x => { x.logos.verses.push({ ref: 'John 1:1', text: 'x' }); }), ['LOGOS (1 verse saved, 2 shown)']);
+  assert.deepEqual(m(x => { x.rhema.titles = ['Another title']; }), ['RHEMA title']); assert.deepEqual(m(x => { x.rhema.titles = []; }), ['RHEMA title']);
+  assert.deepEqual(m(x => { x.rhema.verses[0].ref = 'Psalms 127:2'; }), ['RHEMA reference']);
+  assert.deepEqual(m(x => { x.rhema.parts.Exposition.push('A conflicting paragraph.'); }), ['RHEMA exposition']); assert.deepEqual(m(x => { x.rhema.parts.Exposition.pop(); }), ['RHEMA exposition']);
+  assert.deepEqual(m(x => { x.rhema.parts.Application = ['Changed.']; }), ['RHEMA application']); assert.deepEqual(m(x => { x.rhema.parts.Other = ['Stray text']; }), ['RHEMA (extra text)']);
+  assert.match(checkShown(s, { ...good(s), counts: { ...savedCounts(s.ctx), 'Open tasks': 4 } }).text, /DOES NOT match.*Open tasks \(saved 3, shown 4\)/);
+  assert.equal(checkShown(s, null).state, 'unavailable'); assert.equal(checkShown({}, good(s)).state, 'unavailable'); assert.equal(checkShown(s, { ...good(s), rhema: null }).state, 'unavailable');
 });
 test('E2: with no verified RHEMA saved, a RHEMA on the page is a mismatch (fails closed)', () => {
-  const s = snapshot(); const c = savedCounts(s.ctx), logos = `${s.b.logos_scripture_text} ${s.b.logos_scripture_ref}`; s.b._rhemaWord = null;
-  assert.equal(checkShown(s, { logos, rhema: 'Today’s RHEMA could not be verified against the King James Version, so none is shown.', counts: c }).state, 'match');
-  assert.equal(checkShown(s, { logos, rhema: 'Some word', counts: c }).state, 'mismatch');
+  const s = snapshot(), g = good(s); s.b._rhemaWord = null; const none = { verses: [], titles: [], parts: {}, all: 'Today’s RHEMA could not be verified against the King James Version, so none is shown.' };
+  assert.equal(checkShown(s, { ...g, rhema: none }).state, 'match');
+  assert.equal(checkShown(s, g).state, 'mismatch'); assert.equal(checkShown(s, { ...g, rhema: { ...none, titles: ['A title'] } }).state, 'mismatch'); assert.equal(checkShown(s, { ...g, rhema: { ...none, all: 'Some word' } }).state, 'mismatch');
 });
 test('E3 (rendered): the edition is identical on another day and with other live records; nothing live enters it', () => {
   const a = render({ now: '2026-12-30T12:00:00Z' }), c = render({ now: '2027-01-04T10:00:00Z', heartbeat: [{ label: 'LIVE heartbeat', expected_interval: '00:30:00', last_run_at: '2026-12-01T00:00:00Z', last_status: 'ok' }] });
@@ -81,7 +88,7 @@ test('E3 (rendered): the edition is identical on another day and with other live
 test('E4 (rendered): live checks sit above the edition, outside it, with saved-run and on-page results', () => {
   const r = render({ now: '2026-12-30T12:00:00Z' });
   assert.equal(r.inside, false); assert.equal(r.above, true); assert.match(r.live, /Not part of the saved edition/);
-  assert.match(r.liveLines[0].join(' '), /lv-ok .*matches the saved run/); assert.match(r.liveLines[1].join(' '), /lv-ok .*LOGOS, RHEMA and counts shown match/); assert.match(r.live, /Delivered today at 6:01:17 AM ET/);
+  assert.match(r.liveLines[0].join(' '), /lv-ok .*matches the saved run/); assert.match(r.liveLines[1].join(' '), /lv-ok .*LOGOS, RHEMA \(title included\) and counts shown match/); assert.match(r.live, /Delivered today at 6:01:17 AM ET/);
 });
 test('E5 (rendered): at 5 AM next day, today is pending and yesterday is delivered, on separate lines', () => {
   const r = render({ now: '2026-12-31T10:00:00Z' }).liveLines.map(x => x.join(' '));

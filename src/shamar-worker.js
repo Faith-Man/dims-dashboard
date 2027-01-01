@@ -1,3 +1,4 @@
+import { INTERNAL } from './internal-call.js';
 import { kjvCheck, kjvReportText, kjvRestFilter } from './kjv-check.js';
 import { parseKjvRef, refsOverlap, refLabel, firstPersonDivine } from '../assets/rhema-validate.js';
 const SOURCES = [
@@ -121,6 +122,21 @@ async function kjvFromTable(env, parsed, { fetchImpl = fetch, timeoutMs = 3000 }
   if (!good) return fail('missing_verse', res.status);
   return { ok: true, rows };
 }
+// The briefing's AI services are for the DIMS administrator and for the site's own scheduled run. A plain KJV lookup
+// (a given reference, no explanation) uses no AI and stays open. Refuses when access cannot be confirmed.
+async function briefingAllowed(request, env, ctx, { lookupOpen = false } = {}) {
+  if (ctx && ctx.internal === INTERNAL) return null;
+  if (lookupOpen) { const b = await request.clone().json().catch(() => null); if (b && b.ref && b.revelation === false) return null; }
+  const bearer = request.headers.get('authorization') || '';
+  if (!/^Bearer\s+\S+$/i.test(bearer)) return json({ error: 'Please sign in as the DIMS administrator' }, 401);
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/med_is_admin`, { method: 'POST', headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, authorization: bearer, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(8000) });
+    if (r.status === 401 || r.status === 403) return json({ error: 'Please sign in again' }, 401);
+    if (!r.ok) return json({ error: 'Access could not be confirmed. Nothing was generated.' }, 503);
+    return (await r.json()) === true ? null : json({ error: 'DIMS administrator access required' }, 403);
+  } catch { return json({ error: 'Access could not be confirmed. Nothing was generated.' }, 503); }
+}
+
 async function handleLogos(request, env) {
   const body = await request.json().catch(() => ({}));
   const context = String(body.context || '').slice(0, 1500);
@@ -1256,10 +1272,10 @@ async function handleDi(request, env) {
 export { handleRhemaDraft, kjvFromTable, diAI, diRoute, diParseRoute, diReconcileRoute, diRouteTerms, diFindRecords, diOrderTeachings, diTeachingTotals, diTeachingScore, diTeachingCompare, diRecordIds, diRecordWords, diSearchRecords, diTaskFacts, DI_KJV_CHECK_RE, diClosed, diOpen, diDraftMessage, diFacts, diRank, diKeywords, diSource, diParseDraft, diPlain, DI_DRAFT_RE, DI_MESSAGE_ONLY_RE, DI_ANSWER_RE, DI_NONE_RELEVANT_RE, DI_GDOC_RE, DI_GDOC_CREATE_RE };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/gegraptai/rhema' && request.method === 'POST') {
-      try { return await handleRhemaDraft(request, env); }
+      try { return await briefingAllowed(request, env, ctx) || await handleRhemaDraft(request, env); }
       catch { console.error(JSON.stringify({ event: 'gegraptai_rhema_failed', reason: 'unhandled' })); return json({ error: 'RHEMA draft could not be prepared' }, 503); }
     }
     if (url.pathname === '/api/gegraptai/kjv' && request.method === 'POST') {
@@ -1267,11 +1283,11 @@ export default {
       catch (error) { console.error(JSON.stringify({ event: 'gegraptai_kjv_failed', error: String(error) })); return json({ error: 'KJV text could not be retrieved' }, 503); }
     }
     if (url.pathname === '/api/gegraptai/compose' && request.method === 'POST') {
-      try { return await handleCompose(request, env); }
+      try { return await briefingAllowed(request, env, ctx) || await handleCompose(request, env); }
       catch (error) { console.error(JSON.stringify({ event: 'gegraptai_compose_failed', error: String(error) })); return json({ error: 'The briefing could not be composed' }, 503); }
     }
     if (url.pathname === '/api/gegraptai/logos' && request.method === 'POST') {
-      try { return await handleLogos(request, env); }
+      try { return await briefingAllowed(request, env, ctx, { lookupOpen: true }) || await handleLogos(request, env); }
       catch (error) { console.error(JSON.stringify({ event: 'gegraptai_logos_failed', error: String(error) })); return json({ error: 'LOGOS could not be retrieved' }, 503); }
     }
     if (url.pathname === '/api/di/status') return json({service:'Dominion1st Intelligence™',mode:'read-only + governed teaching drafts (save on confirmation)',modules:[...DI_MODULES,...DI_SOURCES].map(([name,role,integration])=>({name,role,integration}))});

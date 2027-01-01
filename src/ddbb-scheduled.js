@@ -15,6 +15,7 @@
 //      published-briefing table or the shared runs table the production page reads (A1/TASK-0378 T-SC5).
 // The GEGRAPTAI page writes the document from this saved snapshot, so it reads the same on every device and re-read.
 import { ruleB } from '../assets/dome-rule-b.js';
+import { INTERNAL } from './internal-call.js';
 import { runDigest } from '../assets/ddbb-integrity.js'; // saved-render integrity (TASK-0011)
 
 const TZ = 'America/New_York';
@@ -68,7 +69,7 @@ async function gatherContext(db, ny) {
 
 // Calls an existing GEGRAPTAI handler inside this same Worker (no network hop, same code as the browser path).
 async function callApi(inner, env, origin, path, body) {
-  const res = await inner.fetch(new Request(origin + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), env);
+  const res = await inner.fetch(new Request(origin + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { internal: INTERNAL });
   let j = null; try { j = await res.json(); } catch { /* not JSON */ }
   return { ok: res.ok, status: res.status, j };
 }

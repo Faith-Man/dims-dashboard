@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { marked } from 'https://esm.sh/marked@12';
 import DOMPurify from 'https://esm.sh/dompurify@3';
 import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js?v=20261223d';
-import { createLivingLogo } from './living-logo.js?v=20270101a';
+import { createLivingLogo } from './living-logo.js?v=20270101b';
 
 const supabase=createClient(
   'https://sdquzhsylqpbhrmqjqgk.supabase.co',

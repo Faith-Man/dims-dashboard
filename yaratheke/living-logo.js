@@ -1,9 +1,9 @@
 // Test-only client renderer. No voice/model calls here; audio comes from the existing
 // authorized Faithman endpoint. The MP4 cache is per browser and versioned by audio key.
-const VERSION='dominion1st-logo-v1.1';
+const VERSION='dominion1st-logo-v1.2';
 const ART='./emblem/dominion1st-emblem-720.webp';
 const SIZE=720,FPS=30,ART_SIZE=620,RING=326;
-const MIME=['video/mp4;codecs="avc1.42001f,mp4a.40.2"','video/mp4;codecs="avc1.4d001f,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"'];
+const MIME=['video/mp4;codecs="avc1.42001f,mp4a.40.2"','video/mp4;codecs="avc1.42e01e,mp4a.40.2"','video/mp4;codecs="avc1.4d001f,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"','video/mp4'];
 export function mp4Format(){
   if(typeof MediaRecorder==='undefined'||typeof MediaRecorder.isTypeSupported!=='function')return '';
   return MIME.find(m=>MediaRecorder.isTypeSupported(m))||'';
@@ -61,6 +61,8 @@ async function checkMP4(blob){
   if(!blob||blob.size<1024||!blob.type.startsWith('video/mp4'))throw Error('The browser did not return a playable MP4.');
   const head=await blob.slice(0,32).arrayBuffer(),data=new Uint8Array(head);
   if(String.fromCharCode(...data.slice(4,8))!=='ftyp')throw Error('The exported file is not an MP4 container.');
+  const header=new TextDecoder('latin1').decode(await blob.slice(0,Math.min(blob.size,1024*1024)).arrayBuffer());
+  if(!/avc1|avc3/.test(header)||!header.includes('mp4a'))throw Error('This device exported MP4 with incompatible codecs. Your Faithman recording remains cached; use an H.264/AAC-capable device.');
 }
 // Estimate active-speech RMS to set a useful listening level without flattening
 // the intentionally different sentence levels. The compressor catches only peaks.
@@ -104,10 +106,11 @@ async function render(ctx,ui,buffer,art,mime){
 export async function createLivingLogo({title,resolveAudio,onFinished}){
   // Support check precedes any paid narration request. No microphone or camera permission.
   const mime=mp4Format(),AudioCtx=window.AudioContext||window.webkitAudioContext;
-  if(!mime||!AudioCtx||!HTMLCanvasElement.prototype.captureStream){alert('This browser cannot export H.264/AAC MP4. Use a supported Chrome or Safari browser; no new voice audio was generated.');return;}
-  const ctx=new AudioCtx();let ui;
+  let ui,ctx;
   try{
-    await ctx.resume();ui=makeDialog();
+    ui=makeDialog();
+    if(!mime||!AudioCtx||!HTMLCanvasElement.prototype.captureStream){const missing=[!mime?'MP4 encoder':null,!AudioCtx?'Web Audio':null,!HTMLCanvasElement.prototype.captureStream?'canvas video capture':null].filter(Boolean).join(', ');ui.status('MP4 export unavailable on this browser ('+missing+'). Your existing Faithman recording is unchanged. No voice charge.');ui.failed();return;}
+    ctx=new AudioCtx();await ctx.resume();
     const art=await loadedImage();draw(ui.canvas,art,0,null,0);
     const current=await resolveAudio(ui.status);
     if(!current){ui.status('No new audio was generated.');ui.failed();return;}
@@ -124,5 +127,5 @@ export async function createLivingLogo({title,resolveAudio,onFinished}){
     ui.status(saved?'MP4 ready and saved on this device.':'MP4 ready. Download to save it on this device.',100);
     ui.didFinish(result,name);onFinished?.();
   }catch(e){if(ui){ui.status(String(e.message||e));ui.failed();}else alert(String(e.message||e));}
-  finally{try{await ctx.close();}catch(e){}}
+  finally{try{if(ctx)await ctx.close();}catch(e){}}
 }

@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { marked } from 'https://esm.sh/marked@12';
 import DOMPurify from 'https://esm.sh/dompurify@3';
 import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js?v=20261223d';
+import { createLivingLogo } from './living-logo.js?v=20270101a';
 
 const supabase=createClient(
   'https://sdquzhsylqpbhrmqjqgk.supabase.co',
@@ -546,6 +547,7 @@ async function ttsEnhance(t){
   if(!t||(t.audio_url&&!t._ttsInfo))return;
   if(t._ttsChecked){
     if(t._ttsStatus?.text_changed)await ttsGenerationControl(t,t._ttsStatus);
+    if(t._ttsStatus)await ttsLogoControl(t,t._ttsStatus);
     return;
   }
   t._ttsChecked=true;
@@ -554,10 +556,11 @@ async function ttsEnhance(t){
   t._ttsStatus=s;
   if(s.state==='ready'){
     t.audio_url=location.origin+'/api/yaratheke/audio?id='+encodeURIComponent(t.id);
-    t._ttsInfo='Faithman voice · cached '+(s.generated_at?new Date(s.generated_at).toLocaleDateString():'')+(s.text_changed?' · earlier version (text changed)':'');
+    t._ttsInfo='Faithman voice · '+(!s.text_changed&&s.profile==='faithman-family-dynamic-v1'?'dynamic family pilot · ':'')+'cached '+(s.generated_at?new Date(s.generated_at).toLocaleDateString():'')+(s.text_changed?' · earlier narration':'');
     openGoverned(t.id,{quiet:true});return;
   }
   await ttsGenerationControl(t,s);
+  await ttsLogoControl(t,s);
 }
 async function ttsGenerationControl(t,s){
   let admin=false,token='';
@@ -578,5 +581,44 @@ async function ttsGenerationControl(t,s){
     if(j.state==='ready'){t.audio_url=null;t._ttsInfo=null;t._ttsStatus=null;t._ttsChecked=false;ttsEnhance(t);return;}
     b.innerHTML='↻ <span class="lbl">Check status after reload</span>';
     const el=document.getElementById('docStatus');if(el)el.textContent=j.state==='generating'?'Already generating — check back shortly.':'Not confirmed ('+(j.error||'error')+'). Reload and check status before retrying.';
+  };
+}
+
+
+// Test-site owner control. Uses the same server-side estimate, administrator check,
+// versioned cache and generation request as the existing microphone control.
+async function ttsLogoControl(t,s){
+  if(!['ready','none','error'].includes(s.state))return;
+  let token='';
+  try{const {data}=await supabase.auth.getSession();const session=data?.session;if(session?.user?.app_metadata?.dims_role==='administrator')token=session.access_token;}catch(e){}
+  if(!token||String(currentId)!==String(t.id)||document.getElementById('ttsLogo'))return;
+  const bar=document.querySelector('.reader-toolbar');if(!bar)return;
+  const b=document.createElement('button');b.className='tb-btn';b.id='ttsLogo';b.type='button';
+  b.innerHTML='✨ <span class="lbl">Create Living Audio Logo</span>';b.title='Generate or reuse Faithman audio, then create a shareable MP4';
+  bar.insertBefore(b,document.getElementById('docCopy'));
+  b.onclick=async()=>{
+    if(b.disabled)return;b.disabled=true;stopSpeech();
+    try{await createLivingLogo({
+      title:t.title,
+      resolveAudio:async status=>{
+        const path='/api/tts/status?kind=teaching&id='+encodeURIComponent(t.id);
+        const check=async()=>{const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error('Could not check Faithman audio status.');return await r.json();};
+        let current=await check();
+        if(current.state!=='ready'||current.text_changed){
+          if(!['none','error','ready'].includes(current.state)||!current.configured?.speechify)throw Error('Faithman audio is not available to generate now. Check the Reader status.');
+          const ok=confirm('Create Faithman audio for "'+(t.title||'this teaching')+'"?\n\n'+current.chars.toLocaleString()+' spoken characters; about $'+Number(current.estimated_usd).toFixed(2)+' (Speechify). The MP4 uses this cached recording without another voice charge.');
+          if(!ok)return null;
+          status('Generating the Faithman recording once…');
+          const r=await fetch('/api/tts/generate',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({kind:'teaching',id:t.id,key:current.key,confirm:true})});
+          const j=await r.json();
+          if(j.state!=='ready')throw Error('Voice generation not confirmed. Check Reader status before retrying ('+(j.error||j.state||'unknown')+').');
+          current=await check();
+        }
+        if(current.state!=='ready'||current.text_changed||!current.key)throw Error('Current Faithman audio not confirmed; nothing was rendered.');
+        status('Using cached Faithman audio — no additional narration charge.');
+        return {id:t.id,key:current.key,url:location.origin+'/api/yaratheke/audio?id='+encodeURIComponent(t.id)};
+      },
+      onFinished:()=>{if(String(currentId)!==String(t.id))return;t.audio_url=null;t._ttsInfo=null;t._ttsStatus=null;t._ttsChecked=false;ttsEnhance(t);}
+    });}finally{b.disabled=false;}
   };
 }

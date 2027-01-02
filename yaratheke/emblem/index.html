@@ -39,15 +39,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--gold2)}
 .time{font-variant-numeric:tabular-nums;font-size:.82rem;color:var(--gold2);min-width:92px;text-align:right}
 
-/* Dark medallion treatment — centered artwork, curved title, inset controls. */
+/* Sapphire medallion test presentation — centered artwork, clear arched title. */
 :root{--navy:#040917;--navy2:#0b1935;--gold:#e7c068;--gold2:#fff3cf}
-html,body{background:#040814;color:var(--gold2)}
+html,body{background:radial-gradient(ellipse at 50% 35%,#23457c 0%,#172f59 53%,#102346 100%);color:var(--gold2)}
 main{min-height:100svh;justify-content:center;gap:8px;padding:18px 10px calc(32px + env(safe-area-inset-bottom))}
 .top{position:static;width:min(100%,560px);margin-bottom:12px;font-size:.7rem}
 .top a{color:var(--gold2)}.top span{color:#baab80}
-.player-shell{position:relative;isolation:isolate;width:min(94vw,540px);aspect-ratio:1;border-radius:50%;border:1px solid #294a7d;background:radial-gradient(circle at 50% 50%,#10244d 0%,#0b1935 47%,#070f23 78%,#050a16 100%);box-shadow:0 12px 35px #0008,inset 0 0 32px #0006;overflow:hidden;color:var(--gold2)}
-.player-shell::before{content:"";position:absolute;inset:4.8%;border:1px solid #3c74b3;border-radius:50%;opacity:.65;pointer-events:none}
-.player-shell::after{content:"";position:absolute;inset:3.8%;border-radius:50%;background:repeating-conic-gradient(from 0deg,#497dbd 0deg .7deg,transparent .7deg 4deg);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 5px));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 5px));opacity:.65;pointer-events:none}
+.player-shell{position:relative;isolation:isolate;width:min(94vw,540px);aspect-ratio:1;border-radius:50%;border:1px solid #608ec8;background:radial-gradient(circle at 50% 50%,#1e417e 0%,#17366d 47%,#102852 78%,#0b1f45 100%);box-shadow:0 12px 35px #0008,inset 0 0 32px #0006;overflow:hidden;color:var(--gold2)}
+.player-shell::before{content:"";position:absolute;inset:4.8%;border:1px solid #83b6ed;border-radius:50%;opacity:.65;pointer-events:none}
+.player-shell::after{content:"";position:absolute;inset:3.8%;border-radius:50%;background:repeating-conic-gradient(from 0deg,#78ace8 0deg .7deg,transparent .7deg 4deg);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 5px));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 5px));opacity:.65;pointer-events:none}
 .stage{position:absolute;top:17%;left:17%;width:66%;aspect-ratio:1}
 .disc,.ring{display:none}
 .halo{inset:-10%;background:radial-gradient(ellipse,rgba(56,135,255,.26),transparent 70%);filter:blur(12px)}
@@ -55,8 +55,8 @@ main{min-height:100svh;justify-content:center;gap:8px;padding:18px 10px calc(32p
 .player-label{position:absolute;inset:0;z-index:1;pointer-events:none}
 .player-label h1,.player-label .series{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .title-arc{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.title-arc text{font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:700;letter-spacing:.5px;fill:var(--gold2);paint-order:stroke;stroke:#081024;stroke-width:2px}
-.bar{position:absolute;z-index:2;bottom:6%;left:24%;width:52%;padding:0;background:none}
+.title-arc text{font-family:Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;letter-spacing:.35px;fill:var(--gold2);paint-order:stroke;stroke:#081024;stroke-width:2px}
+.bar{position:absolute;z-index:2;bottom:8%;left:24%;width:52%;padding:0;background:none}
 .controls{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:44px auto;gap:0 10px;align-items:center;background:none;border:0;box-shadow:none;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 button.play{width:44px;height:44px;font-size:1.15rem;grid-row:1;align-self:center}
 .time{grid-column:1 / -1;font-size:clamp(.67rem,2.6vw,.82rem);min-width:0;text-align:center}
@@ -64,7 +64,7 @@ button.play{width:44px;height:44px;font-size:1.15rem;grid-row:1;align-self:cente
 .links{margin:8px 0 0;gap:4px}
 .links a{color:var(--gold2);font-weight:600}
 .links a[hidden]{display:none}
-@media(max-width:350px){.bar{bottom:5%;left:24%;width:52%}.controls{gap:0 6px}}
+@media(max-width:350px){.bar{bottom:7%;left:24%;width:52%}.controls{gap:0 6px}}
 </style>
 </head>
 <body>
@@ -99,7 +99,7 @@ button.play{width:44px;height:44px;font-size:1.15rem;grid-row:1;align-self:cente
     curved.textContent = full;
     curved.removeAttribute('textLength');
     curved.removeAttribute('lengthAdjust');
-    const available = 360;
+    const available = 230;
     if (curved.getComputedTextLength() > available) {
       curved.setAttribute('textLength', String(available));
       curved.setAttribute('lengthAdjust', 'spacingAndGlyphs');

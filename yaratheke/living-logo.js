@@ -1,6 +1,6 @@
 // Test-only client renderer. No voice/model calls here; audio comes from the existing
 // authorized Faithman endpoint. The MP4 cache is per browser and versioned by audio key.
-const VERSION='dominion1st-logo-v1.2';
+const VERSION='dominion1st-logo-v1.3';
 const ART='./emblem/dominion1st-emblem-720.webp';
 const SIZE=720,FPS=30,ART_SIZE=620,RING=326;
 const MIME=['video/mp4;codecs="avc1.42001f,mp4a.40.2"','video/mp4;codecs="avc1.42e01e,mp4a.40.2"','video/mp4;codecs="avc1.4d001f,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"','video/mp4'];
@@ -57,12 +57,48 @@ function draw(canvas,art,energy,frequency,t){
   }
   const k=Math.min(ART_SIZE/art.naturalWidth,ART_SIZE/art.naturalHeight),w=art.naturalWidth*k,h=art.naturalHeight*k;c.drawImage(art,(SIZE-w)/2,(SIZE-h)/2,w,h);
 }
+export function mp4SampleEntries(bytes){
+  const view=new DataView(bytes),out=[];
+  const fourcc=p=>String.fromCharCode(view.getUint8(p),view.getUint8(p+1),view.getUint8(p+2),view.getUint8(p+3));
+  const walk=(start,end,depth=0)=>{
+    if(depth>12)return;
+    for(let pos=start;pos+8<=end;){
+      let length=view.getUint32(pos),header=8;const type=fourcc(pos+4);
+      if(length===1){if(pos+16>end)return;const big=view.getBigUint64(pos+8);if(big>BigInt(Number.MAX_SAFE_INTEGER))return;length=Number(big);header=16;}
+      else if(length===0)length=end-pos;
+      if(length<header||pos+length>end)return;
+      if(['moov','trak','mdia','minf','stbl'].includes(type))walk(pos+header,pos+length,depth+1);
+      else if(type==='stsd'&&pos+header+8<=pos+length){
+        let p=pos+header+8;const count=view.getUint32(pos+header+4);
+        for(let i=0;i<count&&p+8<=pos+length;i++){const len=view.getUint32(p);if(len<8||p+len>pos+length)break;out.push(fourcc(p+4));p+=len;}
+      }
+      pos+=length;
+    }
+  };
+  walk(0,bytes.byteLength);return out;
+}
 async function checkMP4(blob){
   if(!blob||blob.size<1024||!blob.type.startsWith('video/mp4'))throw Error('The browser did not return a playable MP4.');
-  const head=await blob.slice(0,32).arrayBuffer(),data=new Uint8Array(head);
-  if(String.fromCharCode(...data.slice(4,8))!=='ftyp')throw Error('The exported file is not an MP4 container.');
-  const header=new TextDecoder('latin1').decode(await blob.slice(0,Math.min(blob.size,1024*1024)).arrayBuffer());
-  if(!/avc1|avc3/.test(header)||!header.includes('mp4a'))throw Error('This device exported MP4 with incompatible codecs. Your Faithman recording remains cached; use an H.264/AAC-capable device.');
+  const data=await blob.arrayBuffer(),head=new Uint8Array(data);
+  if(String.fromCharCode(...head.slice(4,8))!=='ftyp')throw Error('The exported file is not an MP4 container.');
+  const entries=mp4SampleEntries(data);
+  if(!entries.some(x=>x==='avc1'||x==='avc3')||!entries.includes('mp4a'))throw Error('This browser did not export H.264/AAC MP4 ('+(entries.join(', ')||'no sample entries')+'). Your Faithman recording is unchanged.');
+}
+async function checkEncoder(ctx,canvas,mime){
+  // Verify the codecs with a short silent clip before fetching or generating a narration.
+  const source=ctx.createBufferSource();source.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.35),ctx.sampleRate);
+  const dest=ctx.createMediaStreamDestination();source.connect(dest);
+  const video=canvas.captureStream(15),stream=new MediaStream([...dest.stream.getAudioTracks(),...video.getVideoTracks()]);
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:300000,audioBitsPerSecond:64000}),parts=[];
+  return await new Promise((resolve,reject)=>{
+    let timeout=0,frame=0;
+    const cleanup=()=>{clearTimeout(timeout);clearInterval(frame);stream.getTracks().forEach(t=>t.stop());};
+    rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+    rec.onerror=()=>{cleanup();reject(Error('MP4 encoder preflight failed. No voice generation was requested.'));};
+    rec.onstop=async()=>{cleanup();try{await checkMP4(new Blob(parts,{type:'video/mp4'}));resolve();}catch(e){reject(e);}};
+    try{rec.start(100);source.start();const c=canvas.getContext('2d');let tick=false;frame=setInterval(()=>{tick=!tick;c.fillStyle=tick?'#081943':'#091a44';c.fillRect(0,0,2,2);},80);source.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop();},150);timeout=setTimeout(()=>{if(rec.state!=='inactive')rec.stop();},1800);}
+    catch(e){cleanup();reject(e);}
+  });
 }
 // Estimate active-speech RMS to set a useful listening level without flattening
 // the intentionally different sentence levels. The compressor catches only peaks.
@@ -112,6 +148,7 @@ export async function createLivingLogo({title,resolveAudio,onFinished}){
     if(!mime||!AudioCtx||!HTMLCanvasElement.prototype.captureStream){const missing=[!mime?'MP4 encoder':null,!AudioCtx?'Web Audio':null,!HTMLCanvasElement.prototype.captureStream?'canvas video capture':null].filter(Boolean).join(', ');ui.status('MP4 export unavailable on this browser ('+missing+'). Your existing Faithman recording is unchanged. No voice charge.');ui.failed();return;}
     ctx=new AudioCtx();await ctx.resume();
     const art=await loadedImage();draw(ui.canvas,art,0,null,0);
+    ui.status('Checking H.264/AAC export support…');await checkEncoder(ctx,ui.canvas,mime);draw(ui.canvas,art,0,null,0);
     const current=await resolveAudio(ui.status);
     if(!current){ui.status('No new audio was generated.');ui.failed();return;}
     const key=[VERSION,current.id,current.key].join('|'),name=(title||'Teaching').replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,90)+'_Dominion1st_Living_Audio_Logo.mp4';

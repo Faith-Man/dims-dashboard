@@ -110,6 +110,57 @@ export function chunkText(text, max = MAX_CHARS) {
   return out;
 }
 
+// TEST pilot: sentence-level prosody for the approved New Year blessing only.
+// The spoken words and canonical Markdown are unchanged. Other cache keys stay unchanged.
+const NEW_YEAR_PILOT = 'happy-new-year-family-2027';
+const PROSODY_PILOT = 'faithman-family-dynamic-v1';
+function xmlEscape(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function pilotProsody(text) {
+  const rules = [
+    [/^FAMILY, HAPPY NEW YEAR!/i, 'rate="+3%" pitch="+5%" volume="+4dB"', 550],
+    [/^May you experience/i, 'rate="-4%" pitch="+2%" volume="+2dB"', 450],
+    [/^Time is precious\./i, 'rate="-12%" pitch="-3%" volume="+3dB"', 650],
+    [/^Once it is spent/i, 'rate="-7%" volume="+2dB"', 400],
+    [/^Stop wasting your time/i, 'rate="-4%" pitch="+3%" volume="+5dB"', 650],
+    [/^If you have a vision/i, 'rate="-3%" pitch="+2%" volume="+3dB"', 350],
+    [/^Don’t give up!/i, 'rate="+4%" pitch="+5%" volume="+5dB"', 550],
+    [/^Remember what the Apostle Paul wrote:/i, 'rate="-10%" pitch="-2%" volume="+1dB"', 550],
+    [/^Romans chapter /i, 'rate="-8%" volume="+1dB"', 700],
+    [/^In 2027, dream big/i, 'rate="+2%" pitch="+4%" volume="+4dB"', 400],
+    [/^Keep God first/i, 'rate="-5%" volume="+3dB"', 500],
+    [/^Always remember what Jesus said:/i, 'rate="-10%" pitch="-2%" volume="+2dB"', 600],
+    [/^“With men this is impossible/i, 'rate="-8%" pitch="+3%" volume="+5dB"', 700],
+    [/^Matthew chapter /i, 'rate="-8%" volume="+1dB"', 700],
+    [/^Happy New Year\./i, 'rate="-6%" pitch="+2%" volume="+2dB"', 500],
+    [/^Love You!/i, 'rate="-7%" volume="+2dB"', 250]
+  ];
+  return '<speak>'+text.split(/\n{2,}/).map(p=>{
+    const rule=rules.find(([re])=>re.test(p));
+    // Separate the scripture introductions and quotation when plainFromMarkdown has joined them.
+    let spoken=p;
+    if(/^Remember what the Apostle Paul wrote:/.test(p)&&p.includes('\n')){
+      const i=p.indexOf('\n');
+      return '<prosody rate="-8%" volume="+2dB">'+xmlEscape(p.slice(0,i))+'</prosody><break time="500ms"/><prosody rate="-9%" pitch="-2%" volume="+2dB">'+xmlEscape(p.slice(i+1))+'</prosody><break time="550ms"/>';
+    }
+    if(/^Always remember what Jesus said:/.test(p)&&p.includes('\n')){
+      const i=p.indexOf('\n');
+      return '<prosody rate="-8%" volume="+2dB">'+xmlEscape(p.slice(0,i))+'</prosody><break time="500ms"/><prosody rate="-8%" pitch="+3%" volume="+5dB">'+xmlEscape(p.slice(i+1))+'</prosody><break time="700ms"/>';
+    }
+    if(/^Don’t give up!/.test(p)){
+      const last=p.indexOf('Try,');
+      if(last>=0)return '<prosody rate="-2%" pitch="+3%" volume="+4dB">'+xmlEscape(p.slice(0,last))+'</prosody><break time="220ms"/><prosody rate="+4%" pitch="+5%" volume="+5dB">'+xmlEscape(p.slice(last))+'</prosody><break time="550ms"/>';
+    }
+    return '<prosody '+(rule?rule[1]:'volume="+2dB"')+'>'+xmlEscape(spoken)+'</prosody><break time="'+(rule?rule[2]:180)+'ms"/>';
+  }).join('\n')+'</speak>';
+}
+export function narrationPlan(kind, id, row) {
+  const text = kind === 'teaching' ? textForTeaching(row) : textForRhema(row);
+  const chunks = chunkText(text);
+  if(kind !== 'teaching' || id !== NEW_YEAR_PILOT) return {text, chunks, keyText:text, profile:'standard'};
+  const inputs=chunks.map(pilotProsody);
+  return {text, chunks:inputs, keyText:PROSODY_PILOT+'\n'+JSON.stringify(inputs), profile:PROSODY_PILOT};
+}
+
 export async function sha256Hex(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -186,13 +237,12 @@ export async function itemStatus(env, kind, id, { fetchImpl = fetch, now = Date.
   const rec = await readRecord(env, kind, id, fetchImpl);
   if (!rec) return { state: 'not_found', configured: cfg };
   if (kind === 'teaching' && rec.audio_url) return { state: 'recorded', source: 'recorded', configured: cfg };
-  const text = kind === 'teaching' ? textForTeaching(rec) : textForRhema(rec);
+  const {text, chunks, keyText, profile} = narrationPlan(kind, id, rec);
   const voice = env.SPEECHIFY_VOICE_ID || '', model = env.SPEECHIFY_MODEL || '';
-  const key = await cacheKey({ kind, id, voice, model, text });
+  const key = await cacheKey({ kind, id, voice, model, text:keyText });
   const st = store(env, fetchImpl);
   const cur = await st.json(`${kind}/${id}/current.json`);
-  const chunks = chunkText(text);
-  const base = { kind, id, key, chars: text.length, parts: chunks.length, estimated_usd: estimateUsd(text.length, env), configured: cfg };
+  const base = { kind, id, key, chars: text.length, parts: chunks.length, profile, estimated_usd: estimateUsd(text.length, env), configured: cfg };
   const ready = await st.json(`${kind}/${id}/${key.slice(0, 12)}/ready.json`);
   if (ready) return { ...base, state: 'ready', generated_at: ready.generated_at, bytes: ready.bytes, billable_characters: ready.billable_characters };
   if (cur && cur.key) return { ...base, state: 'ready', text_changed: true, generated_at: cur.generated_at, served_key: cur.key };
@@ -231,12 +281,11 @@ export async function generate(env, kind, id, { fetchImpl = fetch, now = () => n
   const rec = await readRecord(env, kind, id, fetchImpl);
   if (!rec) return { status: 404, body: { error: 'not_found' } };
   if (kind === 'teaching' && rec.audio_url) return { status: 409, body: { error: 'has_recorded_audio' } };
-  const text = kind === 'teaching' ? textForTeaching(rec) : textForRhema(rec);
+  const {text, chunks, keyText, profile} = narrationPlan(kind, id, rec);
   if (!text) return { status: 422, body: { error: 'no_text' } };
-  const key = await cacheKey({ kind, id, voice: env.SPEECHIFY_VOICE_ID, model: env.SPEECHIFY_MODEL || '', text });
+  const key = await cacheKey({ kind, id, voice: env.SPEECHIFY_VOICE_ID, model: env.SPEECHIFY_MODEL || '', text:keyText });
   const dir = `${kind}/${id}/${key.slice(0, 12)}`, st = store(env, fetchImpl);
   if (await st.json(`${dir}/ready.json`)) return { status: 200, body: { state: 'ready', key, cached: true, new_calls: 0 } };
-  const chunks = chunkText(text);
   const job = await st.json(`${dir}/job.json`);
   const startedAt = now();
   if (!job || job.error || (Date.now() - Date.parse(job.started_at || 0)) >= LOCK_STALE_MS) await st.put(`${dir}/job.json`, JSON.stringify({ started_at: startedAt, parts: chunks.length }), 'application/json', true);
@@ -262,7 +311,7 @@ export async function generate(env, kind, id, { fetchImpl = fetch, now = () => n
     for (let i = 0; i < chunks.length; i++) { const b = await st.bytes(`${dir}/part-${pad3(i)}.mp3`); if (!b) throw new Error('part_missing_' + i); parts.push(b); }
     const audio = joinParts(parts);
     await st.put(`${dir}/audio.mp3`, audio, 'audio/mpeg', true);
-    const ready = { key, kind, id, generated_at: now(), parts: chunks.length, chars: text.length, bytes: audio.length, billable_characters: billable, new_calls: calls };
+    const ready = { key, kind, id, generated_at: now(), parts: chunks.length, profile, chars: text.length, bytes: audio.length, billable_characters: billable, new_calls: calls };
     await st.put(`${dir}/ready.json`, JSON.stringify(ready), 'application/json', true);   // only now "ready"
     await st.put(`${kind}/${id}/current.json`, JSON.stringify({ key, generated_at: ready.generated_at }), 'application/json', true);
     return { status: 200, body: { state: 'ready', ...ready } };

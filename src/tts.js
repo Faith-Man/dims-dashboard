@@ -73,10 +73,25 @@ function cleanSpokenDecorations(s) {
 function omitSpokenKjvLabels(s) {
   return String(s || '').replace(/[ \t]*(?:\([ \t]*KJV[ \t]*\)|\[[ \t]*KJV[ \t]*\])/gi, '');
 }
+const SPEECH_BOOKS = '(?:[123]\\s+(?:Samuel|Kings|Chronicles|Corinthians|Thessalonians|Timothy|Peter|John)|Song of Solomon|Song of Songs|Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Galatians|Ephesians|Philippians|Colossians|Titus|Philemon|Hebrews|James|Jude|Revelation)';
+const SPEECH_REFERENCE = new RegExp('\\b(' + SPEECH_BOOKS + ')\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-–—]\\s*(?:(\\d{1,3}):)?(\\d{1,3}))?(?:\\s*\\(KJV\\)|\\s+KJV\\b)?','gi');
+function speechReference(_, book, chapter, verse, endChapter, endVerse){
+  const spokenBook=book.replace(/^([123])\s+/,(_,n)=>({1:'First ',2:'Second ',3:'Third '}[n]));
+  const v=Number(verse);
+  if(endChapter) return spokenBook+' chapter '+chapter+', verse '+verse+' through chapter '+endChapter+', verse '+endVerse;
+  if(endVerse){
+    const join=Number(endVerse)===v+1?' and ':' through ';
+    return spokenBook+' chapter '+chapter+', verses '+verse+join+endVerse;
+  }
+  return spokenBook+' chapter '+chapter+', verse '+verse;
+}
+function normalizeSpokenReferences(s) {
+  return String(s || '').replace(/^[ \t]*[-–—][ \t]+/gm, '').replace(SPEECH_REFERENCE, speechReference).replace(/[ \t]*[–—][ \t]*/g, ', ');
+}
 export function textForTeaching(row) {
   const title = cleanSpokenDecorations(omitSpokenKjvLabels(row.title)).trim();
-  const body = cleanSpokenDecorations(removeOpeningTitle(plainFromMarkdown(omitSpokenKjvLabels(row.content_md)), title));
-  return [title, body].filter(Boolean).join('.\n\n').trim();
+  const body = normalizeSpokenReferences(cleanSpokenDecorations(removeOpeningTitle(plainFromMarkdown(omitSpokenKjvLabels(row.content_md)), title)));
+  return [title && (/[.!?]$/.test(title) ? title : title + '.'), body].filter(Boolean).join('\n\n').trim();
 }
 export function textForRhema(row) {
   return [row.rhema_scripture_ref, row.rhema_scripture_text, row.rhema_revelation].map(s => String(s || '').trim()).filter(Boolean).join('.\n\n');

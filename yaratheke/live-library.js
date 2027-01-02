@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { marked } from 'https://esm.sh/marked@12';
 import DOMPurify from 'https://esm.sh/dompurify@3';
-import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js?v=20261223d';
+import { downloadButtonHtml, downloadAudio, emblemLinkHtml } from './audio-download.js?v=20270102circle';
 import { createLivingLogo } from './living-logo.js?v=20270101d';
 
 const supabase=createClient(
@@ -594,7 +594,7 @@ async function ttsLogoControl(t,s){
   if(!token||String(currentId)!==String(t.id)||document.getElementById('ttsLogo'))return;
   const bar=document.querySelector('.reader-toolbar');if(!bar)return;
   const b=document.createElement('button');b.className='tb-btn';b.id='ttsLogo';b.type='button';
-  b.innerHTML='✨ <span class="lbl">Create Living Audio Logo</span>';b.title='Generate or reuse Faithman audio, then create a shareable MP4';
+  b.innerHTML='🎬 <span>MP4</span>';b.title='Generate or reuse Faithman audio, then create a shareable MP4';b.setAttribute('aria-label','Create Living Audio Logo MP4');
   bar.insertBefore(b,document.getElementById('docCopy'));
   b.onclick=async()=>{
     if(b.disabled)return;b.disabled=true;stopSpeech();

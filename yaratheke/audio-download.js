@@ -40,7 +40,7 @@ export function downloadButtonHtml(t) {
 // "✨ Living Emblem" beside Download: same rule — only teachings with recorded audio.
 export function emblemLinkHtml(t) {
   if (!hasRecordedAudio(t) || !t.id) return '';
-  return '<a class="tb-btn" id="livingEmblem" href="./emblem/?t=' + encodeURIComponent(t.id) + '" title="Play with the Living Emblem">✨ <span class="lbl">Living Emblem</span></a>';
+  return '<a class="tb-btn" id="livingEmblem" href="./emblem/?t=' + encodeURIComponent(t.id) + '" title="Play with the Living Emblem" aria-label="Open Living Emblem player">▶ <span>Player</span></a>';
 }
 
 export function audioDownloadHref(t) {

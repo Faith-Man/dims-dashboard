@@ -316,11 +316,30 @@ function openGoverned(id,opts={}){
 // ---- Document and Listen tools (ported from the live reader) ----
 const speechOK='speechSynthesis' in window;
 function stopSpeech(){if(speechOK)speechSynthesis.cancel();}
+// Narration only: written scripture references and translation labels stay intact in the Reader.
+const SPEECH_BOOKS = '(?:[123]\\s+(?:Samuel|Kings|Chronicles|Corinthians|Thessalonians|Timothy|Peter|John)|Song of Solomon|Song of Songs|Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Galatians|Ephesians|Philippians|Colossians|Titus|Philemon|Hebrews|James|Jude|Revelation)';
+const SPEECH_REFERENCE = new RegExp('\\b(' + SPEECH_BOOKS + ')\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-–—]\\s*(?:(\\d{1,3}):)?(\\d{1,3}))?(?:\\s*\\(KJV\\)|\\s+KJV\\b)?','gi');
+function speechReference(_, book, chapter, verse, endChapter, endVerse){
+  const spokenBook=book.replace(/^([123])\s+/,(_,n)=>({1:'First ',2:'Second ',3:'Third '}[n]));
+  const v=Number(verse);
+  if(endChapter) return spokenBook+' chapter '+chapter+', verse '+verse+' through chapter '+endChapter+', verse '+endVerse;
+  if(endVerse){
+    const join=Number(endVerse)===v+1?' and ':' through ';
+    return spokenBook+' chapter '+chapter+', verses '+verse+join+endVerse;
+  }
+  return spokenBook+' chapter '+chapter+', verse '+verse;
+}
 function speechText(t){
   return [t.title,String(t.content_md||'')].filter(Boolean).join('\n\n')
-    .replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>~|]/g,' ')
+    .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/gi,'$1')
+    .replace(/https?:\/\/\S+/g,' ').replace(/[\x60*_#>~|]/g,' ')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ')
-    .replace(/\[(.*?)\]/g,'$1.').replace(/-{3,}/g,' ').replace(/[ \t]{2,}/g,' ').trim();
+    .replace(/\[(.*?)\]/g,'$1.').replace(/-{3,}/g,' ')
+    .replace(/^[ \t]*[-–—][ \t]+/gm,'')
+    .replace(SPEECH_REFERENCE,speechReference)
+    .replace(/\s*\(KJV\)/gi,'')
+    .replace(/[ \t]*[–—][ \t]*/g,', ')
+    .replace(/[ \t]{2,}/g,' ').trim();
 }
 function fillVoices(){
   const sel=document.getElementById('ttsVoice');if(!sel)return;

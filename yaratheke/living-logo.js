@@ -1,6 +1,6 @@
 // Test-only client renderer. No voice/model calls here; audio comes from the existing
 // authorized Faithman endpoint. The MP4 cache is per browser and versioned by audio key.
-const VERSION='dominion1st-logo-v1';
+const VERSION='dominion1st-logo-v1.1';
 const ART='./emblem/dominion1st-emblem-720.webp';
 const SIZE=720,FPS=30,ART_SIZE=620,RING=326;
 const MIME=['video/mp4;codecs="avc1.42001f,mp4a.40.2"','video/mp4;codecs="avc1.4d001f,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"'];
@@ -62,12 +62,21 @@ async function checkMP4(blob){
   const head=await blob.slice(0,32).arrayBuffer(),data=new Uint8Array(head);
   if(String.fromCharCode(...data.slice(4,8))!=='ftyp')throw Error('The exported file is not an MP4 container.');
 }
+// Estimate active-speech RMS to set a useful listening level without flattening
+// the intentionally different sentence levels. The compressor catches only peaks.
+export function speechGain(buffer){
+  const a=buffer.getChannelData(0),step=Math.max(1,Math.floor(buffer.sampleRate*.4));
+  let sum=0,n=0;
+  for(let i=0;i<a.length;i+=step){let sq=0,count=0;for(let j=i;j<Math.min(i+step,a.length);j+=4){sq+=a[j]*a[j];count++;}const rms=Math.sqrt(sq/Math.max(1,count));if(rms>.006){sum+=sq;n+=count;}}
+  if(!n||sum===0)throw Error('The cached recording is silent.');
+  return Math.max(.8,Math.min(4.5,.15/Math.sqrt(sum/n)));
+}
 async function render(ctx,ui,buffer,art,mime){
   const canvas=ui.canvas;
   if(!canvas.captureStream)throw Error('This browser does not support canvas video export.');
   const src=ctx.createBufferSource();src.buffer=buffer;
-  const gain=ctx.createGain();gain.gain.value=1.22;
-  const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-5;limiter.knee.value=4;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.18;
+  const gain=ctx.createGain();gain.gain.value=speechGain(buffer);
+  const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-3;limiter.knee.value=2;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
   const dest=ctx.createMediaStreamDestination();dest.channelCount=2;
   const analyser=ctx.createAnalyser();analyser.fftSize=1024;
   src.connect(gain).connect(limiter).connect(analyser).connect(dest);

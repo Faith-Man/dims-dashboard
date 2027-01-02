@@ -113,6 +113,10 @@ export function chunkText(text, max = MAX_CHARS) {
 // TEST pilot: sentence-level prosody for the approved New Year blessing only.
 // The spoken words and canonical Markdown are unchanged. Other cache keys stay unchanged.
 const NEW_YEAR_PILOT = 'happy-new-year-family-2027';
+// Owner rejected the dynamic pilot. Retain both cached recordings without another charge.
+const NEW_YEAR_DYNAMIC_ENABLED = false;
+const REJECTED_NEW_YEAR_KEY = '2519856b0356d75254f88330b66e3b029c3d09000b4cc58f0913a10d5e252cd4';
+const ORIGINAL_NEW_YEAR_KEY = '64f77878f1e9e82bd921a7566b2b8c0314b11aa65bd3571e225e15c4866b7e54';
 const PROSODY_PILOT = 'faithman-family-dynamic-v1';
 function xmlEscape(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function pilotProsody(text) {
@@ -156,7 +160,7 @@ function pilotProsody(text) {
 export function narrationPlan(kind, id, row) {
   const text = kind === 'teaching' ? textForTeaching(row) : textForRhema(row);
   const chunks = chunkText(text);
-  if(kind !== 'teaching' || id !== NEW_YEAR_PILOT) return {text, chunks, keyText:text, profile:'standard'};
+  if(kind !== 'teaching' || id !== NEW_YEAR_PILOT || !NEW_YEAR_DYNAMIC_ENABLED) return {text, chunks, keyText:text, profile:'standard'};
   const inputs=chunks.map(pilotProsody);
   return {text, chunks:inputs, keyText:PROSODY_PILOT+'\n'+JSON.stringify(inputs), profile:PROSODY_PILOT};
 }
@@ -241,7 +245,7 @@ export async function itemStatus(env, kind, id, { fetchImpl = fetch, now = Date.
   const voice = env.SPEECHIFY_VOICE_ID || '', model = env.SPEECHIFY_MODEL || '';
   const key = await cacheKey({ kind, id, voice, model, text:keyText });
   const st = store(env, fetchImpl);
-  const cur = await st.json(`${kind}/${id}/current.json`);
+  const cur = await acceptedVoiceCurrent(st, kind, id);
   const base = { kind, id, key, chars: text.length, parts: chunks.length, profile, estimated_usd: estimateUsd(text.length, env), configured: cfg };
   const ready = await st.json(`${kind}/${id}/${key.slice(0, 12)}/ready.json`);
   if (ready) return { ...base, state: 'ready', generated_at: ready.generated_at, bytes: ready.bytes, billable_characters: ready.billable_characters };
@@ -324,10 +328,17 @@ export async function generate(env, kind, id, { fetchImpl = fetch, now = () => n
 }
 
 // The one cached file, for Listen / Download / Living Emblem. Never calls Speechify.
+async function acceptedVoiceCurrent(st, kind, id) {
+  const cur = await st.json(`${kind}/${id}/current.json`);
+  if (kind !== 'teaching' || id !== NEW_YEAR_PILOT || NEW_YEAR_DYNAMIC_ENABLED || cur?.key !== REJECTED_NEW_YEAR_KEY) return cur;
+  const original = await st.json(`${kind}/${id}/${ORIGINAL_NEW_YEAR_KEY.slice(0,12)}/ready.json`);
+  return original?.key === ORIGINAL_NEW_YEAR_KEY ? {key:ORIGINAL_NEW_YEAR_KEY, generated_at:original.generated_at} : null;
+}
+
 export async function cachedAudioResponse(env, kind, id, request, { fetchImpl = fetch } = {}) {
   if (!configured(env).storage) return null;
   const st = store(env, fetchImpl);
-  const cur = await st.json(`${kind}/${id}/current.json`);
+  const cur = await acceptedVoiceCurrent(st, kind, id);
   if (!cur || !cur.key) return null;
   const r = await st.get(`${kind}/${id}/${cur.key.slice(0, 12)}/audio.mp3`, request.headers.get('range') ? { range: request.headers.get('range') } : {});
   return r;
